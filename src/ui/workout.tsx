@@ -116,6 +116,18 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
   };
 
   const finish = () => run(() => onFinished(engine.finishWorkout()));
+  // Undo from the rest screen: take back the set that started this rest, and stop the timer
+  const latest = [...v.workout.sets].sort((a, b) => b.at - a.at)[0] ?? null;
+  const undoLatest = latest
+    ? () =>
+        run(() => {
+          tick();
+          const back = stages.findIndex((s) => s.kind === "block" && v.blocks[s.block]!.exercises.some((e) => e.exercise.id === latest.exerciseId));
+          engine.deleteSet(latest.id);
+          rest?.skip();
+          if (back >= 0 && back !== idx) go(back, "back");
+        })
+    : null;
   const doneCount = v.blocks.filter((_, i) => blockDone(v, i)).length;
   // the next unfinished exercise after this one, wrapping round to any that were jumped past
   const nextName = (() => {
@@ -176,6 +188,7 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
             onRest={onRest}
             onLogged={afterLog}
             onContinue={() => go(firstOpen(), "forward")}
+            onUndo={() => rest?.skip()}
           />
         )}
         {stage.kind === "finish" && <FinishStage v={v} onFinish={finish} onBack={() => go(firstOpen(), "back")} />}
@@ -188,7 +201,7 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
         </div>
       )}
 
-      {rest && <RestScreen rest={rest} next={upNext} />}
+      {rest && <RestScreen rest={rest} next={upNext} onUndo={undoLatest} />}
 
       {sheet === "upcoming" && (
         <Sheet title="Today's workout" onClose={() => setSheet(null)}>
@@ -258,10 +271,9 @@ function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[
         {items.map((w) => {
           const d = done.includes(w);
           return (
-            <li key={w}>
-              <button class={`wu-item ${d ? "done" : ""} ${w === current ? "cur" : ""}`} onClick={() => toggle(w)} aria-pressed={d}>
-                <span>{w}</span>
-              </button>
+            <li key={w} class={`wu-item ${d ? "done" : ""} ${w === current ? "cur" : ""}`}>
+              <span>{w}</span>
+              {d && <button class="undo" onClick={() => toggle(w)} aria-label={`Undo ${w}`}><Icon name="undo" />Undo</button>}
             </li>
           );
         })}
@@ -284,6 +296,7 @@ function BlockStage(p: {
   onRest: (s: number) => void;
   onLogged: (exId: string, load: number) => void;
   onContinue: () => void;
+  onUndo: () => void;
 }) {
   const { engine, run, v, block, current } = p;
   const b = v.blocks[block]!;
@@ -308,7 +321,7 @@ function BlockStage(p: {
   );
 }
 
-function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, onRest, onLogged, onContinue }: Parameters<typeof BlockStage>[0]) {
+function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, onRest, onLogged, onContinue, onUndo }: Parameters<typeof BlockStage>[0]) {
   const ex = view.exercise;
   const eq = engine.equipment();
   const t = view.target;
@@ -334,6 +347,16 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
   const finished = view.done;
   const rampTotal = view.rampUp.length;
   const rampNo = rampTotal - ramp.length + 1;
+
+  // the most recent set of this exercise, warm-up or working, is the one Undo takes back
+  const lastSet = [...view.logged].sort((a, b) => b.at - a.at)[0] ?? null;
+  const undoLast = () =>
+    run(() => {
+      if (!lastSet) return;
+      tick();
+      engine.deleteSet(lastSet.id);
+      onUndo();
+    });
 
   const log = () =>
     run(() => {
@@ -382,6 +405,11 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
             <span key={`p${i}`} class={`dot ${i === done.length && !inRamp && !finished ? "cur" : ""}`}>{i + 1}</span>
           );
         })}
+        {lastSet && (
+          <button class="undo" onClick={undoLast} aria-label={`Undo last set, ${setText(ex, eq, lastSet.load, lastSet.amount)}`}>
+            <Icon name="undo" />Undo
+          </button>
+        )}
       </div>
 
       {adjust && !finished && (
@@ -459,7 +487,7 @@ function FinishStage({ v, onFinish, onBack }: { v: WorkoutView; onFinish: () => 
 }
 
 /** Rest takes the screen: a big countdown and what's coming next, with what to change on the equipment. */
-function RestScreen({ rest, next }: { rest: RestState; next: { title: string; set: string; hint: string } | null }) {
+function RestScreen({ rest, next, onUndo }: { rest: RestState; next: { title: string; set: string; hint: string } | null; onUndo: (() => void) | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const reduce = reducedMotion();
@@ -492,6 +520,9 @@ function RestScreen({ rest, next }: { rest: RestState; next: { title: string; se
           <span class="fig">{next.set}</span>
           <span class="muted">{next.hint}</span>
         </div>
+      )}
+      {onUndo && (
+        <button class="undo" onClick={onUndo}><Icon name="undo" />Undo last set</button>
       )}
     </div>
   );

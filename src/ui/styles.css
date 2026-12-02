@@ -289,10 +289,16 @@ a.btn { color: var(--t1); text-decoration: none; }
 .wu-fig { background: var(--raised); border-radius: 14px; padding: 4px; width: min(100%, 260px); margin: 0 auto; }
 .wu-name { font-size: 20px; font-weight: 500; line-height: 1.25; }
 .wu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.wu-item { appearance: none; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px; color: var(--t2); font-size: 15px; cursor: pointer; position: relative; transition: color 200ms var(--ease), background-color 200ms var(--ease); }
+.wu-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 10px; min-height: 44px; padding: 0 4px 0 12px; color: var(--t2); font-size: 15px; position: relative; transition: color 200ms var(--ease), background-color 200ms var(--ease); }
 .wu-item.cur { background: var(--raised); color: var(--t1); }
 .wu-item.done { color: var(--t3); }
 .wu-item span { position: relative; }
 .wu-item span::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 1.5px; background: var(--t3); transform: scaleX(0); transform-origin: left center; transition: transform 260ms var(--ease); }
 .wu-item.done span::after { transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) { .wu-item span::after { transition: none; } }
+
+/* small undo: quiet until needed */
+.undo { appearance: none; display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--line2); color: var(--t2); border-radius: 8px; min-height: 36px; padding: 0 10px; font-size: 13px; cursor: pointer; flex: none; transition: transform 120ms var(--ease), color 150ms var(--ease); }
+.undo:active { transform: scale(.96); color: var(--t1); }
+.undo svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dots .undo { margin-left: auto; height: 40px; }
