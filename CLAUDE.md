@@ -21,10 +21,7 @@ The app is built and in daily use. Everything below is the current state.
 ## Toolchain
 
 - `.tools/` holds a **Linux** Node 26 used by the chat's Linux VM. It does not run on Windows.
-- On Windows (set up 2026-12-02): portable Node 26.14.0 in `.tools
-ode-win`, npm cache in `.tools
-pm-cache-win` (set via `npm config set cache`). Put `.tools
-ode-win` first on PATH for the session (Bash: `export PATH="/s/CodingProject/WorkoutApp/.tools/node-win:$PATH"`). The Node 18 in C:\Program Files is too old; don't use it.
+- On Windows: portable Node 26 in `.tools/node-win`, npm cache in `.tools/npm-cache-win` (already set in the user's npm config). Start every shell command with `export PATH="/s/CodingProject/WorkoutApp/.tools/node-win:$PATH"`; the Node 18 that is first on PATH is too old for this repo.
 - Commands: `npm test` (vitest), `npm run typecheck` (tsc), `npm run build` → `dist/index.html` (single self-contained file, inline JS/CSS).
 - Open `dist/index.html` in a browser to try it; without the artifact, data is saved in localStorage only.
 - `.git/` may contain `stale-*.lock-*` files left by the chat's sandbox (it could not delete). Safe to delete.
