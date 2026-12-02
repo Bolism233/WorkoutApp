@@ -143,7 +143,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
   );
 }
 
-function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set: SetLog; onClose: () => void }) {
+export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set: SetLog; onClose: () => void }) {
   const ex = engine.exercise(set.exerciseId);
   const eq = engine.equipment();
   const ladder = ladderFor(ex.loadKind, eq);

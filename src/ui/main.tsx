@@ -143,7 +143,7 @@ function App() {
   let page;
   const r = route === "workout" && !inWorkout && !summary ? "today" : route;
   if (summary) page = <SummaryScreen s={summary} onDone={() => { setSummary(null); go("today"); }} />;
-  else if (r === "workout") page = <WorkoutScreen engine={engine} run={run} onRest={startRest} onFinished={(s) => { setRest(null); setSummary(s); }} />;
+  else if (r === "workout") page = <WorkoutScreen engine={engine} run={run} rest={rest ? { left, total: rest.total, nudge, skip: closeRest } : null} onRest={startRest} onFinished={(s) => { setRest(null); setSummary(s); }} />;
   else if (r === "history") page = <History engine={engine} run={run} />;
   else if (r === "routines") page = <Routines engine={engine} run={run} />;
   else if (r === "setup") page = <Setup engine={engine} run={run} syncStatus={syncStatus} />;
@@ -156,7 +156,7 @@ function App() {
   return (
     <div class="app">
       <main ref={pageRef} class={`page ${rest ? "resting" : ""}`}>{page}</main>
-      {rest && (
+      {rest && r !== "workout" && (
         <div class={`rest ${left === 0 ? "over" : ""}`} role="timer" aria-live="polite">
           <div class="in" ref={restRef}>
             <svg class="ring" viewBox="0 0 52 52" aria-hidden="true">

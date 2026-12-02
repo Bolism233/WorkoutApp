@@ -1,185 +1,342 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
-import { HowTo } from "./howto";
+import type { SetLog } from "../engine/types";
 import { MOVES, MoveFigure } from "./figure";
-import { enter, tick, useEnter } from "./motion";
+import { HowTo } from "./howto";
+import { EASE, reducedMotion, tick, useEnter } from "./motion";
 import { BigLoad, Icon, Sheet, SheetAction, Stepper, fmtUnit, setText } from "./parts";
+import { EditSet } from "./screens";
 
 type Run = (fn: () => void) => void;
 
-function workingCount(e: ExerciseView) {
-  return e.logged.filter((s) => !s.warmup).length;
+export interface RestState {
+  left: number;
+  total: number;
+  nudge: (d: number) => void;
+  skip: () => void;
 }
 
-/** The exercise to show: first unfinished block; inside a superset, the one with the fewest sets so far. */
-function autoFocus(v: WorkoutView): string | null {
-  for (const b of v.blocks) {
-    const open = b.exercises.filter((e) => !e.done);
-    if (!open.length) continue;
-    return open.reduce((m, e) => (workingCount(e) < workingCount(m) ? e : m)).exercise.id;
+/**
+ * The workout as a series of stages you move through one at a time:
+ * warm-up → each exercise (or superset) → finish. Only the current stage is on screen; the rest is a
+ * tap away in the Upcoming sheet. Rest between sets takes the whole screen and says what's next.
+ */
+type Stage = { kind: "warmup" } | { kind: "block"; block: number } | { kind: "finish" };
+
+const working = (e: ExerciseView) => e.logged.filter((s) => !s.warmup);
+
+function stagesOf(v: WorkoutView): Stage[] {
+  return [...(v.warmup.length ? [{ kind: "warmup" } as Stage] : []), ...v.blocks.map((_, i): Stage => ({ kind: "block", block: i })), { kind: "finish" }];
+}
+
+const blockDone = (v: WorkoutView, i: number) => v.blocks[i]!.exercises.every((e) => e.done);
+
+/** The exercise to do next inside a block: in a superset, the one with the fewest sets so far (A, then B, then A…). */
+function focusIn(v: WorkoutView, i: number, picked: string | null): ExerciseView {
+  const ex = v.blocks[i]!.exercises;
+  const chosen = picked ? ex.find((e) => e.exercise.id === picked) : undefined;
+  if (chosen) return chosen;
+  const open = ex.filter((e) => !e.done);
+  if (!open.length) return ex[0]!;
+  return open.reduce((m, e) => (working(e).length < working(m).length ? e : m));
+}
+
+/** Pending ramp-up sets for an exercise: the planned ones not yet logged. */
+function pendingRamp(e: ExerciseView) {
+  if (working(e).length) return [];
+  return e.rampUp.filter((r) => !e.logged.some((s) => s.warmup && s.load === r.load));
+}
+
+/** How to set up for an exercise, in words: plates, band, or vest bars. */
+function setupHint(e: ExerciseView, eng: Engine, load: number): string {
+  const eq = eng.equipment();
+  switch (e.exercise.loadKind) {
+    case "cable": {
+      const p = platesFor(load, eq);
+      return p ? `Load ${p.join(" + ")}` : `Load ${load} lb`;
+    }
+    case "band":
+      return `${eq.bands[load]?.name ?? "Band"} band`;
+    case "vest":
+      return load ? `Vest with ${load} bars (${load * eq.vest.barLb} lb)` : "Vest off";
+    case "dumbbell":
+      return `Dumbbells at ${load} lb`;
+    case "bodyweight":
+      return "No equipment";
   }
-  return null;
 }
 
-export function WorkoutScreen({ engine, run, onRest, onFinished }: { engine: Engine; run: Run; onRest: (sec: number) => void; onFinished: (s: Summary) => void }) {
+export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engine: Engine; run: Run; rest: RestState | null; onRest: (sec: number) => void; onFinished: (s: Summary) => void }) {
   const v = engine.workoutView()!;
-  const [picked, setPicked] = useState<string | null>(null);
+  const stages = stagesOf(v);
+  const finishIdx = stages.length - 1;
+  const blockIdx = (b: number) => b + (v.warmup.length ? 1 : 0);
   const [warmDone, setWarmDone] = useState<string[]>([]);
-  const [warmOpen, setWarmOpen] = useState(v.workout.sets.length === 0);
-  const [confirmFinish, setConfirmFinish] = useState(false);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(t);
-  }, []);
+  const [warmSkipped, setWarmSkipped] = useState(v.workout.sets.length > 0);
+  const stageDone = (s: Stage) => (s.kind === "warmup" ? warmSkipped : s.kind === "block" ? blockDone(v, s.block) : false);
+  const firstOpen = () => {
+    const i = stages.findIndex((s) => s.kind !== "finish" && !stageDone(s));
+    return i < 0 ? finishIdx : i;
+  };
+  const [idx, setIdx] = useState(firstOpen);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [rampSkipped, setRampSkipped] = useState(false);
+  const [sheet, setSheet] = useState<null | "upcoming" | "finish">(null);
+  const [lastSetup, setLastSetup] = useState<{ id: string; load: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
-  const all = v.blocks.flatMap((b) => b.exercises);
-  const pickedView = picked ? all.find((e) => e.exercise.id === picked && !e.done) : undefined;
-  const focusId = pickedView ? picked : autoFocus(v);
-  const remaining = all.filter((e) => !e.done).length;
-  const mins = Math.max(0, Math.round((now - v.workout.startedAt) / 60000));
+  const go = (i: number, why: "forward" | "back" | "jump" = "jump") => {
+    setDir(why === "back" || (why === "jump" && i < idx) ? -1 : 1);
+    setIdx(Math.max(0, Math.min(finishIdx, i)));
+    setPicked(null);
+  };
+  // stages slide in from the side they come from: forward from the right, back from the left
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const reduce = reducedMotion();
+    el.animate(reduce ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: "translateX(0)" }], { duration: reduce ? 150 : 280, easing: EASE.out });
+  }, [idx]);
 
-  const finish = () =>
-    run(() => {
-      onFinished(engine.finishWorkout());
-    });
+  const stage = stages[idx]!;
+  const current = stage.kind === "block" ? focusIn(v, stage.block, picked) : null;
+  const exerciseNo = stage.kind === "block" ? stage.block + 1 : 0;
+
+  /** After a set: stay in a superset (next partner), or move on once the block is done. */
+  const afterLog = (exId: string, load: number) => {
+    setLastSetup({ id: exId, load });
+    const nv = engine.workoutView()!;
+    if (stage.kind === "block" && blockDone(nv, stage.block)) {
+      const order = [...stages.keys()].filter((i) => i > idx).concat([...stages.keys()].filter((i) => i < idx));
+      const next = order.find((i) => stages[i]!.kind === "block" && !blockDone(nv, (stages[i] as { block: number }).block));
+      go(next ?? finishIdx, "forward");
+    } else setPicked(null);
+  };
+
+  const finish = () => run(() => onFinished(engine.finishWorkout()));
+  const doneCount = v.blocks.filter((_, i) => blockDone(v, i)).length;
+  // the next unfinished exercise after this one, wrapping round to any that were jumped past
+  const nextName = (() => {
+    const order = [...stages.keys()].filter((i) => i > idx).concat([...stages.keys()].filter((i) => i < idx));
+    for (const i of order) {
+      const s = stages[i]!;
+      if (s.kind === "block" && !blockDone(v, s.block)) return v.blocks[s.block]!.exercises.map((e) => e.exercise.name).join(" + ");
+    }
+    return null;
+  })();
+
+  // what the rest screen previews: the set about to happen and whether anything needs changing
+  const upNext = (() => {
+    if (!current || stage.kind !== "block") return null;
+    const ramp = rampSkipped ? [] : pendingRamp(current);
+    const load = ramp[0]?.load ?? (working(current).at(-1)?.load ?? current.target.load);
+    const amount = ramp[0]?.amount ?? current.target.amount;
+    const n = working(current).length + 1;
+    const same = lastSetup && lastSetup.id === current.exercise.id && lastSetup.load === load;
+    return {
+      title: current.exercise.name,
+      set: ramp.length ? `Warm-up set · ${setText(current.exercise, engine.equipment(), load, amount)}` : `Set ${n} of ${current.target.sets} · ${setText(current.exercise, engine.equipment(), load, amount)}`,
+      hint: same ? "Same setup" : setupHint(current, engine, load),
+    };
+  })();
 
   return (
     <>
       <div class="wo-head">
         <div class="row between">
-          <div>
+          <button class="icon-btn" aria-label="Previous" disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h1>{v.routine.name}</h1>
-            <span class="muted fig">{mins} min · {all.length - remaining} of {all.length} done</span>
+            <span class="muted fig">{stage.kind === "warmup" ? "Warm-up" : stage.kind === "finish" ? "Finish" : `Exercise ${exerciseNo} of ${v.blocks.length}`} · {doneCount} done</span>
           </div>
-          <button class={`btn sm ${remaining ? "" : "primary"}`} onClick={() => (remaining ? setConfirmFinish(true) : finish())}>Finish</button>
+          <button class="btn sm" onClick={() => (doneCount === v.blocks.length ? finish() : setSheet("finish"))}>Finish</button>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={stages.length - 1} aria-valuenow={idx}>
+          {stages.slice(0, -1).map((s, i) => <i key={i} class={i === idx ? "cur" : stageDone(s) ? "done" : ""} />)}
         </div>
       </div>
 
-      {v.warmup.length > 0 && (
-        <div class="card tight">
-          <button class="row between btn ghost" style={{ width: "100%", padding: 0, minHeight: 36 }} onClick={() => setWarmOpen(!warmOpen)}>
-            <span style={{ color: "var(--t1)" }}>Warm-up · about 5 min</span>
-            <span class="muted">{warmDone.length}/{v.warmup.length}</span>
-          </button>
-          {warmOpen && (
-            <div class="stack" style={{ marginTop: 4 }} ref={(el) => { if (el && !el.dataset.in) { el.dataset.in = "1"; enter(el, { y: 6, duration: 220 }); } }}>
-              {v.warmup.map((w) => {
-                const done = warmDone.includes(w);
-                return (
-                  <label class={`check ${done ? "done" : ""}`} key={w}>
-                    <input type="checkbox" checked={done} onChange={() => setWarmDone(done ? warmDone.filter((x) => x !== w) : [...warmDone, w])} />
-                    <span>{w}</span>
-                  </label>
-                );
-              })}
-              <button class="btn sm" onClick={() => setWarmOpen(false)}>Done warming up</button>
-            </div>
-          )}
+      <div class="stage" ref={stageRef} key={idx}>
+        {stage.kind === "warmup" && (
+          <WarmupStage items={v.warmup} done={warmDone} setDone={setWarmDone} onStart={() => { setWarmSkipped(true); go(firstOpenBlock(), "forward"); }} onSkip={() => { setWarmSkipped(true); go(firstOpenBlock(), "forward"); }} />
+        )}
+        {stage.kind === "block" && current && (
+          <BlockStage
+            key={current.exercise.id}
+            engine={engine}
+            run={run}
+            v={v}
+            block={stage.block}
+            current={current}
+            onPick={setPicked}
+            rampSkipped={rampSkipped}
+            onSkipRamp={() => setRampSkipped(true)}
+            onRest={onRest}
+            onLogged={afterLog}
+            onContinue={() => go(firstOpen(), "forward")}
+          />
+        )}
+        {stage.kind === "finish" && <FinishStage v={v} onFinish={finish} onBack={() => go(firstOpen(), "back")} />}
+      </div>
+
+      {stage.kind !== "finish" && (
+        <div class="peek">
+          <span class="muted">{nextName ? <>Next · <b>{nextName}</b></> : "Last one"}</span>
+          <button class="btn sm" onClick={() => setSheet("upcoming")}>Upcoming <Icon name="up" /></button>
         </div>
       )}
 
-      {v.blocks.map((b, bi) => {
-        const body = b.exercises.map((e, i) =>
-          e.exercise.id === focusId ? (
-            <ExerciseCard key={e.exercise.id} engine={engine} run={run} view={e} pos={`${all.indexOf(e) + 1} of ${all.length}`} onRest={onRest} onDone={() => setPicked(null)} />
-          ) : (
-            <MiniRow key={e.exercise.id} e={e} engine={engine} onOpen={() => setPicked(e.exercise.id)} label={b.superset ? String.fromCharCode(65 + i) : undefined} />
-          ),
-        );
-        return b.superset ? (
-          <div class="ss-group" key={bi}>
-            <span class="label">Superset · rest after the last one</span>
-            {body}
-          </div>
-        ) : (
-          body
-        );
-      })}
+      {rest && <RestScreen rest={rest} next={upNext} />}
 
-      {remaining === 0 && (
-        <button class="btn primary big" onClick={finish}>Finish workout</button>
+      {sheet === "upcoming" && (
+        <Sheet title="Today's workout" onClose={() => setSheet(null)}>
+          {stages.map((s, i) => {
+            const label = s.kind === "warmup" ? "Warm-up" : s.kind === "finish" ? "Finish" : v.blocks[s.block]!.exercises.map((e) => e.exercise.name).join(" + ");
+            const status =
+              i === idx ? "Now"
+              : s.kind === "warmup" ? (warmSkipped ? "Done" : "")
+              : s.kind === "block" ? (blockDone(v, s.block) ? "Done" : v.blocks[s.block]!.exercises.length > 1 ? "Superset" : setText(v.blocks[s.block]!.exercises[0]!.exercise, engine.equipment(), v.blocks[s.block]!.exercises[0]!.target.load, v.blocks[s.block]!.exercises[0]!.target.amount))
+              : "";
+            return (
+              <SheetAction key={i} class={`pick ${i === idx ? "now" : ""} ${status === "Done" ? "past" : ""}`} act={() => go(i)}>
+                {label}<small class="fig">{status}</small>
+              </SheetAction>
+            );
+          })}
+          <p class="muted">Tap any exercise to do it now. Skip or swap from the exercise's More button.</p>
+        </Sheet>
       )}
-
-      {confirmFinish && (
-        <Sheet title="Finish now?" onClose={() => setConfirmFinish(false)}>
-          <p class="sub">{remaining} {remaining === 1 ? "exercise isn't" : "exercises aren't"} finished. They won't count against your progress.</p>
+      {sheet === "finish" && (
+        <Sheet title="Finish now?" onClose={() => setSheet(null)}>
+          <p class="sub">{v.blocks.length - doneCount} {v.blocks.length - doneCount === 1 ? "exercise isn't" : "exercises aren't"} finished. They won't count against your progress.</p>
           <button class="btn primary big" onClick={finish}>Finish workout</button>
           <SheetAction class="btn big" act={() => {}}>Keep going</SheetAction>
         </Sheet>
       )}
     </>
   );
+
+  function firstOpenBlock() {
+    const i = stages.findIndex((s) => s.kind === "block" && !blockDone(v, s.block));
+    return i < 0 ? finishIdx : i;
+  }
 }
 
-function MiniRow({ e, engine, onOpen, label }: { e: ExerciseView; engine: Engine; onOpen: () => void; label?: string }) {
-  const n = workingCount(e);
-  const eq = engine.equipment();
-  const status = e.skipped ? "Skipped" : e.done ? "Done" : n ? `${n} of ${e.target.sets}` : setText(e.exercise, eq, e.target.load, e.target.amount);
+function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[]; done: string[]; setDone: (d: string[]) => void; onStart: () => void; onSkip: () => void }) {
   return (
-    <button class={`mini-ex ${e.done ? "done" : ""}`} onClick={onOpen} disabled={e.done && !e.skipped ? false : undefined}>
-      <span class="row" style={{ gap: 8 }}>
-        {label && <span class="ss-tag">{label}</span>}
-        <span class="nm">{e.exercise.name}</span>
-      </span>
-      <span class={`st fig ${e.done && !e.skipped ? "ok" : ""}`}>{status}</span>
-    </button>
+    <div class="card stack">
+      <div>
+        <h2 class="stage-title">Warm-up</h2>
+        <p class="sub">About 5 minutes. Tick each one as you go.</p>
+      </div>
+      {items.map((w) => {
+        const d = done.includes(w);
+        return (
+          <label class={`check ${d ? "done" : ""}`} key={w}>
+            <input type="checkbox" checked={d} onChange={() => { tick(); setDone(d ? done.filter((x) => x !== w) : [...done, w]); }} />
+            <span>{w}</span>
+          </label>
+        );
+      })}
+      <button class="btn primary big" onClick={onStart}>Start lifting</button>
+      <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>
+    </div>
   );
 }
 
-function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engine; run: Run; view: ExerciseView; pos: string; onRest: (s: number) => void; onDone: () => void }) {
+function BlockStage(p: {
+  engine: Engine;
+  run: Run;
+  v: WorkoutView;
+  block: number;
+  current: ExerciseView;
+  onPick: (id: string) => void;
+  rampSkipped: boolean;
+  onSkipRamp: () => void;
+  onRest: (s: number) => void;
+  onLogged: (exId: string, load: number) => void;
+  onContinue: () => void;
+}) {
+  const { engine, run, v, block, current } = p;
+  const b = v.blocks[block]!;
+  const rounds = b.superset ? Math.max(...b.exercises.map((e) => e.target.sets)) : 0;
+  const round = b.superset ? Math.min(rounds, Math.min(...b.exercises.map((e) => working(e).length)) + 1) : 0;
+  return (
+    <>
+      {b.superset && (
+        <div class="ss-head">
+          <span class="label">Superset · round {round} of {rounds}</span>
+          <div class="ss-tabs" role="tablist">
+            {b.exercises.map((e, i) => (
+              <button key={e.exercise.id} role="tab" aria-selected={e.exercise.id === current.exercise.id} class={`ss-tab ${e.exercise.id === current.exercise.id ? "on" : ""} ${e.done ? "done" : ""}`} onClick={() => p.onPick(e.exercise.id)}>
+                <span class="ss-tag">{String.fromCharCode(65 + i)}</span>{e.exercise.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <ExerciseFocus {...p} />
+    </>
+  );
+}
+
+function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, onRest, onLogged, onContinue }: Parameters<typeof BlockStage>[0]) {
   const ex = view.exercise;
   const eq = engine.equipment();
   const t = view.target;
-  const working = view.logged.filter((s) => !s.warmup);
-  const lastLogged = working.at(-1);
+  const done = working(view);
+  const ramp = rampSkipped ? [] : pendingRamp(view);
+  const inRamp = ramp.length > 0;
+  const plan = inRamp ? { load: ramp[0]!.load, amount: ramp[0]!.amount } : { load: done.at(-1)?.load ?? t.load, amount: t.amount };
   const ladder = useMemo(() => ladderFor(ex.loadKind, eq), [ex.loadKind, eq]);
-  const [load, setLoad] = useState(lastLogged?.load ?? t.load);
-  const [amount, setAmount] = useState(t.amount);
+  const [load, setLoad] = useState(plan.load);
+  const [amount, setAmount] = useState(plan.amount);
   const [adjust, setAdjust] = useState(false);
   const [more, setMore] = useState<null | "menu" | "swap" | "howto">(null);
-  // when the focused exercise or the logged count changes, reset the entry to the plan
-  useEffect(() => {
-    setLoad(lastLogged?.load ?? t.load);
-    setAmount(t.amount);
-  }, [ex.id, working.length]);
-
+  const [edit, setEdit] = useState<SetLog | null>(null);
+  // reset the entry to the plan whenever the step changes
+  const stepKey = `${ex.id}:${done.length}:${ramp.length}`;
+  useLayoutEffect(() => {
+    setLoad(plan.load);
+    setAmount(plan.amount);
+  }, [stepKey]);
   const inc = ex.measure === "time" ? 5 : 1;
   const idx = stepIndex(ladder, load);
-  const loadLabel = engine.labelFor(ex.id, load);
   const unit = fmtUnit(ex);
-  const rangeText = `${ex.min}–${ex.max}${unit}`;
-  const setsLeft = Math.max(0, t.sets - working.length);
+  const finished = view.done;
+  const rampTotal = view.rampUp.length;
+  const rampNo = rampTotal - ramp.length + 1;
 
   const log = () =>
     run(() => {
       tick();
-      const r = engine.logSet(ex.id, { load, amount });
+      const r = engine.logSet(ex.id, { load, amount, warmup: inRamp });
       setAdjust(false);
       if (r.restSec) onRest(r.restSec);
-      onDone();
+      onLogged(ex.id, load);
     });
 
-  const logRamp = (l: number, a: number) => run(() => void engine.logSet(ex.id, { load: l, amount: a, warmup: true }));
-  const rampLogged = (l: number) => view.logged.some((s) => s.warmup && s.load === l);
-
-  const cardRef = useEnter<HTMLDivElement>(ex.id, { y: 10, scale: 0.985, duration: 280 });
   return (
-    <div class="card ex-card" ref={cardRef}>
+    <div class="card ex-card">
       <div class="top">
         <h3>{ex.name}</h3>
         <button class="howto-btn" onClick={() => setMore("howto")}>How to</button>
       </div>
-      <span class="muted">{view.swappedFrom ? `Instead of ${engine.exercise(view.swappedFrom).name}` : pos}</span>
+      <span class="muted">
+        {view.swappedFrom ? `Instead of ${engine.exercise(view.swappedFrom).name} · ` : ""}
+        {finished ? (view.skipped ? "Skipped today" : "Done") : inRamp ? `Warm-up set ${rampNo} of ${rampTotal}` : `Set ${done.length + 1} of ${t.sets}`}
+      </span>
 
       <div class="target">
         <div>
           <BigLoad ex={ex} eq={eq} load={load} />
           <div class="aim">
-            Target <b class="fig">{t.sets} × {t.amount}{unit}</b> · range {rangeText}
+            {inRamp ? <>Light set · <b class="fig">{amount}{unit || " reps"}</b> to warm up</> : <>Target <b class="fig">{t.sets} × {t.amount}{unit}</b> · range {ex.min}–{ex.max}{unit}</>}
           </div>
-          {t.movedUp && working.length === 0 && <div class="up">Up a step since last time</div>}
+          {t.movedUp && done.length === 0 && !inRamp && <div class="up">Up a step since last time</div>}
+          {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 4 }}>Load {(platesFor(load, eq) ?? []).join(" + ")}</div>}
         </div>
         {MOVES[ex.id] && (
           <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`How to do ${ex.name}`}>
@@ -187,84 +344,128 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
           </button>
         )}
       </div>
-      {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 6 }}>Load {(platesFor(load, eq) ?? []).join(" + ")}</div>}
-      {t.hint && <div class="hint">{t.hint}</div>}
-      {view.last && (
-        <div class="last fig">Last time · {view.last.amounts.map((a) => setText(ex, eq, view.last!.load, a)).join(", ")}</div>
-      )}
+      {t.hint && !inRamp && <div class="hint">{t.hint}</div>}
+      {view.last && <div class="last fig">Last time · {view.last.amounts.map((a) => setText(ex, eq, view.last!.load, a)).join(", ")}</div>}
 
-      {view.rampUp.length > 0 && working.length === 0 && (
-        <div>
-          <div class="label" style={{ marginTop: 12 }}>Ramp-up sets · tap when done</div>
-          <div class="ramp">
-            {view.rampUp.map((r) => (
-              <button key={r.load} class={`chip fig ${rampLogged(r.load) ? "done" : ""}`} disabled={rampLogged(r.load)} onClick={() => logRamp(r.load, r.amount)}>
-                {setText(ex, eq, r.load, r.amount)}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div class="sets">
-        {working.map((s, i) => (
-          <LoggedSet key={s.id} n={i + 1} text={setText(ex, eq, s.load, s.amount)} hit={s.amount >= t.amount} short={t.amount - s.amount} />
-        ))}
-        {Array.from({ length: setsLeft }, (_, i) => (
-          <div class={`set plan ${i === 0 ? "cur" : ""}`} key={`p${i}`}>
-            <span class="n">{working.length + i + 1}</span>
-            <span class="v">{setText(ex, eq, load, i === 0 ? amount : t.amount)}</span>
-            <span class="r">{i === 0 ? "Now" : ""}</span>
-          </div>
-        ))}
+      <div class="dots" aria-label="Sets">
+        {Array.from({ length: Math.max(t.sets, done.length) }, (_, i) => {
+          const s = done[i];
+          return s ? (
+            <SetDot key={s.id} label={setText(ex, eq, s.load, s.amount)} hit={s.amount >= t.amount} onClick={() => setEdit(s)} />
+          ) : (
+            <span key={`p${i}`} class={`dot ${i === done.length && !inRamp && !finished ? "cur" : ""}`}>{i + 1}</span>
+          );
+        })}
       </div>
 
-      {adjust && (
+      {adjust && !finished && (
         <div class="adjust">
           {ladder.length > 1 ? (
-            <Stepper label={ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "vest" : "lb"} value={loadLabel.replace(" lb", "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
-          ) : (
-            <div />
-          )}
+            <Stepper label={ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "vest" : "lb"} value={engine.labelFor(ex.id, load).replace(" lb", "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+          ) : <div />}
           <Stepper label={ex.measure === "time" ? "seconds" : "reps"} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
         </div>
       )}
 
       <div style={{ marginTop: 12 }}>
-        <button class="btn primary big fig" onClick={log}>
-          Log {setText(ex, eq, load, amount)}
-        </button>
-        <div class="actions">
-          <button class="btn" onClick={() => setAdjust(!adjust)}>{adjust ? "Hide adjust" : "Adjust"}</button>
-          <button class="btn" onClick={() => setMore("menu")} aria-label="More options"><Icon name="more" /> More</button>
-        </div>
+        {finished ? (
+          <button class="btn primary big" onClick={onContinue}>Continue</button>
+        ) : (
+          <button class="btn primary big fig" onClick={log}>{inRamp ? "Log warm-up " : "Log "}{setText(ex, eq, load, amount)}</button>
+        )}
+        {!finished && (
+          <div class="actions">
+            <button class="btn" onClick={() => setAdjust(!adjust)}>{adjust ? "Hide adjust" : "Adjust"}</button>
+            <button class="btn" onClick={() => setMore("menu")} aria-label="More options"><Icon name="more" /> More</button>
+          </div>
+        )}
+        {inRamp && <button class="btn ghost" style={{ width: "100%" }} onClick={onSkipRamp}>Skip warm-up sets</button>}
       </div>
 
+      {more === "howto" && <HowTo ex={ex} onClose={() => setMore(null)} />}
       {more === "menu" && (
         <Sheet title={ex.name} onClose={() => setMore(null)}>
           <button class="pick" onClick={() => setMore("swap")}>Swap for today<small>Your routine stays the same</small></button>
           {view.swappedFrom && (
-            <SheetAction class="pick" act={() => run(() => engine.swapExercise(view.swappedFrom!, view.swappedFrom!))}>
-              Back to {engine.exercise(view.swappedFrom).name}
-            </SheetAction>
+            <SheetAction class="pick" act={() => run(() => engine.swapExercise(view.swappedFrom!, view.swappedFrom!))}>Back to {engine.exercise(view.swappedFrom).name}</SheetAction>
           )}
-          <SheetAction class="pick" act={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); onDone(); })}>
+          <SheetAction class="pick" act={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); onLogged(ex.id, load); })}>
             Skip today<small>Won't count against progress</small>
           </SheetAction>
         </Sheet>
       )}
-      {more === "howto" && <HowTo ex={ex} onClose={() => setMore(null)} />}
       {more === "swap" && (
         <Sheet title="Swap for today" onClose={() => setMore(null)}>
-          {engine
-            .exercises()
-            .filter((o) => o.id !== ex.id)
-            .map((o) => (
-              <SheetAction class="pick" key={o.id} act={() => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, o.id))}>
-                {o.name}<small>{o.loadKind}</small>
-              </SheetAction>
-            ))}
+          {engine.exercises().filter((o) => o.id !== ex.id).map((o) => (
+            <SheetAction class="pick" key={o.id} act={() => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, o.id))}>
+              {o.name}<small>{o.loadKind}</small>
+            </SheetAction>
+          ))}
         </Sheet>
+      )}
+      {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+/** A logged set as a dot that pops in; tap to fix it. */
+function SetDot({ label, hit, onClick }: { label: string; hit: boolean; onClick: () => void }) {
+  const ref = useEnter<HTMLButtonElement>(null, { scale: 0.85, y: 0, duration: 220 });
+  return (
+    <button ref={ref} class={`dot done ${hit ? "hit" : ""}`} onClick={onClick} aria-label={`Logged ${label}, tap to edit`}>
+      <span class="fig">{label}</span>
+    </button>
+  );
+}
+
+function FinishStage({ v, onFinish, onBack }: { v: WorkoutView; onFinish: () => void; onBack: () => void }) {
+  const all = v.blocks.flatMap((b) => b.exercises);
+  const open = all.filter((e) => !e.done);
+  const sets = v.workout.sets.filter((s) => !s.warmup).length;
+  return (
+    <div class="card stack">
+      <h2 class="stage-title">{open.length ? "Almost there" : "All exercises done"}</h2>
+      <p class="sub fig">{sets} sets logged{open.length ? ` · ${open.length} still open` : ""}</p>
+      <button class="btn primary big" onClick={onFinish}>Finish workout</button>
+      {open.length > 0 && <button class="btn big" onClick={onBack}>Back to {open[0]!.exercise.name}</button>}
+    </div>
+  );
+}
+
+/** Rest takes the screen: a big countdown and what's coming next, with what to change on the equipment. */
+function RestScreen({ rest, next }: { rest: RestState; next: { title: string; set: string; hint: string } | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const reduce = reducedMotion();
+    ref.current?.animate(reduce ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: reduce ? 150 : 360, easing: EASE.drawer });
+  }, []);
+  const R = 92;
+  const C = 2 * Math.PI * R;
+  const over = rest.left === 0;
+  return (
+    <div class={`rest-screen ${over ? "over" : ""}`} ref={ref} role="timer" aria-live="polite">
+      <div class="rest-ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="bgc" cx="100" cy="100" r={R} />
+          <circle class="fg" cx="100" cy="100" r={R} stroke-dasharray={C} stroke-dashoffset={C * (1 - rest.left / rest.total)} />
+        </svg>
+        <div class="rest-time">
+          <span class="label">{over ? "Rest over" : "Rest"}</span>
+          <b class="fig">{over ? "Go" : `${Math.floor(rest.left / 60)}:${String(rest.left % 60).padStart(2, "0")}`}</b>
+        </div>
+      </div>
+      <div class="row" style={{ justifyContent: "center", gap: 8 }}>
+        {!over && <button class="btn fig" onClick={() => rest.nudge(-15)}>−15</button>}
+        {!over && <button class="btn fig" onClick={() => rest.nudge(15)}>+15</button>}
+        <button class={`btn ${over ? "primary" : ""}`} onClick={rest.skip}>{over ? "Start set" : "Skip rest"}</button>
+      </div>
+      {next && (
+        <div class="card up-next">
+          <span class="label">Up next</span>
+          <b>{next.title}</b>
+          <span class="fig">{next.set}</span>
+          <span class="muted">{next.hint}</span>
+        </div>
       )}
     </div>
   );

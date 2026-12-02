@@ -239,3 +239,41 @@ a.btn { color: var(--t1); text-decoration: none; }
 .subpage { display: grid; gap: 12px; align-content: start; }
 .tabs a { transition: color 150ms var(--ease); }
 .mini-ex .st, .mini-ex .nm { transition: color 200ms var(--ease); }
+
+/* focused workout flow */
+.wo-head .icon-btn[disabled] { opacity: .35; }
+.progress { display: flex; gap: 3px; margin-top: 10px; }
+.progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--raised); transition: background-color 300ms var(--ease); }
+.progress i.done { background: var(--t3); }
+.progress i.cur { background: var(--acc); }
+.stage { display: grid; gap: 12px; }
+.stage-title { font-size: 22px; font-weight: 500; line-height: 1.2; }
+.peek { position: sticky; bottom: calc(64px + var(--safe-b) + 8px); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: color-mix(in srgb, var(--deep) 94%, transparent); backdrop-filter: blur(10px); border: 1px solid var(--line2); border-radius: 14px; padding: 8px 8px 8px 14px; margin-top: 4px; }
+.peek .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek b { color: var(--t1); font-weight: 500; }
+.dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.dot { appearance: none; min-width: 44px; height: 40px; padding: 0 10px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--raised); color: var(--t3); font-size: 14px; border: 1px solid transparent; }
+.dot.cur { border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: var(--t1); }
+.dot.done { cursor: pointer; color: var(--t1); transition: transform 120ms var(--ease); }
+.dot.done:active { transform: scale(.95); }
+.dot.hit { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.ss-head { display: grid; gap: 8px; }
+.ss-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ss-tab { appearance: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--t2); font-size: 14px; text-align: left; cursor: pointer; transition: transform 120ms var(--ease), border-color 200ms var(--ease); }
+.ss-tab:active { transform: scale(.97); }
+.ss-tab.on { border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: var(--t1); }
+.ss-tab.done { color: var(--t3); }
+.pick.now { border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+.pick.past { color: var(--t3); }
+.rest-screen { position: fixed; left: 0; right: 0; top: 0; bottom: calc(64px + var(--safe-b)); z-index: 8; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: calc(16px + var(--safe-t)) 16px 16px; max-width: 560px; margin: 0 auto; }
+.rest-ring { position: relative; width: min(62vw, 240px); aspect-ratio: 1; }
+.rest-ring svg { width: 100%; height: 100%; }
+.rest-ring circle { fill: none; stroke-width: 8; }
+.rest-ring .bgc { stroke: var(--raised); }
+.rest-ring .fg { stroke: var(--acc); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 1s linear; }
+.rest-time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+.rest-time b { font-size: clamp(48px, 16vw, 64px); font-weight: 600; line-height: 1; }
+.rest-screen.over .rest-time b { color: var(--ok); }
+.up-next { width: 100%; display: grid; gap: 2px; }
+.up-next b { font-size: 17px; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .rest-ring .fg { transition: none; } }
