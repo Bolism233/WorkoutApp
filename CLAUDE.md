@@ -51,4 +51,4 @@ Single-context. The glossary lives in `.scratch/workout-app-v1/spec.md` (Glossar
 
 - Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copied into `.claude/skills/` (done 2026-12-02).
 - TDD references: `docs/agents/skills/tdd`.
-- Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; install them into `.claude/skills/` too. The retro step needs a retro skill from the same repo.
+- Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; they're installed as plugins. `retro` and `writing-for-agents` (which retro uses) are in `.claude/skills/` (added 2026-12-02); type `/retro` to run it.
