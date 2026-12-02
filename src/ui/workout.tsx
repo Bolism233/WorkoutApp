@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
 import type { SetLog } from "../engine/types";
-import { MOVES, MoveFigure } from "./figure";
+import { MOVES, MoveFigure, warmupMove } from "./figure";
 import { HowTo } from "./howto";
 import { EASE, reducedMotion, tick, useEnter } from "./motion";
 import { BigLoad, Icon, Sheet, SheetAction, Stepper, fmtUnit, setText } from "./parts";
@@ -224,24 +224,50 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
   }
 }
 
+/**
+ * Warm-up: the current item is shown large with its movement; tap it when done and it's crossed off,
+ * and the next one comes up. Tap a crossed-off item to bring it back.
+ */
 function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[]; done: string[]; setDone: (d: string[]) => void; onStart: () => void; onSkip: () => void }) {
+  const current = items.find((w) => !done.includes(w)) ?? null;
+  const move = current ? warmupMove(current) : null;
+  const figRef = useEnter<HTMLDivElement>(current, { y: 10, scale: 0.985, duration: 260 });
+  const toggle = (w: string) => {
+    tick();
+    setDone(done.includes(w) ? done.filter((x) => x !== w) : [...done, w]);
+  };
   return (
-    <div class="card stack">
-      <div>
+    <div class="card stack warmup">
+      <div class="row between">
         <h2 class="stage-title">Warm-up</h2>
-        <p class="sub">About 5 minutes. Tick each one as you go.</p>
+        <span class="muted fig">{done.length} of {items.length}</span>
       </div>
-      {items.map((w) => {
-        const d = done.includes(w);
-        return (
-          <label class={`check ${d ? "done" : ""}`} key={w}>
-            <input type="checkbox" checked={d} onChange={() => { tick(); setDone(d ? done.filter((x) => x !== w) : [...done, w]); }} />
-            <span>{w}</span>
-          </label>
-        );
-      })}
-      <button class="btn primary big" onClick={onStart}>Start lifting</button>
-      <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>
+      {current ? (
+        <div class="wu-now" ref={figRef}>
+          {move && <div class="wu-fig"><MoveFigure id={move} compact /></div>}
+          <div class="wu-name">{current}</div>
+          <button class="btn primary big" onClick={() => toggle(current)}>Done · next</button>
+        </div>
+      ) : (
+        <div class="wu-now" ref={figRef}>
+          <div class="wu-name">Warmed up</div>
+          <p class="sub">Every item is crossed off.</p>
+        </div>
+      )}
+      <ol class="wu-list">
+        {items.map((w) => {
+          const d = done.includes(w);
+          return (
+            <li key={w}>
+              <button class={`wu-item ${d ? "done" : ""} ${w === current ? "cur" : ""}`} onClick={() => toggle(w)} aria-pressed={d}>
+                <span>{w}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button class={`btn big ${current ? "" : "primary"}`} onClick={onStart}>Start lifting</button>
+      {current && <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>}
     </div>
   );
 }

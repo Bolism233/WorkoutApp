@@ -283,3 +283,16 @@ a.btn { color: var(--t1); text-decoration: none; }
 .page.workout > .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 8px 0; }
 .ex-actions { margin-top: 20px; }
 .dots { margin-top: 16px; }
+
+/* warm-up: current item with its movement, the rest crossed off as you go */
+.wu-now { display: grid; gap: 12px; }
+.wu-fig { background: var(--raised); border-radius: 14px; padding: 4px; width: min(100%, 260px); margin: 0 auto; }
+.wu-name { font-size: 20px; font-weight: 500; line-height: 1.25; }
+.wu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.wu-item { appearance: none; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px; color: var(--t2); font-size: 15px; cursor: pointer; position: relative; transition: color 200ms var(--ease), background-color 200ms var(--ease); }
+.wu-item.cur { background: var(--raised); color: var(--t1); }
+.wu-item.done { color: var(--t3); }
+.wu-item span { position: relative; }
+.wu-item span::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 1.5px; background: var(--t3); transform: scaleX(0); transform-origin: left center; transition: transform 260ms var(--ease); }
+.wu-item.done span::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .wu-item span::after { transition: none; } }

@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
  * in the real lift.
  */
 type Pt = [number, number];
-type Limb = { a: [number, number] } | { to: Pt; bend: 1 | -1 };
+type Bend = 1 | -1 | "up" | "down";
+type Limb = { a: [number, number] } | { to: Pt; bend: Bend };
 interface Pose {
   hip: Pt;
   torso: number;
@@ -25,6 +26,8 @@ interface Pose {
   reach?: number;
   /** length factor for the upper arm only, e.g. elbows flared out to the side in a face pull */
   upperReach?: number;
+  /** how far the spine bows away from straight: positive rounds the back up (cat), negative dips it (cow) */
+  curve?: number;
 }
 interface Move {
   view: "side" | "front";
@@ -55,7 +58,7 @@ const dirOf = (from: Pt, to: Pt) => deg(Math.atan2(to[0] - from[0], to[1] - from
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Two-bone reach from root to target; the middle joint goes to the side `bend` asks for. */
-function ik(root: Pt, target: Pt, a: number, b: number, bend: 1 | -1): { mid: Pt; end: Pt } {
+function ik(root: Pt, target: Pt, a: number, b: number, bend: Bend): { mid: Pt; end: Pt } {
   const dx = target[0] - root[0];
   const dy = target[1] - root[1];
   const d = Math.min(Math.max(Math.hypot(dx, dy), Math.abs(a - b) + 0.01), a + b - 0.01);
@@ -63,7 +66,8 @@ function ik(root: Pt, target: Pt, a: number, b: number, bend: 1 | -1): { mid: Pt
   const alpha = deg(Math.acos((a * a + d * d - b * b) / (2 * a * d)));
   const m1 = step(root, base + alpha, a);
   const m2 = step(root, base - alpha, a);
-  const mid = (bend === 1 ? m1[0] >= m2[0] : m1[0] < m2[0]) ? m1 : m2;
+  const pickFirst = bend === 1 ? m1[0] >= m2[0] : bend === -1 ? m1[0] < m2[0] : bend === "up" ? m1[1] <= m2[1] : m1[1] > m2[1];
+  const mid = pickFirst ? m1 : m2;
   return { mid, end: step(mid, dirOf(mid, target), b) };
 }
 
@@ -92,6 +96,7 @@ function mix(a: Pose, b: Pose, t: number): Pose {
     leg2: mixLimb(a.leg2, b.leg2, t),
     reach: lerp(a.reach ?? 1, b.reach ?? 1, t),
     upperReach: lerp(a.upperReach ?? 1, b.upperReach ?? 1, t),
+    curve: lerp(a.curve ?? 0, b.curve ?? 0, t),
   };
 }
 
@@ -102,7 +107,7 @@ function poseAt(m: Move, t: number): Pose {
 }
 
 const ang = (u: number, f: number): Limb => ({ a: [u, f] });
-const to = (x: number, y: number, bend: 1 | -1): Limb => ({ to: [x, y], bend });
+const to = (x: number, y: number, bend: Bend): Limb => ({ to: [x, y], bend });
 const shoulderOf = (hip: Pt, torso: number): Pt => step(hip, torso, L.torso - 3);
 
 // --- poses built from the form research ---
@@ -117,7 +122,69 @@ function pushUp(shoulderHeight: number): Pose {
   return { hip, torso, arm: to(146, G, -1), arm2: to(146, G, -1), leg: ang(torso - 180, torso - 180), leg2: ang(torso - 180, torso - 180) };
 }
 
+const STAND_Y = G - LEG + 1;
+
 export const MOVES: Record<string, Move> = {
+  // --- warm-up moves ---
+
+  // Straight arms holding a band wide, sweep from in front of the hips, overhead, to behind the hips.
+  "band-dislocate": {
+    view: "side",
+    start: { hip: [124, STAND_Y], torso: 180, arm: ang(14, 14), leg: ang(0, 0), leg2: ang(0, 0) },
+    mid: { hip: [124, STAND_Y], torso: 180, arm: ang(178, 178), leg: ang(0, 0), leg2: ang(0, 0) },
+    end: { hip: [124, STAND_Y], torso: 180, arm: ang(338, 340), leg: ang(0, 0), leg2: ang(0, 0) },
+  },
+
+  // On hands and knees, hands under shoulders and knees under hips; round the back up, then let it dip.
+  "cat-cow": (() => {
+    const hip: Pt = [96, G - L.thigh];
+    const base = { hip, torso: 90, arm: to(96 + L.torso - 3, G, -1), arm2: to(96 + L.torso - 3, G, -1), leg: ang(0, -90), leg2: ang(0, -90) };
+    return { view: "side", start: { ...base, curve: 7 }, end: { ...base, torso: 86, curve: -6 } } satisfies Move;
+  })(),
+
+  // Feet planted, sit the hips back and down with the chest up; arms reach forward for balance.
+  "bw-squat": {
+    view: "side",
+    start: { hip: [120, STAND_Y], torso: 180, arm: ang(10, 10), leg: to(124, G, 1), leg2: to(120, G, 1) },
+    end: { hip: [98, G - 42], torso: 138, arm: ang(92, 92), leg: to(124, G, 1), leg2: to(120, G, 1) },
+  },
+
+  // Soft knees, push the hips back with a flat back, hands sliding down the thighs, then stand tall.
+  "hip-hinge": {
+    view: "side",
+    start: { hip: [118, STAND_Y], torso: 180, arm: ang(4, 4), leg: to(122, G, 1), leg2: to(118, G, 1) },
+    end: { hip: [100, STAND_Y + 6], torso: 102, arm: to(128, G - 48, 1), leg: to(122, G, 1), leg2: to(118, G, 1) },
+  },
+
+  // Step forward into a lunge, back knee just above the floor, torso upright.
+  "walking-lunge": (() => {
+    const x = 116;
+    return {
+      view: "side",
+      start: { hip: [x - 14, STAND_Y], torso: 180, arm: ang(0, 0), leg: to(x - 10, G, 1), leg2: to(x - 18, G, 1) },
+      end: { hip: [x, G - L.thigh - 4], torso: 178, arm: ang(0, 0), leg: to(x + L.thigh, G, 1), leg2: to(x - L.shin, G - 2, 1) },
+    } satisfies Move;
+  })(),
+
+  // On your back, knees bent and feet flat; drive the hips up until shoulders, hips and knees line up.
+  "glute-bridge": (() => {
+    const shoulder: Pt = [70, G - 6];
+    const feet: Pt = [168, G];
+    const pose = (hip: Pt): Pose => ({ hip, torso: dirOf(hip, shoulder) + 0, arm: ang(90, 90), leg: to(...feet, "up"), leg2: to(...feet, "up") });
+    return { view: "side", start: pose([116, G - 8]), end: pose([118, G - 40]) } satisfies Move;
+  })(),
+
+  // Arms straight out to the sides, small circles.
+  "arm-circles": {
+    view: "front",
+    start: { hip: [130, STAND_Y], torso: 180, arm: ang(80, 82), arm2: ang(-98, -96), leg: ang(6, 0), leg2: ang(-6, 0) },
+    mid: { hip: [130, STAND_Y], torso: 180, arm: ang(100, 102), arm2: ang(-100, -102), leg: ang(6, 0), leg2: ang(-6, 0) },
+    end: { hip: [130, STAND_Y], torso: 180, arm: ang(98, 96), arm2: ang(-80, -82), leg: ang(6, 0), leg2: ang(-6, 0) },
+  },
+
+  // In a high plank with straight arms, let the chest sink between the shoulder blades, then push the floor away.
+  "scap-push-up": { view: "side", start: pushUp(ARM - 1), end: pushUp(ARM - 9) },
+
   // Sit tall facing a low pulley, legs forward with soft knees; torso stays still, handle comes to the belly.
   "cable-row": (() => {
     const hip: Pt = [84, G - 16];
@@ -320,6 +387,16 @@ function tightBox(m: Move): string {
   return `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`;
 }
 
+/** A bowed torso, bending perpendicular to the hip→shoulder line (up is toward the top of the screen). */
+function Spine({ from, to, curve }: { from: Pt; to: Pt; curve: number }) {
+  const mx = (from[0] + to[0]) / 2, my = (from[1] + to[1]) / 2;
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len, ny = dx / len;
+  if (ny > 0) { nx = -nx; ny = -ny; } // make the normal point up the screen
+  return <path class="seg" d={`M${from[0]} ${from[1]} Q${mx + nx * curve * 2} ${my + ny * curve * 2} ${to[0]} ${to[1]}`} fill="none" stroke-width={15} stroke-linecap="round" />;
+}
+
 function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
   const { front, top, headC, sh, hp, a1, a2, l1, l2 } = skeleton(m, p);
   const seg = (a: Pt, b: Pt, w: number, key: string, cls = "seg") => <line key={key} class={cls} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke-width={w} />;
@@ -331,7 +408,7 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
       {m.bandBetweenHands && a2 && !ghost && <line class="band" x1={a1.end[0]} y1={a1.end[1]} x2={a2.end[0]} y2={a2.end[1]} />}
       {l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
       {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
-      {seg(p.hip, top, front ? 22 : 15, "torso")}
+      {p.curve ? <Spine from={p.hip} to={top} curve={p.curve} /> : seg(p.hip, top, front ? 22 : 15, "torso")}
       {m.vest && seg(step(p.hip, p.torso, 18), step(p.hip, p.torso, 40), front ? 26 : 19, "vest", "vest")}
       <circle class="head" cx={headC[0]} cy={headC[1]} r={L.head} />
       {seg(hp[0]!, l1.mid, 11, "t1")}
@@ -360,6 +437,27 @@ function Scene({ m, children }: { m: Move; children: preact.ComponentChildren })
       {children}
     </>
   );
+}
+
+/** Which figure to show for a warm-up item, matched on its wording so edited checklists still find one. */
+export function warmupMove(item: string): string | null {
+  const t = item.toLowerCase();
+  const map: [RegExp, string][] = [
+    [/pull[- ]?apart/, "band-pull-apart"],
+    [/dislocate|pass[- ]?through/, "band-dislocate"],
+    [/cat[- ]?cow/, "cat-cow"],
+    [/face pull/, "face-pull"],
+    [/squat/, "bw-squat"],
+    [/hinge|good ?morning/, "hip-hinge"],
+    [/lunge/, "walking-lunge"],
+    [/bridge|hip thrust/, "glute-bridge"],
+    [/arm circle/, "arm-circles"],
+    [/scap/, "scap-push-up"],
+    [/push[- ]?up/, "vest-push-up"],
+    [/press/, "cable-chest-press"],
+    [/row/, "cable-row"],
+  ];
+  return map.find(([re]) => re.test(t))?.[1] ?? null;
 }
 
 /** One frame of a move at t (0 = start, 1 = end). Used for checking poses. */
