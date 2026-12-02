@@ -21,7 +21,10 @@ The app is built and in daily use. Everything below is the current state.
 ## Toolchain
 
 - `.tools/` holds a **Linux** Node 26 used by the chat's Linux VM. It does not run on Windows.
-- On Windows, use a portable Node kept on S: (not an installer, which goes to C:): download the Windows x64 .zip from nodejs.org, extract to `.tools\node-win`, put it first on PATH for the session, and set `npm config set cache S:\CodingProject\WorkoutApp\.tools\npm-cache`. Then `npm ci`.
+- On Windows (set up 2026-12-02): portable Node 26.14.0 in `.tools
+ode-win`, npm cache in `.tools
+pm-cache-win` (set via `npm config set cache`). Put `.tools
+ode-win` first on PATH for the session (Bash: `export PATH="/s/CodingProject/WorkoutApp/.tools/node-win:$PATH"`). The Node 18 in C:\Program Files is too old; don't use it.
 - Commands: `npm test` (vitest), `npm run typecheck` (tsc), `npm run build` → `dist/index.html` (single self-contained file, inline JS/CSS).
 - Open `dist/index.html` in a browser to try it; without the artifact, data is saved in localStorage only.
 - `.git/` may contain `stale-*.lock-*` files left by the chat's sandbox (it could not delete). Safe to delete.
@@ -46,6 +49,6 @@ Single-context. The glossary lives in `.scratch/workout-app-v1/spec.md` (Glossar
 
 ### Skills
 
-- Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copy them into `.claude/skills/` so Claude Code loads them automatically.
+- Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copied into `.claude/skills/` (done 2026-12-02).
 - TDD references: `docs/agents/skills/tdd`.
 - Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; install them into `.claude/skills/` too. The retro step needs a retro skill from the same repo.
