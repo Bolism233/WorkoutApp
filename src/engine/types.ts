@@ -107,6 +107,8 @@ export interface Settings {
   warmupChecklist: boolean;
   rampUpSets: boolean;
   restDefaults: Record<Role, number>;
+  /** Unset follows the device language. */
+  language?: "en" | "zh";
 }
 
 export interface State {

@@ -8,13 +8,14 @@
   --line: color-mix(in srgb, var(--t1) 8%, transparent);
   --line2: color-mix(in srgb, var(--t1) 14%, transparent);
   --ease: cubic-bezier(.23, 1, .32, 1);
-  --fig: "Barlow Semi Condensed", Inter, system-ui, sans-serif;
+  --fig: "Barlow Semi Condensed", Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; background: var(--bg); }
-body { margin: 0; background: var(--bg); color: var(--t1); font: 15px/1.5 Inter, system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--t1); font: 15px/1.5 Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
+:lang(zh-CN) .label { letter-spacing: .04em; }
 button, a, [role=button], label { touch-action: manipulation; }
 button, [role=button] { user-select: none; -webkit-user-select: none; font: inherit; color: inherit; }
 input, select, textarea { font: inherit; font-size: 16px; color: var(--t1); }
@@ -155,6 +156,11 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--t2); transition: transform 160ms var(--ease); }
 .toggle input:checked { background: var(--acc); }
 .toggle input:checked::after { transform: translateX(18px); background: #121212; }
+
+/* language switch */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; }
+.seg-opt { min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--t2); cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
+.seg-opt.on { background: var(--card); color: var(--t1); box-shadow: 0 0 0 1px var(--line2); }
 
 /* history */
 .hist { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }

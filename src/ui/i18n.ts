@@ -1,0 +1,239 @@
+import type { Exercise, LoadKind, Muscle, Routine, Settings } from "../engine/types";
+import { MUSCLES } from "../engine/types";
+import { PRESETS, catalogExercises, starterExercises, starterRoutines } from "../engine/seed";
+
+/**
+ * English and Simplified Chinese. UI text is written in English and looked up here; anything the
+ * person typed themselves (a custom exercise, a renamed routine, an edited warm-up item) is shown as typed.
+ */
+export type Lang = "en" | "zh";
+
+let lang: Lang = "en";
+export const getLang = () => lang;
+export function deviceLang(): Lang {
+  try {
+    return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+  } catch {
+    return "en";
+  }
+}
+export function setLang(s: Settings) {
+  lang = s.language ?? deviceLang();
+  try {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  } catch {
+    /* not in a browser */
+  }
+}
+export const locale = () => (lang === "zh" ? "zh-CN" : undefined);
+
+const ZH: Record<string, string> = {
+  // navigation and home
+  Today: "今天", History: "记录", Routines: "训练计划", Setup: "设置", Workout: "训练",
+  "In progress": "进行中", "{n} sets logged so far": "已记录 {n} 组", "Resume workout": "继续训练",
+  "Next in your rotation": "下一个训练", "Start workout": "开始训练", "Do a different routine": "换一个训练计划",
+  Recent: "最近", "Choose a routine": "选择训练计划", "{n} exercises": "{n} 个动作",
+  // workout header and flow
+  Previous: "上一个", Finish: "结束", "Warm-up · {a} of {b}": "热身 · {a}/{b}", "Exercise {a} of {b}": "第 {a}/{b} 个动作",
+  "{n} done": "已完成 {n}", "Next · ": "下一个 · ", "Last one": "最后一个", Upcoming: "接下来",
+  "Today's workout": "今天的训练", "Warm-up": "热身", Done: "完成", Now: "当前", Superset: "超级组",
+  "Tap any exercise to do it now. Skip or swap from the exercise's More button.": "点击任意动作即可现在做。跳过或替换请用动作里的“更多”。",
+  "Finish now?": "现在结束？", "{n} exercise isn't finished. It won't count against your progress.": "还有 {n} 个动作没做完，不会影响你的进度。",
+  "{n} exercises aren't finished. They won't count against your progress.": "还有 {n} 个动作没做完，不会影响你的进度。",
+  "Finish workout": "结束训练", "Keep going": "继续",
+  // warm-up stage
+  "Done · next": "完成 · 下一个", "Warmed up": "热身完成", "Every item is crossed off.": "所有项目都已完成。",
+  Undo: "撤销", "Skip warm-up": "跳过热身", "Start lifting": "开始训练",
+  // exercise stage
+  "Superset · round {a} of {b}": "超级组 · 第 {a}/{b} 轮", "How to": "动作要领", "Instead of {name} · ": "替代 {name} · ",
+  "Skipped today": "今天已跳过", "Warm-up set {a} of {b}": "热身组 {a}/{b}", "Set {a} of {b}": "第 {a}/{b} 组",
+  "Light set · ": "轻重量 · ", " to warm up": " 用来热身", Target: "目标", range: "范围", "Up a step since last time": "比上次加了一档",
+  "Last time": "上次", Load: "装片", Continue: "继续", "Log warm-up": "记录热身组", Log: "记录",
+  "Hide adjust": "收起调整", Adjust: "调整", More: "更多", "Skip warm-up sets": "跳过热身组",
+  "Swap for today": "今天替换", "Your routine stays the same": "训练计划不会改变", "Back to {name}": "换回 {name}",
+  "Skip today": "今天跳过", "Won't count against progress": "不会影响进度",
+  "Almost there": "快完成了", "All exercises done": "所有动作已完成", "{n} sets logged": "已记录 {n} 组", " · {n} still open": " · 还剩 {n} 个",
+  "Back to {name} ": "回到 {name}",
+  // rest
+  "Rest over": "休息结束", Rest: "休息", Go: "开始", "Start set": "开始这组", "Skip rest": "跳过休息", "Up next": "接下来",
+  "Undo last set": "撤销上一组", "Same setup": "器械不用变", "Warm-up set · {s}": "热身组 · {s}", "Set {a} of {b} · {s}": "第 {a}/{b} 组 · {s}",
+  "Load {p}": "装片 {p}", "Load {n} lb": "装 {n} 磅", "{band} band": "{band}弹力带", "Vest with {n} bars ({lb} lb)": "背心装 {n} 根（{lb} 磅）",
+  "Vest off": "不穿背心", "Dumbbells at {n} lb": "哑铃 {n} 磅", "No equipment": "不需要器械",
+  // hints
+  "Top of your equipment: {more}, or try {harder}": "已到器械上限：{more}，或者试试{harder}",
+  "Top of your equipment: {more}, or add a 4th set": "已到器械上限：{more}，或者加第 4 组",
+  "add 5 s per set": "每组加 5 秒", "add a rep per set": "每组加 1 次",
+  // summary
+  "Workout done": "训练完成", sets: "组", minutes: "分钟", "Moving up next time": "下次加重",
+  "Nothing yet. Same loads next time, aiming for more reps.": "这次没有。下次同样重量，争取多做几次。",
+  // history
+  "Finished workouts show up here.": "完成的训练会显示在这里。", "Progress by exercise": "各动作进度",
+  Incomplete: "未完成", "{d} · {m} min · {s} sets": "{d} · {m} 分钟 · {s} 组", "No sets were logged.": "没有记录任何组。",
+  Progress: "进度", Edit: "编辑", swap: "替换", "Edit set": "编辑这一组", "{name}. Targets recalculate after you save.": "{name}。保存后会重新计算目标。",
+  Save: "保存", "Delete set": "删除这一组", "Best working set per workout, in {unit}. Warm-ups left out.": "每次训练的最好一组，单位：{unit}。不含热身组。",
+  "No working sets yet.": "还没有正式组。", "Every workout": "每次训练", incomplete: "未完成",
+  lb: "磅", band: "弹力带", seconds: "秒", reps: "次",
+  // routines
+  "Your rotation runs top to bottom, then starts again.": "训练计划从上到下轮流进行，然后重新开始。",
+  "New routine": "新建训练计划", "Start from a preset and adjust it, or build your own.": "从预设开始再调整，或者自己从头建。",
+  "Blank routine": "空白训练计划", "Routine name": "训练计划名称", "Create blank": "创建空白计划",
+  Rename: "重命名", Remove: "移除", "Move up": "上移", "Move down": "下移", "Split superset": "拆开超级组",
+  "Superset with next": "和下一个组成超级组", "Add exercise": "添加动作", "Edit warm-up checklist": "编辑热身清单",
+  "Delete routine": "删除训练计划", "Warm-up checklist": "热身清单", "One item per line.": "每行一项。",
+  "New exercise": "新动作", "Edit exercise": "编辑动作", Name: "名称", Equipment: "器械", "Measured in": "计量方式",
+  Reps: "次数", Seconds: "秒数", Sets: "组数", "Range from": "范围从", to: "到", "Rest (seconds)": "休息（秒）", Type: "类型",
+  Compound: "复合动作", Accessory: "辅助动作", "Hold or carry": "静力或负重行走",
+  "Muscles · tap once for primary, twice for also works": "肌肉 · 点一次为主要，点两次为辅助",
+  "Starting load (used until you log it)": "起始重量（记录前使用）", "Add to routine": "加入训练计划",
+  "{a} × {b}–{c}{u} · rest {r} s": "{a} × {b}–{c}{u} · 休息 {r} 秒",
+  Cable: "龙门架", Dumbbell: "哑铃", Band: "弹力带", Vest: "负重背心", Bodyweight: "自重",
+  // setup
+  Theme: "主题", "Accent color": "强调色", "Use preset": "使用预设", "Lightened a little so button text and the progress line stay readable.": "已稍微调亮，以保证按钮文字和进度线清晰可读。",
+  "Warm-ups": "热身", "Ramp-up sets before the first heavy lift": "第一个大重量动作前的热身组",
+  "Default rest for new exercises": "新动作的默认休息时间", "Holds and carries": "静力与负重行走",
+  "Dumbbells up to": "哑铃最大重量", "Dumbbell steps": "哑铃每档重量", "Vest bars ({n} lb each)": "背心配重条（每根 {n} 磅）", bars: "根",
+  "Cable plates: {p} lb · Bands: {b}": "龙门架配重片：{p} 磅 · 弹力带：{b}",
+  "Saved online": "已在线保存", "Connecting…": "连接中…", "Offline · saved on this phone, will sync later": "离线 · 已保存在手机上，稍后同步",
+  "Saved on this phone only (open in Claude while signed in to sync)": "只保存在这部手机上（登录 Claude 后打开即可同步）",
+  "Weights in pounds. Add this page to your home screen from the browser menu.": "重量单位为磅。可以通过浏览器菜单把这个页面添加到主屏幕。",
+  Language: "语言", "Graphite + orange": "石墨 + 橙", "Warm charcoal + clay": "暖炭 + 陶土", "Slate + sage": "石板 + 鼠尾草",
+  // how-to
+  "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
+  Primary: "主要", "Also works": "辅助", Front: "正面", Back: "背面", Close: "关闭",
+};
+
+/** Look up UI text; {name} placeholders are filled from params. */
+export function t(en: string, params: Record<string, string | number> = {}): string {
+  const s = lang === "zh" ? ZH[en] ?? en : en;
+  return s.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`));
+}
+
+// ---- exercise content ----
+
+const EX_ZH: Record<string, { name: string; cues: string[]; harder?: string }> = {
+  "cable-row": { name: "坐姿龙门架划船", cues: ["坐直，把把手拉向腹部", "夹紧肩胛骨，然后让它们向前伸展", "身体保持不动，不要借力摇晃"] },
+  "lat-pulldown": { name: "跪姿高位下拉", cues: ["面向龙门架跪下，手臂完全伸直向上", "手肘往下拉到肋骨两侧", "身体只微微后仰，慢慢放回"] },
+  "db-row": { name: "单臂哑铃划船", cues: ["背部平直，另一只手撑在凳子或膝盖上", "把哑铃拉向髋部，而不是胸口", "放下到手臂完全伸直"], harder: "顶端停 2 秒" },
+  "face-pull": { name: "绳索面拉", cues: ["把龙门架调到脸的高度，用绳索把手", "拉向眼睛，手肘抬高并向外打开", "结束时指关节朝后"] },
+  "band-pull-apart": { name: "弹力带拉开", cues: ["手臂伸直举在面前，和肩同高", "向两侧打开手臂，把弹力带拉到胸前", "慢慢回位，肩膀保持下沉"], harder: "完全拉开时停 2 秒" },
+  "vest-split-squat": { name: "负重背心分腿蹲", cues: ["前后脚站开，前脚跟踩稳", "后膝盖垂直往地面落", "用前脚发力站起"], harder: "后脚抬高的分腿蹲" },
+  "pull-through": { name: "龙门架髋部拉伸", cues: ["背对低位龙门架，绳索从两腿间穿过", "背部平直，臀部向后推", "靠夹紧臀部站直，不要向后仰"] },
+  woodchop: { name: "龙门架伐木", cues: ["龙门架放在一侧高处，两脚比肩宽", "向斜下方拉到另一侧髋部", "髋部和胸口一起转动，手臂保持伸直"] },
+  "farmer-carry": { name: "农夫行走", cues: ["双手提重哑铃放在身体两侧", "站直，肩膀下沉后收", "小步稳步走，不要让哑铃晃动"], harder: "单手提哑铃行走" },
+  "vest-step-up": { name: "负重背心登阶", cues: ["整个脚掌踩在稳固的箱子或台阶上", "用上面的腿发力站上去，不要用下面的脚蹬", "慢慢走下来"] },
+  "vest-push-up": { name: "负重背心俯卧撑", cues: ["双手略宽于肩，身体保持一条直线", "下降到胸口离地约一拳", "手肘和身体约成 45°"], harder: "垫高双手的俯卧撑" },
+  "cable-chest-press": { name: "龙门架站姿推胸", cues: ["背对与胸同高的龙门架，前后脚站", "向前推到手臂伸直", "有控制地把手收回到胸前"] },
+  "db-ohp": { name: "哑铃站姿推举", cues: ["哑铃放在肩上，肋骨收紧", "垂直向上推到手臂伸直", "不要靠拱腰来完成"], harder: "单臂推举，3 秒下放" },
+  "straight-arm-pulldown": { name: "直臂下压", cues: ["高位龙门架，髋部微微前屈", "手臂几乎伸直", "把把手划弧线压到大腿前"] },
+  "dead-hang": { name: "悬挂", cues: ["与肩同宽握住单杠，双脚离地", "肩膀稍微往下沉，不要耸到耳朵", "平稳呼吸，坚持住"], harder: "穿负重背心悬挂" },
+  "cable-curl": { name: "龙门架弯举", cues: ["面向低位龙门架，手肘贴紧身体两侧", "把把手弯举到肩前", "完全放下，不要摆动身体"] },
+  "triceps-pushdown": { name: "绳索下压", cues: ["面向高位龙门架，手肘贴在身体两侧", "向下压到手臂伸直", "前臂回到水平，手肘保持不动"] },
+  plank: { name: "平板支撑", cues: ["手肘在肩膀正下方，身体一条直线", "夹紧臀部，收紧腹部", "不要塌腰，也不要撅臀"], harder: "穿负重背心做平板支撑" },
+  "goblet-squat": { name: "高脚杯深蹲", cues: ["双手竖着把一个哑铃抱在胸前", "在两脚之间坐下去，挺胸", "用脚推地站起来"], harder: "底部停 2 秒" },
+  "db-rdl": { name: "哑铃罗马尼亚硬拉", cues: ["哑铃在大腿前，膝盖微屈", "背部平直，臀部向后推到大腿后侧有拉伸感", "髋部向前顶，站直"], harder: "单腿罗马尼亚硬拉" },
+  "lateral-raise": { name: "哑铃侧平举", cues: ["哑铃在身体两侧，手肘微弯", "向两侧抬到与肩同高", "慢慢放下，不要耸肩"] },
+  "vest-walking-lunge": { name: "负重背心行走弓步", cues: ["向前迈一大步，上身挺直", "后膝盖往地面落", "用前脚发力迈出下一步"] },
+};
+
+const DEFAULTS = [...starterExercises(), ...catalogExercises()];
+const DEFAULT_EX_NAMES = new Map(DEFAULTS.map((e) => [e.id, e.name]));
+const DEFAULT_CUES = new Map(DEFAULTS.map((e) => [e.id, (e.cues ?? []).join("|")]));
+
+/** The exercise's name in the current language, unless the person renamed it. */
+export function exName(ex: Exercise): string {
+  if (lang !== "zh") return ex.name;
+  const zh = EX_ZH[ex.id];
+  return zh && DEFAULT_EX_NAMES.get(ex.id) === ex.name ? zh.name : ex.name;
+}
+export function exCues(ex: Exercise): string[] {
+  if (lang === "zh" && EX_ZH[ex.id] && DEFAULT_CUES.get(ex.id) === (ex.cues ?? []).join("|")) return EX_ZH[ex.id]!.cues;
+  return ex.cues ?? [];
+}
+export function exHarder(ex: Exercise): string | undefined {
+  if (lang === "zh" && EX_ZH[ex.id]?.harder) return EX_ZH[ex.id]!.harder;
+  return ex.harder?.toLowerCase();
+}
+
+const MUSCLE_ZH: Record<Muscle, string> = {
+  chest: "胸部", "front-delts": "三角肌前束", "side-delts": "三角肌中束", "rear-delts": "三角肌后束", biceps: "肱二头肌",
+  triceps: "肱三头肌", forearms: "前臂与握力", traps: "斜方肌", "upper-back": "上背部", lats: "背阔肌", "lower-back": "下背部",
+  abs: "腹肌", obliques: "腹斜肌", glutes: "臀部", quads: "股四头肌", hamstrings: "腘绳肌", adductors: "大腿内侧", calves: "小腿",
+};
+export const muscleName = (m: Muscle) => (lang === "zh" ? MUSCLE_ZH[m] : MUSCLES[m]);
+
+const BAND_ZH: Record<string, string> = { Red: "红色", Black: "黑色", Purple: "紫色", Green: "绿色" };
+export const bandName = (name: string) => (lang === "zh" ? BAND_ZH[name] ?? name : name);
+
+/** A ladder label from the engine ("No vest", "+12 lb", "Red", "50 lb") in the current language. */
+export function loadLabel(label: string): string {
+  if (lang !== "zh") return label;
+  if (label === "No vest") return "不穿背心";
+  if (label === "Bodyweight") return "自重";
+  if (BAND_ZH[label]) return BAND_ZH[label]!;
+  return label.replace(/ lb$/, " 磅");
+}
+
+const KIND_ZH: Record<LoadKind, string> = { cable: "龙门架", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bodyweight: "自重" };
+export const kindName = (k: LoadKind) => (lang === "zh" ? KIND_ZH[k] : k);
+
+// ---- warm-ups, routines, presets ----
+
+const WARMUP_ZH: Record<string, string> = {
+  "Band pull-aparts × 15": "弹力带拉开 × 15", "Band shoulder dislocates × 10": "弹力带肩部绕环 × 10", "Cat-cow × 8": "猫牛式 × 8",
+  "Light face pulls × 12": "轻重量面拉 × 12", "Bodyweight squats × 10": "自重深蹲 × 10", "Hip hinges × 10": "髋铰链 × 10",
+  "Walking lunges × 8 each leg": "行走弓步 × 每侧 8", "Band glute bridges × 12": "弹力带臀桥 × 12", "Arm circles × 10 each way": "手臂绕环 × 每个方向 10",
+  "Scap push-ups × 10": "肩胛俯卧撑 × 10", "Light band presses × 12": "轻弹力带推胸 × 12",
+};
+export const warmupText = (s: string) => (lang === "zh" ? WARMUP_ZH[s] ?? s : s);
+
+const ROUTINE_ZH: Record<string, string> = {
+  "A · Back & Pull": "A · 背部与拉", "B · Functional Lower & Core": "B · 功能性下肢与核心", "C · Push + Back Accessory": "C · 推 + 背部辅助",
+};
+const PRESET_ZH: Record<string, { name: string; about: string }> = {
+  "full-body": { name: "全身", about: "一个推、一个拉、一个腿部动作加核心。单独练每周 2–3 次就很好" },
+  upper: { name: "上肢", about: "背、胸和肩，最后手臂组成超级组" },
+  lower: { name: "下肢", about: "用背心和哑铃做深蹲、髋铰链和单腿训练" },
+  push: { name: "推", about: "胸、肩和肱三头肌" },
+  pull: { name: "拉", about: "背部和肱二头肌，先做大重量划船" },
+  "core-carry": { name: "核心与负重行走", about: "短时间训练：旋转、稳定、握力" },
+};
+const DEFAULT_ROUTINE_NAMES = new Map(starterRoutines().map((r) => [r.id, r.name]));
+
+/** A routine's name in the current language, unless the person renamed it. */
+export function routineName(r: Pick<Routine, "id" | "name">): string {
+  if (lang !== "zh") return r.name;
+  if (DEFAULT_ROUTINE_NAMES.get(r.id) === r.name) return ROUTINE_ZH[r.name] ?? r.name;
+  for (const p of PRESETS) {
+    const m = r.name.match(new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`));
+    if (m) return `${PRESET_ZH[p.id]!.name}${m[1] ?? ""}`;
+  }
+  return r.name;
+}
+export const presetText = (id: string, en: { name: string; about: string }) => (lang === "zh" ? PRESET_ZH[id] ?? en : en);
+
+const EX_BY_NAME = new Map([...DEFAULT_EX_NAMES].filter(([id]) => EX_ZH[id]).map(([id, n]) => [n, EX_ZH[id]!.name]));
+/** Any stored name (exercise, routine or preset) in the current language, when it is one of the built-in names. */
+export function nameText(name: string): string {
+  if (lang !== "zh") return name;
+  if (EX_BY_NAME.has(name)) return EX_BY_NAME.get(name)!;
+  if (ROUTINE_ZH[name]) return ROUTINE_ZH[name]!;
+  if (name === "Deleted routine") return "已删除的训练计划";
+  for (const p of PRESETS) {
+    const m = name.match(new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`));
+    if (m) return `${PRESET_ZH[p.id]!.name}${m[1] ?? ""}`;
+  }
+  return name;
+}
+
+/** The "top of your equipment" hint, built here so it can be translated. */
+export function topHint(ex: Exercise): string {
+  const more = t(ex.measure === "time" ? "add 5 s per set" : "add a rep per set");
+  const harder = exHarder(ex);
+  return harder ? t("Top of your equipment: {more}, or try {harder}", { more, harder }) : t("Top of your equipment: {more}, or add a 4th set", { more });
+}
+Object.assign(ZH, { s: "秒", "lb each": "磅 每只", "lb vest": "磅 背心", "No vest": "不穿背心", Band: "弹力带" });
+Object.assign(ZH, { Skip: "跳过" });
+
+const WARMUP_EN = new Map(Object.entries(WARMUP_ZH).map(([en, zh]) => [zh, en]));
+/** Warm-up text as stored: built-in items go back to their English key so their animation still matches. */
+export const warmupStored = (s: string) => WARMUP_EN.get(s.trim()) ?? s;

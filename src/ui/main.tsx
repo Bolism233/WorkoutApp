@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createEngine, type Summary } from "../engine/engine";
 import { createSyncedStore } from "../engine/sync";
 import { Icon } from "./parts";
+import { setLang, t as tr } from "./i18n";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
@@ -95,6 +96,7 @@ function App() {
   }, []);
 
   applyTheme(engine.settings());
+  setLang(engine.settings());
 
   const inWorkout = !!engine.workoutView();
   useEffect(() => {
@@ -164,13 +166,13 @@ function App() {
               <circle class="fg" cx="26" cy="26" r="22" stroke-dasharray={C} stroke-dashoffset={C * (1 - left / rest.total)} />
             </svg>
             <div>
-              <div class="t">{left === 0 ? "Go" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</div>
-              <div class="l">{left === 0 ? "Rest over" : "Rest"}</div>
+              <div class="t">{left === 0 ? tr("Go") : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</div>
+              <div class="l">{left === 0 ? tr("Rest over") : tr("Rest")}</div>
             </div>
             <div class="ctl">
               {left > 0 && <button class="icon-btn fig" onClick={() => nudge(-15)}>−15</button>}
               {left > 0 && <button class="icon-btn fig" onClick={() => nudge(15)}>+15</button>}
-              <button class="btn sm" onClick={closeRest}>{left === 0 ? "Close" : "Skip"}</button>
+              <button class="btn sm" onClick={closeRest}>{left === 0 ? tr("Close") : tr("Skip")}</button>
             </div>
           </div>
         </div>
@@ -180,7 +182,7 @@ function App() {
           {TABS.map(([k, n]) => (
             <a key={k} href={`#${k === "today" && inWorkout ? "workout" : k}`} aria-current={tabFor === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); setSummary(null); go(k === "today" && inWorkout ? "workout" : k); }}>
               <Icon name={k} />
-              {k === "today" && inWorkout ? "Workout" : n}
+              {tr(k === "today" && inWorkout ? "Workout" : n)}
             </a>
           ))}
         </nav>

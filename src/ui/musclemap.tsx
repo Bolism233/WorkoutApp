@@ -1,5 +1,5 @@
 import type { Muscle } from "../engine/types";
-import { MUSCLES } from "../engine/types";
+import { muscleName, t } from "./i18n";
 
 /**
  * Front and back body maps with muscles drawn in their real shapes (pecs fan from the breastbone,
@@ -78,12 +78,12 @@ export function MuscleMap({ primary, secondary }: { primary: Muscle[]; secondary
   return (
     <div class="mmaps">
       <div class="mm-bodies">
-        <Body parts={FRONT} primary={primary} secondary={secondary} label="Front" />
-        <Body parts={BACK} primary={primary} secondary={secondary} label="Back" />
+        <Body parts={FRONT} primary={primary} secondary={secondary} label={t("Front")} />
+        <Body parts={BACK} primary={primary} secondary={secondary} label={t("Back")} />
       </div>
       <div class="mm-legend">
-        <div><span class="key p" />Primary<b>{primary.map((m) => MUSCLES[m]).join(", ")}</b></div>
-        {secondary.length > 0 && <div><span class="key s" />Also works<b>{secondary.map((m) => MUSCLES[m]).join(", ")}</b></div>}
+        <div><span class="key p" />{t("Primary")}<b>{primary.map(muscleName).join(", ")}</b></div>
+        {secondary.length > 0 && <div><span class="key s" />{t("Also works")}<b>{secondary.map(muscleName).join(", ")}</b></div>}
       </div>
     </div>
   );

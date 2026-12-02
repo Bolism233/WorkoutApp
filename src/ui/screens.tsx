@@ -6,6 +6,7 @@ import { HowTo } from "./howto";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
+import { bandName, exName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
 type Run = (fn: () => void) => void;
 
@@ -17,32 +18,32 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
   const recent = engine.history().slice(0, 3);
   return (
     <>
-      <div class="head"><h1>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h1></div>
+      <div class="head"><h1>{new Date().toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" })}</h1></div>
       {h.inProgress ? (
         <div class="card resume">
-          <span class="label">In progress</span>
-          <div class="next"><h2>{h.inProgress.routineName}</h2></div>
-          <p class="sub" style={{ marginBottom: 16 }}>{h.inProgress.setsLogged} sets logged so far</p>
-          <button class="btn primary big" onClick={() => go("workout")}>Resume workout</button>
+          <span class="label">{t("In progress")}</span>
+          <div class="next"><h2>{nameText(h.inProgress.routineName)}</h2></div>
+          <p class="sub" style={{ marginBottom: 16 }}>{t("{n} sets logged so far", { n: h.inProgress.setsLogged })}</p>
+          <button class="btn primary big" onClick={() => go("workout")}>{t("Resume workout")}</button>
         </div>
       ) : (
         <div class="card next">
-          <span class="label">Next in your rotation</span>
-          <h2>{h.next.name}</h2>
+          <span class="label">{t("Next in your rotation")}</span>
+          <h2>{nameText(h.next.name)}</h2>
           <ol class="preview">
-            {h.next.preview.map((n, i) => <li key={n}><span class="fig">{i + 1}</span>{n}</li>)}
+            {h.next.preview.map((n, i) => <li key={n}><span class="fig">{i + 1}</span>{nameText(n)}</li>)}
           </ol>
-          <button class="btn primary big" onClick={() => run(() => { engine.startWorkout(); go("workout"); })}>Start workout</button>
-          <button class="btn ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => setPickOther(true)}>Do a different routine</button>
+          <button class="btn primary big" onClick={() => run(() => { engine.startWorkout(); go("workout"); })}>{t("Start workout")}</button>
+          <button class="btn ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => setPickOther(true)}>{t("Do a different routine")}</button>
         </div>
       )}
       {recent.length > 0 && (
         <div class="card">
-          <span class="label">Recent</span>
+          <span class="label">{t("Recent")}</span>
           <div class="stack" style={{ marginTop: 8 }}>
             {recent.map((r) => (
               <div class="hist" key={r.id}>
-                <span>{r.routineName}</span>
+                <span>{nameText(r.routineName)}</span>
                 <span class="d fig">{dateLabel(r.startedAt)}</span>
               </div>
             ))}
@@ -50,10 +51,10 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
         </div>
       )}
       {pickOther && (
-        <Sheet title="Choose a routine" onClose={() => setPickOther(false)}>
+        <Sheet title={t("Choose a routine")} onClose={() => setPickOther(false)}>
           {engine.routines().map((r) => (
             <button class="pick" key={r.id} onClick={() => run(() => { engine.startWorkout(r.id); setPickOther(false); go("workout"); })}>
-              {r.name}<small>{r.blocks.length} exercises</small>
+              {nameText(r.name)}<small>{t("{n} exercises", { n: r.blocks.length })}</small>
             </button>
           ))}
         </Sheet>
@@ -75,15 +76,15 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
   const tracked = engine.exercises().filter((e) => engine.progress(e.id).length > 0);
   return (
     <>
-      <div class="head"><h1>History</h1></div>
-      {items.length === 0 && <div class="card empty">Finished workouts show up here.</div>}
+      <div class="head"><h1>{t("History")}</h1></div>
+      {items.length === 0 && <div class="card empty">{t("Finished workouts show up here.")}</div>}
       {tracked.length > 0 && (
         <div class="card">
-          <span class="label">Progress by exercise</span>
+          <span class="label">{t("Progress by exercise")}</span>
           <div class="stack" style={{ marginTop: 8 }}>
             {tracked.map((e) => (
               <button class="pick" key={e.id} onClick={() => setChartFor(e.id)}>
-                {e.name}<small class="fig">{engine.progress(e.id).at(-1)?.loadLabel}</small>
+                {exName(e)}<small class="fig">{loadLabel(engine.progress(e.id).at(-1)?.loadLabel ?? "")}</small>
               </button>
             ))}
           </div>
@@ -92,11 +93,11 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
       {items.map((w) => (
         <button class="mini-ex" key={w.id} onClick={() => setOpen(w.id)}>
           <span>
-            <span class="nm">{w.routineName}</span>
+            <span class="nm">{nameText(w.routineName)}</span>
             <br />
-            <span class="muted fig">{dateLabel(w.startedAt)} · {w.minutes} min · {w.workingSets} sets</span>
+            <span class="muted fig">{t("{d} · {m} min · {s} sets", { d: dateLabel(w.startedAt), m: w.minutes, s: w.workingSets })}</span>
           </span>
-          {w.status === "incomplete" && <span class="tag">Incomplete</span>}
+          {w.status === "incomplete" && <span class="tag">{t("Incomplete")}</span>}
         </button>
       ))}
     </>
@@ -113,25 +114,25 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
   return (
     <div class="subpage" ref={ref}>
       <div class="head">
-        <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
-        <h1 style={{ flex: 1 }}>{engine.routines().find((r) => r.id === w.routineId)?.name ?? "Workout"}</h1>
+        <button class="icon-btn" onClick={onBack} aria-label={t("Previous")}><Icon name="back" /></button>
+        <h1 style={{ flex: 1 }}>{nameText(engine.routines().find((r) => r.id === w.routineId)?.name ?? t("Workout"))}</h1>
       </div>
-      <p class="sub fig">{dateLabel(w.startedAt)}{w.status === "incomplete" ? " · incomplete" : ""}</p>
-      {ids.length === 0 && <div class="card empty">No sets were logged.</div>}
+      <p class="sub fig">{dateLabel(w.startedAt)}{w.status === "incomplete" ? ` · ${t("incomplete")}` : ""}</p>
+      {ids.length === 0 && <div class="card empty">{t("No sets were logged.")}</div>}
       {ids.map((exId) => {
         const ex = engine.exercise(exId);
         return (
           <div class="card" key={exId}>
             <div class="row between">
-              <h3 style={{ fontSize: 16, fontWeight: 500 }}>{ex.name}</h3>
-              <button class="btn ghost sm" onClick={() => onChart(exId)}><Icon name="chart" /> Progress</button>
+              <h3 style={{ fontSize: 16, fontWeight: 500 }}>{exName(ex)}</h3>
+              <button class="btn ghost sm" onClick={() => onChart(exId)}><Icon name="chart" /> {t("Progress")}</button>
             </div>
             <div class="sets">
               {w.sets.filter((s) => s.exerciseId === exId).map((s, i) => (
                 <button class={`set ${s.warmup ? "warm" : ""}`} key={s.id} onClick={() => setEdit(s)} style={{ textAlign: "left", border: 0, cursor: "pointer" }}>
                   <span class="n">{s.warmup ? "W" : i + 1}</span>
                   <span class="v">{setText(ex, eq, s.load, s.amount)}</span>
-                  <span class="r">{s.swappedFor ? "swap" : "Edit"}</span>
+                  <span class="r">{s.swappedFor ? t("swap") : t("Edit")}</span>
                 </button>
               ))}
             </div>
@@ -152,16 +153,16 @@ export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Ru
   const idx = stepIndex(ladder, load);
   const inc = ex.measure === "time" ? 5 : 1;
   return (
-    <Sheet title="Edit set" onClose={onClose}>
-      <p class="sub">{ex.name}. Targets recalculate after you save.</p>
+    <Sheet title={t("Edit set")} onClose={onClose}>
+      <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
       <div class="grid2">
         {ladder.length > 1 ? (
-          <Stepper label="load" value={engine.labelFor(ex.id, load).replace(" lb", "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+          <Stepper label={t("Load")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
         ) : <div />}
-        <Stepper label={ex.measure === "time" ? "seconds" : "reps"} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
+        <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
       </div>
-      <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>Save</SheetAction>
-      <SheetAction class="btn big danger" act={() => run(() => engine.deleteSet(set.id))}>Delete set</SheetAction>
+      <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>{t("Save")}</SheetAction>
+      <SheetAction class="btn big danger" act={() => run(() => engine.deleteSet(set.id))}>{t("Delete set")}</SheetAction>
     </Sheet>
   );
 }
@@ -198,19 +199,19 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
     if (reducedMotion() || !lineRef.current) return;
     lineRef.current.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 700, easing: EASE.inOut, fill: "backwards", delay: 120 });
   }, [exerciseId, size.w > 0]);
-  const tickLabel = (v: number) => (byBand ? eq.bands[v]?.name ?? "" : String(v));
+  const tickLabel = (v: number) => (byBand ? bandName(eq.bands[v]?.name ?? "") : String(v));
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.y)}`).join("");
   const hp = hover !== null ? pts[hover] : null;
   return (
     <div class="subpage" ref={pageRef}>
       <div class="head">
-        <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
-        <h1 style={{ flex: 1 }}>{ex.name}</h1>
+        <button class="icon-btn" onClick={onBack} aria-label={t("Previous")}><Icon name="back" /></button>
+        <h1 style={{ flex: 1 }}>{exName(ex)}</h1>
       </div>
-      <p class="sub">Best working set per workout, in {yName}. Warm-ups left out.</p>
+      <p class="sub">{t("Best working set per workout, in {unit}. Warm-ups left out.", { unit: t(yName) })}</p>
       <div class="card">
         {pts.length === 0 ? (
-          <p class="empty">No working sets yet.</p>
+          <p class="empty">{t("No working sets yet.")}</p>
         ) : (
           <div class="chart" ref={box}
             onPointerMove={(e) => {
@@ -221,7 +222,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
               setHover(best);
             }}
             onPointerLeave={() => setHover(null)}>
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${ex.name} progress`}>
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${exName(ex)} · ${t("Progress")}`}>
               {ticks.map((v) => (
                 <g key={v}>
                   <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--line)" />
@@ -243,7 +244,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
         )}
       </div>
       <div class="card">
-        <span class="label">Every workout</span>
+        <span class="label">{t("Every workout")}</span>
         <div class="stack" style={{ marginTop: 8 }}>
           {[...pts].reverse().map((p, i) => (
             <div class="hist" key={i}><span class="fig">{setText(ex, eq, p.load, p.best)}</span><span class="d fig">{dateLabel(p.at)}</span></div>
@@ -264,32 +265,32 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
   const rs = engine.routines();
   return (
     <>
-      <div class="head"><h1>Routines</h1></div>
-      <p class="sub">Your rotation runs top to bottom, then starts again.</p>
+      <div class="head"><h1>{t("Routines")}</h1></div>
+      <p class="sub">{t("Your rotation runs top to bottom, then starts again.")}</p>
       {rs.map((r, i) => (
         <div class="card tight row" key={r.id}>
           <button class="btn ghost" style={{ flex: 1, justifyContent: "flex-start", padding: 0, color: "var(--t1)" }} onClick={() => setOpen(r.id)}>
-            <span style={{ textAlign: "left" }}>{r.name}<br /><span class="muted">{r.blocks.flatMap((b) => b.exerciseIds).length} exercises</span></span>
+            <span style={{ textAlign: "left" }}>{nameText(r.name)}<br /><span class="muted">{t("{n} exercises", { n: r.blocks.flatMap((b) => b.exerciseIds).length })}</span></span>
           </button>
-          <button class="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => run(() => engine.moveRoutine(r.id, -1))}><Icon name="up" /></button>
-          <button class="icon-btn" aria-label="Move down" disabled={i === rs.length - 1} onClick={() => run(() => engine.moveRoutine(r.id, 1))}><Icon name="down" /></button>
+          <button class="icon-btn" aria-label={t("Move up")} disabled={i === 0} onClick={() => run(() => engine.moveRoutine(r.id, -1))}><Icon name="up" /></button>
+          <button class="icon-btn" aria-label={t("Move down")} disabled={i === rs.length - 1} onClick={() => run(() => engine.moveRoutine(r.id, 1))}><Icon name="down" /></button>
         </div>
       ))}
-      <button class="btn" onClick={() => setAdding(true)}><Icon name="plus" /> New routine</button>
+      <button class="btn" onClick={() => setAdding(true)}><Icon name="plus" /> {t("New routine")}</button>
       {adding && (
-        <Sheet title="New routine" onClose={() => setAdding(false)}>
-          <p class="sub">Start from a preset and adjust it, or build your own.</p>
+        <Sheet title={t("New routine")} onClose={() => setAdding(false)}>
+          <p class="sub">{t("Start from a preset and adjust it, or build your own.")}</p>
           {engine.routinePresets().map((p) => (
             <SheetAction key={p.id} class="preset" act={() => run(() => setOpen(engine.addRoutineFromPreset(p.id)))}>
-              <span class="preset-top"><b>{p.name}</b><small>{p.blocks.length} exercises</small></span>
-              <span class="preset-about">{p.about}</span>
-              <span class="preset-list">{p.names.join(" · ")}</span>
+              <span class="preset-top"><b>{presetText(p.id, p).name}</b><small>{t("{n} exercises", { n: p.blocks.length })}</small></span>
+              <span class="preset-about">{presetText(p.id, p).about}</span>
+              <span class="preset-list">{p.names.map(nameText).join(" · ")}</span>
             </SheetAction>
           ))}
           <div class="preset blank">
-            <span class="preset-top"><b>Blank routine</b></span>
-            <input class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="Routine name" enterkeyhint="done" />
-            <SheetAction class="btn" disabled={!name.trim()} act={() => run(() => { const id = engine.addRoutine(name.trim()); setName(""); setOpen(id); })}>Create blank</SheetAction>
+            <span class="preset-top"><b>{t("Blank routine")}</b></span>
+            <input class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder={t("Routine name")} enterkeyhint="done" />
+            <SheetAction class="btn" disabled={!name.trim()} act={() => run(() => { const id = engine.addRoutine(name.trim()); setName(""); setOpen(id); })}>{t("Create blank")}</SheetAction>
           </div>
         </Sheet>
       )}
@@ -305,63 +306,63 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
   return (
     <div class="subpage" ref={ref}>
       <div class="head">
-        <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
-        <h1 style={{ flex: 1 }}>{r.name}</h1>
-        <button class="btn sm" onClick={() => { setText(r.name); setSheet("rename"); }}>Rename</button>
+        <button class="icon-btn" onClick={onBack} aria-label={t("Previous")}><Icon name="back" /></button>
+        <h1 style={{ flex: 1 }}>{nameText(r.name)}</h1>
+        <button class="btn sm" onClick={() => { setText(r.name); setSheet("rename"); }}>{t("Rename")}</button>
       </div>
       {r.blocks.map((b, bi) => (
         <div class={b.exerciseIds.length > 1 ? "ss-group" : ""} key={bi}>
-          {b.exerciseIds.length > 1 && <span class="label">Superset</span>}
+          {b.exerciseIds.length > 1 && <span class="label">{t("Superset")}</span>}
           {b.exerciseIds.map((exId) => {
             const ex = engine.exercise(exId);
             return (
               <div class="card tight" key={exId}>
                 <div class="row between">
                   <button class="btn ghost" style={{ padding: 0, color: "var(--t1)", justifyContent: "flex-start", flex: 1 }} onClick={() => setSheet({ edit: exId })}>
-                    <span style={{ textAlign: "left" }}>{ex.name}<br /><span class="muted fig">{ex.sets} × {ex.min}–{ex.max}{ex.measure === "time" ? " s" : ""} · rest {ex.restSec} s</span></span>
+                    <span style={{ textAlign: "left" }}>{exName(ex)}<br /><span class="muted fig">{t("{a} × {b}–{c}{u} · rest {r} s", { a: ex.sets, b: ex.min, c: ex.max, u: ex.measure === "time" ? ` ${t("s")}` : "", r: ex.restSec })}</span></span>
                   </button>
-                  <button class="howto-btn" onClick={() => setSheet({ howto: exId })}>How to</button>
-                  <button class="btn ghost sm" onClick={() => run(() => engine.removeFromRoutine(id, exId))}>Remove</button>
+                  <button class="howto-btn" onClick={() => setSheet({ howto: exId })}>{t("How to")}</button>
+                  <button class="btn ghost sm" onClick={() => run(() => engine.removeFromRoutine(id, exId))}>{t("Remove")}</button>
                 </div>
               </div>
             );
           })}
           <div class="blk-ctl">
-            <button class="btn" aria-label="Move up" disabled={bi === 0} onClick={() => run(() => engine.moveBlock(id, bi, -1))}><Icon name="up" /></button>
-            <button class="btn" aria-label="Move down" disabled={bi === r.blocks.length - 1} onClick={() => run(() => engine.moveBlock(id, bi, 1))}><Icon name="down" /></button>
+            <button class="btn" aria-label={t("Move up")} disabled={bi === 0} onClick={() => run(() => engine.moveBlock(id, bi, -1))}><Icon name="up" /></button>
+            <button class="btn" aria-label={t("Move down")} disabled={bi === r.blocks.length - 1} onClick={() => run(() => engine.moveBlock(id, bi, 1))}><Icon name="down" /></button>
             {b.exerciseIds.length > 1 ? (
-              <button class="btn" onClick={() => run(() => engine.ungroup(id, bi))}>Split superset</button>
+              <button class="btn" onClick={() => run(() => engine.ungroup(id, bi))}>{t("Split superset")}</button>
             ) : (
-              bi < r.blocks.length - 1 && b.exerciseIds.length + r.blocks[bi + 1]!.exerciseIds.length <= 3 && <button class="btn" onClick={() => run(() => engine.groupWithNext(id, bi))}>Superset with next</button>
+              bi < r.blocks.length - 1 && b.exerciseIds.length + r.blocks[bi + 1]!.exerciseIds.length <= 3 && <button class="btn" onClick={() => run(() => engine.groupWithNext(id, bi))}>{t("Superset with next")}</button>
             )}
           </div>
         </div>
       ))}
-      <button class="btn" onClick={() => setSheet("add")}><Icon name="plus" /> Add exercise</button>
-      <button class="btn" onClick={() => { setText(r.warmup.join("\n")); setSheet("warmup"); }}>Edit warm-up checklist</button>
+      <button class="btn" onClick={() => setSheet("add")}><Icon name="plus" /> {t("Add exercise")}</button>
+      <button class="btn" onClick={() => { setText(r.warmup.map(warmupText).join("\n")); setSheet("warmup"); }}>{t("Edit warm-up checklist")}</button>
       {engine.routines().length > 1 && (
-        <button class="btn ghost danger" onClick={() => run(() => { engine.deleteRoutine(id); onBack(); })}>Delete routine</button>
+        <button class="btn ghost danger" onClick={() => run(() => { engine.deleteRoutine(id); onBack(); })}>{t("Delete routine")}</button>
       )}
 
       {sheet === "rename" && (
-        <Sheet title="Rename" onClose={() => setSheet(null)}>
+        <Sheet title={t("Rename")} onClose={() => setSheet(null)}>
           <input class="input" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} enterkeyhint="done" />
-          <SheetAction class="btn primary big" disabled={!text.trim()} act={() => run(() => engine.renameRoutine(id, text.trim()))}>Save</SheetAction>
+          <SheetAction class="btn primary big" disabled={!text.trim()} act={() => run(() => engine.renameRoutine(id, text.trim()))}>{t("Save")}</SheetAction>
         </Sheet>
       )}
       {sheet === "warmup" && (
-        <Sheet title="Warm-up checklist" onClose={() => setSheet(null)}>
-          <p class="sub">One item per line.</p>
+        <Sheet title={t("Warm-up checklist")} onClose={() => setSheet(null)}>
+          <p class="sub">{t("One item per line.")}</p>
           <textarea class="input" value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
-          <SheetAction class="btn primary big" act={() => run(() => engine.setWarmup(id, text.split("\n")))}>Save</SheetAction>
+          <SheetAction class="btn primary big" act={() => run(() => engine.setWarmup(id, text.split("\n").map(warmupStored)))}>{t("Save")}</SheetAction>
         </Sheet>
       )}
       {sheet === "add" && (
-        <Sheet title="Add exercise" onClose={() => setSheet(null)}>
-          <button class="pick" onClick={() => setSheet("new")}><span><Icon name="plus" /> New exercise</span></button>
+        <Sheet title={t("Add exercise")} onClose={() => setSheet(null)}>
+          <button class="pick" onClick={() => setSheet("new")}><span><Icon name="plus" /> {t("New exercise")}</span></button>
           {engine.exercises().map((e) => (
             <SheetAction class="pick" key={e.id} act={() => run(() => engine.addToRoutine(id, e.id))}>
-              {e.name}<small>{e.loadKind}</small>
+              {exName(e)}<small>{kindName(e.loadKind)}</small>
             </SheetAction>
           ))}
         </Sheet>
@@ -388,35 +389,35 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
     });
   const valid = f.name.trim() && f.min > 0 && f.max >= f.min && f.sets > 0;
   return (
-    <Sheet title={exercise ? "Edit exercise" : "New exercise"} onClose={onClose}>
-      <label class="field"><span>Name</span><input class="input" value={f.name} onInput={(e) => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label>
+    <Sheet title={exercise ? t("Edit exercise") : t("New exercise")} onClose={onClose}>
+      <label class="field"><span>{t("Name")}</span><input class="input" value={f.name} onInput={(e) => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label>
       <div class="grid2">
-        <label class="field"><span>Equipment</span>
+        <label class="field"><span>{t("Equipment")}</span>
           <select class="input" value={f.loadKind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value as LoadKind; setF({ ...f, loadKind: k, startLoad: ladderFor(k, eq)[0]!.value }); }}>
-            {KINDS.map(([k, n]) => <option value={k} key={k}>{n}</option>)}
+            {KINDS.map(([k, n]) => <option value={k} key={k}>{t(n)}</option>)}
           </select>
         </label>
-        <label class="field"><span>Measured in</span>
+        <label class="field"><span>{t("Measured in")}</span>
           <select class="input" value={f.measure} onChange={(e) => setF({ ...f, measure: (e.target as HTMLSelectElement).value as Measure })}>
-            <option value="reps">Reps</option><option value="time">Seconds</option>
+            <option value="reps">{t("Reps")}</option><option value="time">{t("Seconds")}</option>
           </select>
         </label>
       </div>
       <div class="grid3">
-        <label class="field"><span>Sets</span><input class="input" type="number" inputmode="numeric" value={f.sets} onInput={num("sets")} /></label>
-        <label class="field"><span>Range from</span><input class="input" type="number" inputmode="numeric" value={f.min} onInput={num("min")} /></label>
-        <label class="field"><span>to</span><input class="input" type="number" inputmode="numeric" value={f.max} onInput={num("max")} /></label>
+        <label class="field"><span>{t("Sets")}</span><input class="input" type="number" inputmode="numeric" value={f.sets} onInput={num("sets")} /></label>
+        <label class="field"><span>{t("Range from")}</span><input class="input" type="number" inputmode="numeric" value={f.min} onInput={num("min")} /></label>
+        <label class="field"><span>{t("to")}</span><input class="input" type="number" inputmode="numeric" value={f.max} onInput={num("max")} /></label>
       </div>
       <div class="grid2">
-        <label class="field"><span>Rest (seconds)</span><input class="input" type="number" inputmode="numeric" value={f.restSec} onInput={num("restSec")} /></label>
-        <label class="field"><span>Type</span>
+        <label class="field"><span>{t("Rest (seconds)")}</span><input class="input" type="number" inputmode="numeric" value={f.restSec} onInput={num("restSec")} /></label>
+        <label class="field"><span>{t("Type")}</span>
           <select class="input" value={f.role} onChange={(e) => { const role = (e.target as HTMLSelectElement).value as Role; setF({ ...f, role, restSec: engine.settings().restDefaults[role] }); }}>
-            <option value="compound">Compound</option><option value="accessory">Accessory</option><option value="hold">Hold or carry</option>
+            <option value="compound">{t("Compound")}</option><option value="accessory">{t("Accessory")}</option><option value="hold">{t("Hold or carry")}</option>
           </select>
         </label>
       </div>
       <div class="field">
-        <span>Muscles · tap once for primary, twice for also works</span>
+        <span>{t("Muscles · tap once for primary, twice for also works")}</span>
         <div class="mchips">
           {(Object.keys(MUSCLES) as Muscle[]).map((m) => {
             const mus = f.muscles ?? { primary: [], secondary: [] };
@@ -428,18 +429,18 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
               else if (state === "p") secondary.push(m);
               setF({ ...f, muscles: { primary, secondary } });
             };
-            return <button key={m} type="button" class={`mchip ${state}`} aria-pressed={state !== ""} onClick={cycle}>{MUSCLES[m]}</button>;
+            return <button key={m} type="button" class={`mchip ${state}`} aria-pressed={state !== ""} onClick={cycle}>{muscleName(m)}</button>;
           })}
         </div>
       </div>
       {ladder.length > 1 && (
-        <label class="field"><span>Starting load (used until you log it)</span>
+        <label class="field"><span>{t("Starting load (used until you log it)")}</span>
           <select class="input" value={String(f.startLoad)} onChange={(e) => setF({ ...f, startLoad: Number((e.target as HTMLSelectElement).value) })}>
-            {ladder.map((s) => <option value={String(s.value)} key={s.value}>{s.label}</option>)}
+            {ladder.map((s) => <option value={String(s.value)} key={s.value}>{loadLabel(s.label)}</option>)}
           </select>
         </label>
       )}
-      <SheetAction class="btn primary big" disabled={!valid} act={save}>{exercise ? "Save" : "Add to routine"}</SheetAction>
+      <SheetAction class="btn primary big" disabled={!valid} act={save}>{exercise ? t("Save") : t("Add to routine")}</SheetAction>
     </Sheet>
   );
 }
@@ -452,60 +453,69 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
   const set = (p: Partial<Settings>) => run(() => engine.updateSettings(p));
   const card = PRESETS[s.theme].card;
   const shownAccent = s.accent ? safeAccent(s.accent, card) : PRESETS[s.theme].acc;
-  const syncText: Record<string, string> = { synced: "Saved online", pending: "Connecting…", offline: "Offline · saved on this phone, will sync later", local: "Saved on this phone only (open in Claude while signed in to sync)" };
+  const syncText: Record<string, string> = { synced: t("Saved online"), pending: t("Connecting…"), offline: t("Offline · saved on this phone, will sync later"), local: t("Saved on this phone only (open in Claude while signed in to sync)") };
   return (
     <>
-      <div class="head"><h1>Setup</h1></div>
+      <div class="head"><h1>{t("Setup")}</h1></div>
 
       <div class="card stack">
-        <span class="label">Theme</span>
+        <span class="label">{t("Language")}</span>
+        <div class="seg" role="radiogroup" aria-label={t("Language")}>
+          {([["en", "English"], ["zh", "简体中文"]] as const).map(([k, n]) => (
+            <button key={k} role="radio" aria-checked={getLang() === k} class={`seg-opt ${getLang() === k ? "on" : ""}`} onClick={() => set({ language: k })}>{n}</button>
+          ))}
+        </div>
+      </div>
+
+      <div class="card stack">
+        <span class="label">{t("Theme")}</span>
         {(Object.keys(PRESETS) as Settings["theme"][]).map((k) => (
           <label class="toggle theme-opt" key={k}>
-            <span class="row"><span class="sw"><i style={{ background: PRESETS[k].bg }} /><i style={{ background: PRESETS[k].acc }} /></span>{PRESETS[k].name}</span>
+            <span class="row"><span class="sw"><i style={{ background: PRESETS[k].bg }} /><i style={{ background: PRESETS[k].acc }} /></span>{t(PRESETS[k].name)}</span>
             <input type="radio" name="theme" checked={s.theme === k} onChange={() => set({ theme: k })} />
           </label>
         ))}
         <div class="row between">
           <label class="row" style={{ gap: 12 }}>
             <input type="color" value={shownAccent} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} style={{ width: 44, height: 44, border: 0, background: "none", padding: 0 }} />
-            <span>Accent color</span>
+            <span>{t("Accent color")}</span>
           </label>
-          {s.accent && <button class="btn sm" onClick={() => set({ accent: null })}>Use preset</button>}
+          {s.accent && <button class="btn sm" onClick={() => set({ accent: null })}>{t("Use preset")}</button>}
         </div>
-        {s.accent && s.accent.toLowerCase() !== shownAccent.toLowerCase() && <p class="muted">Lightened a little so button text and the progress line stay readable.</p>}
+        {s.accent && s.accent.toLowerCase() !== shownAccent.toLowerCase() && <p class="muted">{t("Lightened a little so button text and the progress line stay readable.")}</p>}
       </div>
 
       <div class="card stack">
-        <span class="label">Warm-ups</span>
-        <label class="toggle"><span>Warm-up checklist</span><input type="checkbox" checked={s.warmupChecklist} onChange={() => set({ warmupChecklist: !s.warmupChecklist })} /></label>
-        <label class="toggle"><span>Ramp-up sets before the first heavy lift</span><input type="checkbox" checked={s.rampUpSets} onChange={() => set({ rampUpSets: !s.rampUpSets })} /></label>
+        <span class="label">{t("Warm-ups")}</span>
+        <label class="toggle"><span>{t("Warm-up checklist")}</span><input type="checkbox" checked={s.warmupChecklist} onChange={() => set({ warmupChecklist: !s.warmupChecklist })} /></label>
+        <label class="toggle"><span>{t("Ramp-up sets before the first heavy lift")}</span><input type="checkbox" checked={s.rampUpSets} onChange={() => set({ rampUpSets: !s.rampUpSets })} /></label>
       </div>
 
       <div class="card stack">
-        <span class="label">Default rest for new exercises</span>
+        <span class="label">{t("Default rest for new exercises")}</span>
         {([["compound", "Compound"], ["accessory", "Accessory"], ["hold", "Holds and carries"]] as [Role, string][]).map(([k, n]) => (
           <div class="row between" key={k}>
-            <span>{n}</span>
+            <span>{t(n)}</span>
             <div style={{ width: 170 }}>
-              <Stepper label="seconds" value={String(s.restDefaults[k])} onDown={() => set({ restDefaults: { ...s.restDefaults, [k]: Math.max(15, s.restDefaults[k] - 15) } })} onUp={() => set({ restDefaults: { ...s.restDefaults, [k]: s.restDefaults[k] + 15 } })} />
+              <Stepper label={t("seconds")} value={String(s.restDefaults[k])} onDown={() => set({ restDefaults: { ...s.restDefaults, [k]: Math.max(15, s.restDefaults[k] - 15) } })} onUp={() => set({ restDefaults: { ...s.restDefaults, [k]: s.restDefaults[k] + 15 } })} />
             </div>
           </div>
         ))}
       </div>
 
       <div class="card stack">
-        <span class="label">Equipment</span>
-        <div class="row between"><span>Dumbbells up to</span><div style={{ width: 170 }}><Stepper label="lb" value={String(eq.dumbbell.max)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: Math.max(eq.dumbbell.min, eq.dumbbell.max - eq.dumbbell.step) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: eq.dumbbell.max + eq.dumbbell.step } }))} /></div></div>
-        <div class="row between"><span>Dumbbell steps</span><div style={{ width: 170 }}><Stepper label="lb" value={String(eq.dumbbell.step)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: Math.max(2.5, eq.dumbbell.step - 2.5) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: eq.dumbbell.step + 2.5 } }))} /></div></div>
-        <div class="row between"><span>Vest bars ({eq.vest.barLb} lb each)</span><div style={{ width: 170 }}><Stepper label="bars" value={String(eq.vest.bars)} onDown={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: Math.max(1, eq.vest.bars - 1) } }))} onUp={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: eq.vest.bars + 1 } }))} /></div></div>
-        <p class="muted fig">Cable plates: {eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", ")} lb · Bands: {eq.bands.map((b) => b.name).join(", ")}</p>
+        <span class="label">{t("Equipment")}</span>
+        <div class="row between"><span>{t("Dumbbells up to")}</span><div style={{ width: 170 }}><Stepper label={t("lb")} value={String(eq.dumbbell.max)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: Math.max(eq.dumbbell.min, eq.dumbbell.max - eq.dumbbell.step) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: eq.dumbbell.max + eq.dumbbell.step } }))} /></div></div>
+        <div class="row between"><span>{t("Dumbbell steps")}</span><div style={{ width: 170 }}><Stepper label={t("lb")} value={String(eq.dumbbell.step)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: Math.max(2.5, eq.dumbbell.step - 2.5) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: eq.dumbbell.step + 2.5 } }))} /></div></div>
+        <div class="row between"><span>{t("Vest bars ({n} lb each)", { n: eq.vest.barLb })}</span><div style={{ width: 170 }}><Stepper label={t("bars")} value={String(eq.vest.bars)} onDown={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: Math.max(1, eq.vest.bars - 1) } }))} onUp={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: eq.vest.bars + 1 } }))} /></div></div>
+        <p class="muted fig">{t("Cable plates: {p} lb · Bands: {b}", { p: eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", "), b: eq.bands.map((b) => bandName(b.name)).join(", ") })}</p>
       </div>
 
       <div class="card row">
         <span class={`status-dot ${syncStatus}`} />
         <span class="sub">{syncText[syncStatus] ?? syncStatus}</span>
       </div>
-      <p class="muted" style={{ textAlign: "center" }}>Weights in pounds. Add this page to your home screen from the browser menu.</p>
+      <p class="muted" style={{ textAlign: "center" }}>{t("Weights in pounds. Add this page to your home screen from the browser menu.")}</p>
     </>
   );
 }

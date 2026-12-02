@@ -2,22 +2,24 @@ import { createContext, type ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import { EASE, reducedMotion } from "./motion";
 import type { Equipment, Exercise, LoadValue } from "../engine/types";
+import { bandName, locale, t } from "./i18n";
 
 export const fmtUnit = (ex: Exercise) => (ex.measure === "time" ? " s" : "");
 
 /** "65 × 12", "Black × 15", "+20 lb × 10", "35 s" — how a set reads everywhere. */
 export function setText(ex: Exercise, eq: Equipment, load: LoadValue, amount: number): string {
-  const a = ex.measure === "time" ? `${amount} s` : `${amount}`;
+  const a = ex.measure === "time" ? `${amount} ${t("s")}` : `${amount}`;
+  const reps = `${a} ${t("reps")}`;
   switch (ex.loadKind) {
     case "cable":
     case "dumbbell":
       return `${load} × ${a}`;
     case "band":
-      return `${eq.bands[load]?.name ?? "Band"} × ${a}`;
+      return `${bandName(eq.bands[load]?.name ?? "Band")} × ${a}`;
     case "vest":
-      return load ? `+${load * eq.vest.barLb} × ${a}` : ex.measure === "time" ? a : `${a} reps`;
+      return load ? `+${load * eq.vest.barLb} × ${a}` : ex.measure === "time" ? a : reps;
     case "bodyweight":
-      return ex.measure === "time" ? a : `${a} reps`;
+      return ex.measure === "time" ? a : reps;
   }
 }
 
@@ -25,17 +27,17 @@ export function setText(ex: Exercise, eq: Equipment, load: LoadValue, amount: nu
 export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: LoadValue }) {
   switch (ex.loadKind) {
     case "cable":
-      return <div class="big">{load}<small>lb</small></div>;
+      return <div class="big">{load}<small>{t("lb")}</small></div>;
     case "dumbbell":
-      return <div class="big">{load}<small>lb each</small></div>;
+      return <div class="big">{load}<small>{t("lb each")}</small></div>;
     case "band": {
       const b = eq.bands[load];
-      return <div class="big word">{b?.name ?? "Band"}<small>{b ? `${b.minLb}–${b.maxLb} lb` : ""}</small></div>;
+      return <div class="big word">{bandName(b?.name ?? "Band")}<small>{b ? `${b.minLb}–${b.maxLb} ${t("lb")}` : ""}</small></div>;
     }
     case "vest":
-      return load ? <div class="big">+{load * eq.vest.barLb}<small>lb vest</small></div> : <div class="big word">No vest</div>;
+      return load ? <div class="big">+{load * eq.vest.barLb}<small>{t("lb vest")}</small></div> : <div class="big word">{t("No vest")}</div>;
     case "bodyweight":
-      return <div class="big word">Bodyweight</div>;
+      return <div class="big word">{t("Bodyweight")}</div>;
   }
 }
 
@@ -80,7 +82,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
           <div class="grab" />
           <div class="row between">
             <h2>{title}</h2>
-            <button class="btn ghost sm" onClick={() => close()}>Close</button>
+            <button class="btn ghost sm" onClick={() => close()}>{t("Close")}</button>
           </div>
           {children}
         </div>
@@ -98,9 +100,9 @@ export function SheetAction({ act, class: cls, disabled, children }: { act: () =
 export function Stepper({ label, value, onDown, onUp }: { label: string; value: string; onDown: () => void; onUp: () => void }) {
   return (
     <div class="stepper">
-      <button aria-label={`Less ${label}`} onClick={onDown}>−</button>
+      <button aria-label={`− ${label}`} onClick={onDown}>−</button>
       <div class="val"><b>{value}</b><span>{label}</span></div>
-      <button aria-label={`More ${label}`} onClick={onUp}>+</button>
+      <button aria-label={`+ ${label}`} onClick={onUp}>+</button>
     </div>
   );
 }
@@ -128,5 +130,5 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 export function dateLabel(t: number): string {
-  return new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return new Date(t).toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" });
 }

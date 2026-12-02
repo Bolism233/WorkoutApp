@@ -7,6 +7,7 @@ import { HowTo } from "./howto";
 import { EASE, reducedMotion, tick, useEnter } from "./motion";
 import { BigLoad, Icon, Sheet, SheetAction, Stepper, fmtUnit, setText } from "./parts";
 import { EditSet } from "./screens";
+import { bandName, exName, kindName, loadLabel, nameText, t, topHint, warmupText } from "./i18n";
 
 type Run = (fn: () => void) => void;
 
@@ -54,16 +55,16 @@ function setupHint(e: ExerciseView, eng: Engine, load: number): string {
   switch (e.exercise.loadKind) {
     case "cable": {
       const p = platesFor(load, eq);
-      return p ? `Load ${p.join(" + ")}` : `Load ${load} lb`;
+      return p ? t("Load {p}", { p: p.join(" + ") }) : t("Load {n} lb", { n: load });
     }
     case "band":
-      return `${eq.bands[load]?.name ?? "Band"} band`;
+      return t("{band} band", { band: bandName(eq.bands[load]?.name ?? "Band") });
     case "vest":
-      return load ? `Vest with ${load} bars (${load * eq.vest.barLb} lb)` : "Vest off";
+      return load ? t("Vest with {n} bars ({lb} lb)", { n: load, lb: load * eq.vest.barLb }) : t("Vest off");
     case "dumbbell":
-      return `Dumbbells at ${load} lb`;
+      return t("Dumbbells at {n} lb", { n: load });
     case "bodyweight":
-      return "No equipment";
+      return t("No equipment");
   }
 }
 
@@ -134,7 +135,7 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
     const order = [...stages.keys()].filter((i) => i > idx).concat([...stages.keys()].filter((i) => i < idx));
     for (const i of order) {
       const s = stages[i]!;
-      if (s.kind === "block" && !blockDone(v, s.block)) return v.blocks[s.block]!.exercises.map((e) => e.exercise.name).join(" + ");
+      if (s.kind === "block" && !blockDone(v, s.block)) return v.blocks[s.block]!.exercises.map((e) => exName(e.exercise)).join(" + ");
     }
     return null;
   })();
@@ -148,9 +149,9 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
     const n = working(current).length + 1;
     const same = lastSetup && lastSetup.id === current.exercise.id && lastSetup.load === load;
     return {
-      title: current.exercise.name,
-      set: ramp.length ? `Warm-up set · ${setText(current.exercise, engine.equipment(), load, amount)}` : `Set ${n} of ${current.target.sets} · ${setText(current.exercise, engine.equipment(), load, amount)}`,
-      hint: same ? "Same setup" : setupHint(current, engine, load),
+      title: exName(current.exercise),
+      set: ramp.length ? t("Warm-up set · {s}", { s: setText(current.exercise, engine.equipment(), load, amount) }) : t("Set {a} of {b} · {s}", { a: n, b: current.target.sets, s: setText(current.exercise, engine.equipment(), load, amount) }),
+      hint: same ? t("Same setup") : setupHint(current, engine, load),
     };
   })();
 
@@ -158,12 +159,12 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
     <>
       <div class="wo-head">
         <div class="row between">
-          <button class="icon-btn" aria-label="Previous" disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>
+          <button class="icon-btn" aria-label={t("Previous")} disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h1>{v.routine.name}</h1>
-            <span class="muted fig">{stage.kind === "warmup" ? `Warm-up · ${warmDone.length} of ${v.warmup.length}` : `${stage.kind === "finish" ? "Finish" : `Exercise ${exerciseNo} of ${v.blocks.length}`} · ${doneCount} done`}</span>
+            <h1>{nameText(v.routine.name)}</h1>
+            <span class="muted fig">{stage.kind === "warmup" ? t("Warm-up · {a} of {b}", { a: warmDone.length, b: v.warmup.length }) : `${stage.kind === "finish" ? t("Finish") : t("Exercise {a} of {b}", { a: exerciseNo, b: v.blocks.length })} · ${t("{n} done", { n: doneCount })}`}</span>
           </div>
-          <button class="btn sm" onClick={() => (doneCount === v.blocks.length ? finish() : setSheet("finish"))}>Finish</button>
+          <button class="btn sm" onClick={() => (doneCount === v.blocks.length ? finish() : setSheet("finish"))}>{t("Finish")}</button>
         </div>
         <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={stages.length - 1} aria-valuenow={idx}>
           {stages.slice(0, -1).map((s, i) => <i key={i} class={i === idx ? "cur" : stageDone(s) ? "done" : ""} />)}
@@ -196,36 +197,36 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
 
       {stage.kind !== "finish" && (
         <div class="peek">
-          <span class="muted">{nextName ? <>Next · <b>{nextName}</b></> : "Last one"}</span>
-          <button class="btn sm" onClick={() => setSheet("upcoming")}>Upcoming <Icon name="up" /></button>
+          <span class="muted">{nextName ? <>{t("Next · ")}<b>{nextName}</b></> : t("Last one")}</span>
+          <button class="btn sm" onClick={() => setSheet("upcoming")}>{t("Upcoming")} <Icon name="up" /></button>
         </div>
       )}
 
       {rest && <RestScreen rest={rest} next={upNext} onUndo={undoLatest} />}
 
       {sheet === "upcoming" && (
-        <Sheet title="Today's workout" onClose={() => setSheet(null)}>
+        <Sheet title={t("Today's workout")} onClose={() => setSheet(null)}>
           {stages.map((s, i) => {
-            const label = s.kind === "warmup" ? "Warm-up" : s.kind === "finish" ? "Finish" : v.blocks[s.block]!.exercises.map((e) => e.exercise.name).join(" + ");
+            const label = s.kind === "warmup" ? t("Warm-up") : s.kind === "finish" ? t("Finish") : v.blocks[s.block]!.exercises.map((e) => exName(e.exercise)).join(" + ");
             const status =
-              i === idx ? "Now"
-              : s.kind === "warmup" ? (warmSkipped ? "Done" : "")
-              : s.kind === "block" ? (blockDone(v, s.block) ? "Done" : v.blocks[s.block]!.exercises.length > 1 ? "Superset" : setText(v.blocks[s.block]!.exercises[0]!.exercise, engine.equipment(), v.blocks[s.block]!.exercises[0]!.target.load, v.blocks[s.block]!.exercises[0]!.target.amount))
+              i === idx ? t("Now")
+              : s.kind === "warmup" ? (warmSkipped ? t("Done") : "")
+              : s.kind === "block" ? (blockDone(v, s.block) ? t("Done") : v.blocks[s.block]!.exercises.length > 1 ? t("Superset") : setText(v.blocks[s.block]!.exercises[0]!.exercise, engine.equipment(), v.blocks[s.block]!.exercises[0]!.target.load, v.blocks[s.block]!.exercises[0]!.target.amount))
               : "";
             return (
-              <SheetAction key={i} class={`pick ${i === idx ? "now" : ""} ${status === "Done" ? "past" : ""}`} act={() => go(i)}>
+              <SheetAction key={i} class={`pick ${i === idx ? "now" : ""} ${status === t("Done") ? "past" : ""}`} act={() => go(i)}>
                 {label}<small class="fig">{status}</small>
               </SheetAction>
             );
           })}
-          <p class="muted">Tap any exercise to do it now. Skip or swap from the exercise's More button.</p>
+          <p class="muted">{t("Tap any exercise to do it now. Skip or swap from the exercise's More button.")}</p>
         </Sheet>
       )}
       {sheet === "finish" && (
-        <Sheet title="Finish now?" onClose={() => setSheet(null)}>
-          <p class="sub">{v.blocks.length - doneCount} {v.blocks.length - doneCount === 1 ? "exercise isn't" : "exercises aren't"} finished. They won't count against your progress.</p>
-          <button class="btn primary big" onClick={finish}>Finish workout</button>
-          <SheetAction class="btn big" act={() => {}}>Keep going</SheetAction>
+        <Sheet title={t("Finish now?")} onClose={() => setSheet(null)}>
+          <p class="sub">{t(v.blocks.length - doneCount === 1 ? "{n} exercise isn't finished. It won't count against your progress." : "{n} exercises aren't finished. They won't count against your progress.", { n: v.blocks.length - doneCount })}</p>
+          <button class="btn primary big" onClick={finish}>{t("Finish workout")}</button>
+          <SheetAction class="btn big" act={() => {}}>{t("Keep going")}</SheetAction>
         </Sheet>
       )}
     </>
@@ -252,19 +253,19 @@ function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[
   return (
     <div class="card stack warmup">
       <div class="row between">
-        <h2 class="stage-title">Warm-up</h2>
-        <span class="muted fig">{done.length} of {items.length}</span>
+        <h2 class="stage-title">{t("Warm-up")}</h2>
+        <span class="muted fig">{done.length} / {items.length}</span>
       </div>
       {current ? (
         <div class="wu-now" ref={figRef}>
           {move && <div class="wu-fig"><MoveFigure id={move} compact /></div>}
-          <div class="wu-name">{current}</div>
-          <button class="btn primary big" onClick={() => toggle(current)}>Done · next</button>
+          <div class="wu-name">{warmupText(current)}</div>
+          <button class="btn primary big" onClick={() => toggle(current)}>{t("Done · next")}</button>
         </div>
       ) : (
         <div class="wu-now" ref={figRef}>
-          <div class="wu-name">Warmed up</div>
-          <p class="sub">Every item is crossed off.</p>
+          <div class="wu-name">{t("Warmed up")}</div>
+          <p class="sub">{t("Every item is crossed off.")}</p>
         </div>
       )}
       <ol class="wu-list">
@@ -272,16 +273,16 @@ function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[
           const d = done.includes(w);
           return (
             <li key={w} class={`wu-item ${d ? "done" : ""} ${w === current ? "cur" : ""}`}>
-              <span>{w}</span>
-              {d && <button class="undo" onClick={() => toggle(w)} aria-label={`Undo ${w}`}><Icon name="undo" />Undo</button>}
+              <span>{warmupText(w)}</span>
+              {d && <button class="undo" onClick={() => toggle(w)} aria-label={`${t("Undo")} ${warmupText(w)}`}><Icon name="undo" />{t("Undo")}</button>}
             </li>
           );
         })}
       </ol>
       {current ? (
-        <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>
+        <button class="btn ghost" onClick={onSkip}>{t("Skip warm-up")}</button>
       ) : (
-        <button class="btn primary big" onClick={onStart}>Start lifting</button>
+        <button class="btn primary big" onClick={onStart}>{t("Start lifting")}</button>
       )}
     </div>
   );
@@ -309,11 +310,11 @@ function BlockStage(p: {
     <>
       {b.superset && (
         <div class="ss-head">
-          <span class="label">Superset · round {round} of {rounds}</span>
+          <span class="label">{t("Superset · round {a} of {b}", { a: round, b: rounds })}</span>
           <div class="ss-tabs" role="tablist">
             {b.exercises.map((e, i) => (
               <button key={e.exercise.id} role="tab" aria-selected={e.exercise.id === current.exercise.id} class={`ss-tab ${e.exercise.id === current.exercise.id ? "on" : ""} ${e.done ? "done" : ""}`} onClick={() => p.onPick(e.exercise.id)}>
-                <span class="ss-tag">{String.fromCharCode(65 + i)}</span>{e.exercise.name}
+                <span class="ss-tag">{String.fromCharCode(65 + i)}</span>{exName(e.exercise)}
               </button>
             ))}
           </div>
@@ -327,11 +328,11 @@ function BlockStage(p: {
 function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, onRest, onLogged, onContinue, onUndo }: Parameters<typeof BlockStage>[0]) {
   const ex = view.exercise;
   const eq = engine.equipment();
-  const t = view.target;
+  const tg = view.target;
   const done = working(view);
   const ramp = rampSkipped ? [] : pendingRamp(view);
   const inRamp = ramp.length > 0;
-  const plan = inRamp ? { load: ramp[0]!.load, amount: ramp[0]!.amount } : { load: done.at(-1)?.load ?? t.load, amount: t.amount };
+  const plan = inRamp ? { load: ramp[0]!.load, amount: ramp[0]!.amount } : { load: done.at(-1)?.load ?? tg.load, amount: tg.amount };
   const ladder = useMemo(() => ladderFor(ex.loadKind, eq), [ex.loadKind, eq]);
   const [load, setLoad] = useState(plan.load);
   const [amount, setAmount] = useState(plan.amount);
@@ -373,44 +374,44 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
   return (
     <div class="card ex-card">
       <div class="top">
-        <h3>{ex.name}</h3>
-        <button class="howto-btn" onClick={() => setMore("howto")}>How to</button>
+        <h3>{exName(ex)}</h3>
+        <button class="howto-btn" onClick={() => setMore("howto")}>{t("How to")}</button>
       </div>
       <span class="muted">
-        {view.swappedFrom ? `Instead of ${engine.exercise(view.swappedFrom).name} · ` : ""}
-        {finished ? (view.skipped ? "Skipped today" : "Done") : inRamp ? `Warm-up set ${rampNo} of ${rampTotal}` : `Set ${done.length + 1} of ${t.sets}`}
+        {view.swappedFrom ? t("Instead of {name} · ", { name: exName(engine.exercise(view.swappedFrom)) }) : ""}
+        {finished ? (view.skipped ? t("Skipped today") : t("Done")) : inRamp ? t("Warm-up set {a} of {b}", { a: rampNo, b: rampTotal }) : t("Set {a} of {b}", { a: done.length + 1, b: tg.sets })}
       </span>
 
       <div class="target">
         <div>
           <BigLoad ex={ex} eq={eq} load={load} />
           <div class="aim">
-            {inRamp ? <>Light set · <b class="fig">{amount}{unit || " reps"}</b> to warm up</> : <>Target <b class="fig">{t.sets} × {t.amount}{unit}</b> · range {ex.min}–{ex.max}{unit}</>}
+            {inRamp ? <>{t("Light set · ")}<b class="fig">{amount}{unit || ` ${t("reps")}`}</b>{t(" to warm up")}</> : <>{t("Target")} <b class="fig">{tg.sets} × {tg.amount}{unit}</b> · {t("range")} {ex.min}–{ex.max}{unit}</>}
           </div>
-          {t.movedUp && done.length === 0 && !inRamp && <div class="up">Up a step since last time</div>}
-          {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 4 }}>Load {(platesFor(load, eq) ?? []).join(" + ")}</div>}
+          {tg.movedUp && done.length === 0 && !inRamp && <div class="up">{t("Up a step since last time")}</div>}
+          {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 4 }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
         </div>
         {MOVES[ex.id] && (
-          <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`How to do ${ex.name}`}>
+          <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`${t("How to")} · ${exName(ex)}`}>
             <MoveFigure id={ex.id} compact />
           </button>
         )}
       </div>
-      {t.hint && !inRamp && <div class="hint">{t.hint}</div>}
-      {view.last && <div class="last fig">Last time · {view.last.amounts.map((a) => setText(ex, eq, view.last!.load, a)).join(", ")}</div>}
+      {tg.top && !inRamp && <div class="hint">{topHint(ex)}</div>}
+      {view.last && <div class="last fig">{t("Last time")} · {view.last.amounts.map((a) => setText(ex, eq, view.last!.load, a)).join(", ")}</div>}
 
-      <div class="dots" aria-label="Sets">
-        {Array.from({ length: Math.max(t.sets, done.length) }, (_, i) => {
+      <div class="dots" aria-label={t("Sets")}>
+        {Array.from({ length: Math.max(tg.sets, done.length) }, (_, i) => {
           const s = done[i];
           return s ? (
-            <SetDot key={s.id} label={setText(ex, eq, s.load, s.amount)} hit={s.amount >= t.amount} onClick={() => setEdit(s)} />
+            <SetDot key={s.id} label={setText(ex, eq, s.load, s.amount)} hit={s.amount >= tg.amount} onClick={() => setEdit(s)} />
           ) : (
             <span key={`p${i}`} class={`dot ${i === done.length && !inRamp && !finished ? "cur" : ""}`}>{i + 1}</span>
           );
         })}
         {lastSet && (
-          <button class="undo" onClick={undoLast} aria-label={`Undo last set, ${setText(ex, eq, lastSet.load, lastSet.amount)}`}>
-            <Icon name="undo" />Undo
+          <button class="undo" onClick={undoLast} aria-label={`${t("Undo last set")}, ${setText(ex, eq, lastSet.load, lastSet.amount)}`}>
+            <Icon name="undo" />{t("Undo")}
           </button>
         )}
       </div>
@@ -418,44 +419,44 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
       {adjust && !finished && (
         <div class="adjust">
           {ladder.length > 1 ? (
-            <Stepper label={ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "vest" : "lb"} value={engine.labelFor(ex.id, load).replace(" lb", "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+            <Stepper label={t(ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "Vest" : "lb")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
           ) : <div />}
-          <Stepper label={ex.measure === "time" ? "seconds" : "reps"} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
+          <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
         </div>
       )}
 
       <div class="ex-actions">
         {finished ? (
-          <button class="btn primary big" onClick={onContinue}>Continue</button>
+          <button class="btn primary big" onClick={onContinue}>{t("Continue")}</button>
         ) : (
-          <button class="btn primary big fig" onClick={log}>{inRamp ? "Log warm-up " : "Log "}{setText(ex, eq, load, amount)}</button>
+          <button class="btn primary big fig" onClick={log}>{inRamp ? `${t("Log warm-up")} ` : `${t("Log")} `}{setText(ex, eq, load, amount)}</button>
         )}
         {!finished && (
           <div class="actions">
-            <button class="btn" onClick={() => setAdjust(!adjust)}>{adjust ? "Hide adjust" : "Adjust"}</button>
-            <button class="btn" onClick={() => setMore("menu")} aria-label="More options"><Icon name="more" /> More</button>
+            <button class="btn" onClick={() => setAdjust(!adjust)}>{adjust ? t("Hide adjust") : t("Adjust")}</button>
+            <button class="btn" onClick={() => setMore("menu")} aria-label={t("More")}><Icon name="more" /> {t("More")}</button>
           </div>
         )}
-        {inRamp && <button class="btn ghost" style={{ width: "100%" }} onClick={onSkipRamp}>Skip warm-up sets</button>}
+        {inRamp && <button class="btn ghost" style={{ width: "100%" }} onClick={onSkipRamp}>{t("Skip warm-up sets")}</button>}
       </div>
 
       {more === "howto" && <HowTo ex={ex} onClose={() => setMore(null)} />}
       {more === "menu" && (
-        <Sheet title={ex.name} onClose={() => setMore(null)}>
-          <button class="pick" onClick={() => setMore("swap")}>Swap for today<small>Your routine stays the same</small></button>
+        <Sheet title={exName(ex)} onClose={() => setMore(null)}>
+          <button class="pick" onClick={() => setMore("swap")}>{t("Swap for today")}<small>{t("Your routine stays the same")}</small></button>
           {view.swappedFrom && (
-            <SheetAction class="pick" act={() => run(() => engine.swapExercise(view.swappedFrom!, view.swappedFrom!))}>Back to {engine.exercise(view.swappedFrom).name}</SheetAction>
+            <SheetAction class="pick" act={() => run(() => engine.swapExercise(view.swappedFrom!, view.swappedFrom!))}>{t("Back to {name}", { name: exName(engine.exercise(view.swappedFrom)) })}</SheetAction>
           )}
           <SheetAction class="pick" act={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); onLogged(ex.id, load); })}>
-            Skip today<small>Won't count against progress</small>
+            {t("Skip today")}<small>{t("Won't count against progress")}</small>
           </SheetAction>
         </Sheet>
       )}
       {more === "swap" && (
-        <Sheet title="Swap for today" onClose={() => setMore(null)}>
+        <Sheet title={t("Swap for today")} onClose={() => setMore(null)}>
           {engine.exercises().filter((o) => o.id !== ex.id).map((o) => (
             <SheetAction class="pick" key={o.id} act={() => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, o.id))}>
-              {o.name}<small>{o.loadKind}</small>
+              {exName(o)}<small>{kindName(o.loadKind)}</small>
             </SheetAction>
           ))}
         </Sheet>
@@ -469,7 +470,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
 function SetDot({ label, hit, onClick }: { label: string; hit: boolean; onClick: () => void }) {
   const ref = useEnter<HTMLButtonElement>(null, { scale: 0.85, y: 0, duration: 220 });
   return (
-    <button ref={ref} class={`dot done ${hit ? "hit" : ""}`} onClick={onClick} aria-label={`Logged ${label}, tap to edit`}>
+    <button ref={ref} class={`dot done ${hit ? "hit" : ""}`} onClick={onClick} aria-label={`${label} · ${t("Edit")}`}>
       <span class="fig">{label}</span>
     </button>
   );
@@ -481,10 +482,10 @@ function FinishStage({ v, onFinish, onBack }: { v: WorkoutView; onFinish: () => 
   const sets = v.workout.sets.filter((s) => !s.warmup).length;
   return (
     <div class="card stack">
-      <h2 class="stage-title">{open.length ? "Almost there" : "All exercises done"}</h2>
-      <p class="sub fig">{sets} sets logged{open.length ? ` · ${open.length} still open` : ""}</p>
-      <button class="btn primary big" onClick={onFinish}>Finish workout</button>
-      {open.length > 0 && <button class="btn big" onClick={onBack}>Back to {open[0]!.exercise.name}</button>}
+      <h2 class="stage-title">{open.length ? t("Almost there") : t("All exercises done")}</h2>
+      <p class="sub fig">{t("{n} sets logged", { n: sets })}{open.length ? t(" · {n} still open", { n: open.length }) : ""}</p>
+      <button class="btn primary big" onClick={onFinish}>{t("Finish workout")}</button>
+      {open.length > 0 && <button class="btn big" onClick={onBack}>{t("Back to {name}", { name: exName(open[0]!.exercise) })}</button>}
     </div>
   );
 }
@@ -507,25 +508,25 @@ function RestScreen({ rest, next, onUndo }: { rest: RestState; next: { title: st
           <circle class="fg" cx="100" cy="100" r={R} stroke-dasharray={C} stroke-dashoffset={C * (1 - rest.left / rest.total)} />
         </svg>
         <div class="rest-time">
-          <span class="label">{over ? "Rest over" : "Rest"}</span>
-          <b class="fig">{over ? "Go" : `${Math.floor(rest.left / 60)}:${String(rest.left % 60).padStart(2, "0")}`}</b>
+          <span class="label">{over ? t("Rest over") : t("Rest")}</span>
+          <b class="fig">{over ? t("Go") : `${Math.floor(rest.left / 60)}:${String(rest.left % 60).padStart(2, "0")}`}</b>
         </div>
       </div>
       <div class="row" style={{ justifyContent: "center", gap: 8 }}>
         {!over && <button class="btn fig" onClick={() => rest.nudge(-15)}>−15</button>}
         {!over && <button class="btn fig" onClick={() => rest.nudge(15)}>+15</button>}
-        <button class={`btn ${over ? "primary" : ""}`} onClick={rest.skip}>{over ? "Start set" : "Skip rest"}</button>
+        <button class={`btn ${over ? "primary" : ""}`} onClick={rest.skip}>{over ? t("Start set") : t("Skip rest")}</button>
       </div>
       {next && (
         <div class="card up-next">
-          <span class="label">Up next</span>
+          <span class="label">{t("Up next")}</span>
           <b>{next.title}</b>
           <span class="fig">{next.set}</span>
           <span class="muted">{next.hint}</span>
         </div>
       )}
       {onUndo && (
-        <button class="undo" onClick={onUndo}><Icon name="undo" />Undo last set</button>
+        <button class="undo" onClick={onUndo}><Icon name="undo" />{t("Undo last set")}</button>
       )}
     </div>
   );
@@ -538,7 +539,7 @@ function LoggedSet({ n, text, hit, short }: { n: number; text: string; hit: bool
     <div class={`set ${hit ? "hit" : ""}`} ref={ref}>
       <span class="n">{n}</span>
       <span class="v">{text}</span>
-      <span class="r">{hit ? "Hit" : `${short} short`}</span>
+      <span class="r">{hit ? "✓" : `−${short}`}</span>
     </div>
   );
 }
@@ -550,23 +551,23 @@ export function SummaryScreen({ s, onDone }: { s: Summary; onDone: () => void })
   const c = useEnter<HTMLButtonElement>(null, { y: 10, duration: 320, delay: 130 });
   return (
     <>
-      <div class="head"><h1>Workout done</h1></div>
+      <div class="head"><h1>{t("Workout done")}</h1></div>
       <div class="card" ref={a}>
-        <p class="sub">{s.routineName}</p>
+        <p class="sub">{nameText(s.routineName)}</p>
         <div class="sum">
-          <div><div class="big" style={{ fontSize: 48 }}>{s.workingSets}</div><span class="label">sets</span></div>
-          <div><div class="big" style={{ fontSize: 48 }}>{s.minutes}</div><span class="label">minutes</span></div>
+          <div><div class="big" style={{ fontSize: 48 }}>{s.workingSets}</div><span class="label">{t("sets")}</span></div>
+          <div><div class="big" style={{ fontSize: 48 }}>{s.minutes}</div><span class="label">{t("minutes")}</span></div>
         </div>
       </div>
       <div class="card" ref={b}>
-        <h3 style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>Moving up next time</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>{t("Moving up next time")}</h3>
         {s.movedUp.length ? (
-          <ul class="preview" style={{ margin: 0 }}>{s.movedUp.map((n) => <li key={n}><span class="up">↑</span>{n}</li>)}</ul>
+          <ul class="preview" style={{ margin: 0 }}>{s.movedUp.map((n) => <li key={n}><span class="up">↑</span>{nameText(n)}</li>)}</ul>
         ) : (
-          <p class="sub">Nothing yet. Same loads next time, aiming for more reps.</p>
+          <p class="sub">{t("Nothing yet. Same loads next time, aiming for more reps.")}</p>
         )}
       </div>
-      <button class="btn primary big" ref={c} onClick={onDone}>Done</button>
+      <button class="btn primary big" ref={c} onClick={onDone}>{t("Done")}</button>
     </>
   );
 }
