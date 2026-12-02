@@ -161,7 +161,7 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
           <button class="icon-btn" aria-label="Previous" disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h1>{v.routine.name}</h1>
-            <span class="muted fig">{stage.kind === "warmup" ? "Warm-up" : stage.kind === "finish" ? "Finish" : `Exercise ${exerciseNo} of ${v.blocks.length}`} · {doneCount} done</span>
+            <span class="muted fig">{stage.kind === "warmup" ? `Warm-up · ${warmDone.length} of ${v.warmup.length}` : `${stage.kind === "finish" ? "Finish" : `Exercise ${exerciseNo} of ${v.blocks.length}`} · ${doneCount} done`}</span>
           </div>
           <button class="btn sm" onClick={() => (doneCount === v.blocks.length ? finish() : setSheet("finish"))}>Finish</button>
         </div>
@@ -278,8 +278,11 @@ function WarmupStage({ items, done, setDone, onStart, onSkip }: { items: string[
           );
         })}
       </ol>
-      <button class={`btn big ${current ? "" : "primary"}`} onClick={onStart}>Start lifting</button>
-      {current && <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>}
+      {current ? (
+        <button class="btn ghost" onClick={onSkip}>Skip warm-up</button>
+      ) : (
+        <button class="btn primary big" onClick={onStart}>Start lifting</button>
+      )}
     </div>
   );
 }
