@@ -1,6 +1,6 @@
 import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
-import { seedState } from "./seed";
+import { STARTER_INFO, seedState } from "./seed";
 import type { Block, Clock, Exercise, LoadValue, Routine, SetLog, Settings, State, Store, Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
@@ -61,11 +61,20 @@ export type Engine = ReturnType<typeof createEngine>;
 
 export function createEngine(store: Store, clock: Clock) {
   let state: State = store.load() ?? seedState();
+  fillStarterInfo();
   autoClose();
   save();
 
   function save() {
     store.save(state);
+  }
+
+  /** Data saved before muscles and cues existed gets them for the starter exercises. */
+  function fillStarterInfo() {
+    for (const [id, info] of Object.entries(STARTER_INFO)) {
+      const e = state.exercises[id];
+      if (e && !e.muscles) state.exercises[id] = { ...e, muscles: { primary: info.primary, secondary: info.secondary }, cues: info.cues };
+    }
   }
 
   function autoClose() {
@@ -433,6 +442,7 @@ export function createEngine(store: Store, clock: Clock) {
 
     replaceState(next: State) {
       state = next;
+      fillStarterInfo();
       autoClose();
       save();
     },

@@ -1,4 +1,4 @@
-import type { Equipment, Exercise, Routine, Settings, State } from "./types";
+import type { Equipment, Exercise, Muscle, Routine, Settings, State } from "./types";
 
 export function defaultEquipment(): Equipment {
   return {
@@ -33,8 +33,30 @@ type Ex = Omit<Exercise, "id" | "restSec"> & { id: string; restSec?: number };
 const REST = defaultSettings().restDefaults;
 
 function ex(e: Ex): Exercise {
-  return { ...e, restSec: e.restSec ?? REST[e.role] };
+  const info = STARTER_INFO[e.id];
+  return { ...e, restSec: e.restSec ?? REST[e.role], ...(info ? { muscles: { primary: info.primary, secondary: info.secondary }, cues: info.cues } : {}) };
 }
+
+type Info = { primary: Muscle[]; secondary: Muscle[]; cues: string[] };
+
+/** What each starter exercise works and how to do it well. */
+export const STARTER_INFO: Record<string, Info> = {
+  "cable-row": { primary: ["lats", "upper-back"], secondary: ["biceps", "rear-delts", "forearms"], cues: ["Sit tall and pull the handle to your belly", "Squeeze your shoulder blades together, then let them stretch forward", "Keep your torso still; don't rock the weight"] },
+  "lat-pulldown": { primary: ["lats"], secondary: ["biceps", "upper-back", "rear-delts"], cues: ["Kneel facing the tower with arms fully up", "Drive your elbows down to your ribs", "Lean back only slightly; control the way up"] },
+  "db-row": { primary: ["lats", "upper-back"], secondary: ["biceps", "rear-delts", "forearms"], cues: ["Flat back, free hand braced on a bench or knee", "Pull the dumbbell toward your hip, not your chest", "Lower until the arm is straight"] },
+  "face-pull": { primary: ["rear-delts", "upper-back"], secondary: ["traps", "biceps"], cues: ["Set the cable at face height with the rope", "Pull toward your eyes, elbows high and wide", "Finish with your knuckles pointing back"] },
+  "band-pull-apart": { primary: ["rear-delts", "upper-back"], secondary: ["traps"], cues: ["Arms straight out in front at shoulder height", "Pull the band to your chest by spreading your arms", "Return slowly; keep your shoulders down"] },
+  "vest-split-squat": { primary: ["quads", "glutes"], secondary: ["hamstrings", "adductors", "calves"], cues: ["Long stance, front heel planted", "Drop the back knee straight down toward the floor", "Push through the front foot to stand"] },
+  "pull-through": { primary: ["glutes", "hamstrings"], secondary: ["lower-back", "abs"], cues: ["Face away from a low cable, rope between your legs", "Push your hips back with a flat back", "Stand tall by squeezing your glutes, not by leaning back"] },
+  woodchop: { primary: ["obliques", "abs"], secondary: ["front-delts", "glutes"], cues: ["Cable high to one side, feet wider than shoulders", "Pull across and down to the opposite hip", "Turn through your hips and chest together; arms stay long"] },
+  "farmer-carry": { primary: ["forearms", "traps"], secondary: ["abs", "obliques", "glutes"], cues: ["Heavy dumbbells at your sides", "Stand tall, shoulders down and back", "Short, steady steps; don't let the weights swing"] },
+  "vest-step-up": { primary: ["quads", "glutes"], secondary: ["hamstrings", "calves"], cues: ["Whole foot on a sturdy box or step", "Drive up through the top leg; don't push off the bottom foot", "Step down slowly"] },
+  "vest-push-up": { primary: ["chest"], secondary: ["triceps", "front-delts", "abs"], cues: ["Hands just wider than shoulders, body in one straight line", "Lower until your chest is a fist above the floor", "Elbows about 45° from your body"] },
+  "cable-chest-press": { primary: ["chest"], secondary: ["triceps", "front-delts"], cues: ["Face away from a chest-height cable in a split stance", "Press forward until your arms are straight", "Bring the hands back to chest level under control"] },
+  "db-ohp": { primary: ["front-delts", "side-delts"], secondary: ["triceps", "traps", "abs"], cues: ["Dumbbells at your shoulders, ribs down", "Press straight up until your arms lock out", "Don't arch your lower back to finish"] },
+  "straight-arm-pulldown": { primary: ["lats"], secondary: ["triceps", "abs", "rear-delts"], cues: ["High cable, slight hinge at the hips", "Keep your arms nearly straight", "Sweep the handle down to your thighs"] },
+  "dead-hang": { primary: ["forearms", "lats"], secondary: ["upper-back", "abs"], cues: ["Grip a bar shoulder-width with feet off the floor", "Keep your shoulders slightly pulled down, not shrugged to your ears", "Breathe steadily and hold"] },
+};
 
 export function starterExercises(): Exercise[] {
   return [

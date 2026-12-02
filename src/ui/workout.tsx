@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
+import { HowTo } from "./howto";
 import { BigLoad, Icon, LoadPicture, Sheet, Stepper, fmtUnit, setText } from "./parts";
 
 type Run = (fn: () => void) => void;
@@ -135,7 +136,7 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
   const [load, setLoad] = useState(lastLogged?.load ?? t.load);
   const [amount, setAmount] = useState(t.amount);
   const [adjust, setAdjust] = useState(false);
-  const [more, setMore] = useState<null | "menu" | "swap">(null);
+  const [more, setMore] = useState<null | "menu" | "swap" | "howto">(null);
   // when the focused exercise or the logged count changes, reset the entry to the plan
   useEffect(() => {
     setLoad(lastLogged?.load ?? t.load);
@@ -164,8 +165,9 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
     <div class="card ex-card">
       <div class="top">
         <h3>{ex.name}</h3>
-        <span class="muted">{view.swappedFrom ? `Instead of ${engine.exercise(view.swappedFrom).name}` : pos}</span>
+        <button class="howto-btn" onClick={() => setMore("howto")}>How to</button>
       </div>
+      <span class="muted">{view.swappedFrom ? `Instead of ${engine.exercise(view.swappedFrom).name}` : pos}</span>
 
       <div class="target">
         <div>
@@ -247,6 +249,7 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
           </button>
         </Sheet>
       )}
+      {more === "howto" && <HowTo ex={ex} onClose={() => setMore(null)} />}
       {more === "swap" && (
         <Sheet title="Swap for today" onClose={() => setMore(null)}>
           {engine

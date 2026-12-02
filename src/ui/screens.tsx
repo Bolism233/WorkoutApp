@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Engine } from "../engine/engine";
 import { ladderFor, stepIndex } from "../engine/ladder";
-import type { Exercise, LoadKind, Measure, Role, Settings, SetLog } from "../engine/types";
+import { MUSCLES, type Exercise, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
+import { HowTo } from "./howto";
 import { Icon, Sheet, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
 
@@ -278,7 +279,7 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
 
 function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; id: string; onBack: () => void }) {
   const r = engine.routines().find((x) => x.id === id)!;
-  const [sheet, setSheet] = useState<null | "add" | "rename" | "warmup" | "new" | { edit: string }>(null);
+  const [sheet, setSheet] = useState<null | "add" | "rename" | "warmup" | "new" | { edit: string } | { howto: string }>(null);
   const [text, setText] = useState("");
   return (
     <>
@@ -298,6 +299,7 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
                   <button class="btn ghost" style={{ padding: 0, color: "var(--t1)", justifyContent: "flex-start", flex: 1 }} onClick={() => setSheet({ edit: exId })}>
                     <span style={{ textAlign: "left" }}>{ex.name}<br /><span class="muted fig">{ex.sets} × {ex.min}–{ex.max}{ex.measure === "time" ? " s" : ""} · rest {ex.restSec} s</span></span>
                   </button>
+                  <button class="howto-btn" onClick={() => setSheet({ howto: exId })}>How to</button>
                   <button class="btn ghost sm" onClick={() => run(() => engine.removeFromRoutine(id, exId))}>Remove</button>
                 </div>
               </div>
@@ -344,7 +346,8 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
         </Sheet>
       )}
       {sheet === "new" && <ExerciseForm engine={engine} run={run} onClose={() => setSheet(null)} onCreated={(exId) => run(() => engine.addToRoutine(id, exId))} />}
-      {sheet && typeof sheet === "object" && <ExerciseForm engine={engine} run={run} exercise={engine.exercise(sheet.edit)} onClose={() => setSheet(null)} />}
+      {sheet && typeof sheet === "object" && "howto" in sheet && <HowTo ex={engine.exercise(sheet.howto)} onClose={() => setSheet(null)} />}
+      {sheet && typeof sheet === "object" && "edit" in sheet && <ExerciseForm engine={engine} run={run} exercise={engine.exercise(sheet.edit)} onClose={() => setSheet(null)} />}
     </>
   );
 }
@@ -353,7 +356,7 @@ const KINDS: [LoadKind, string][] = [["cable", "Cable"], ["dumbbell", "Dumbbell"
 
 function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: Engine; run: Run; exercise?: Exercise; onClose: () => void; onCreated?: (id: string) => void }) {
   const eq = engine.equipment();
-  const [f, setF] = useState(() => exercise ?? { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60 });
+  const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ?? { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
   const ladder = ladderFor(f.loadKind, eq);
   const num = (k: "min" | "max" | "sets" | "restSec") => (e: Event) => setF({ ...f, [k]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) });
   const save = () =>
@@ -390,6 +393,23 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
             <option value="compound">Compound</option><option value="accessory">Accessory</option><option value="hold">Hold or carry</option>
           </select>
         </label>
+      </div>
+      <div class="field">
+        <span>Muscles · tap once for primary, twice for also works</span>
+        <div class="mchips">
+          {(Object.keys(MUSCLES) as Muscle[]).map((m) => {
+            const mus = f.muscles ?? { primary: [], secondary: [] };
+            const state = mus.primary.includes(m) ? "p" : mus.secondary.includes(m) ? "s" : "";
+            const cycle = () => {
+              const primary = mus.primary.filter((x) => x !== m);
+              const secondary = mus.secondary.filter((x) => x !== m);
+              if (state === "") primary.push(m);
+              else if (state === "p") secondary.push(m);
+              setF({ ...f, muscles: { primary, secondary } });
+            };
+            return <button key={m} type="button" class={`mchip ${state}`} aria-pressed={state !== ""} onClick={cycle}>{MUSCLES[m]}</button>;
+          })}
+        </div>
       </div>
       {ladder.length > 1 && (
         <label class="field"><span>Starting load (used until you log it)</span>

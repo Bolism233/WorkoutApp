@@ -2,6 +2,28 @@ export type LoadKind = "cable" | "dumbbell" | "band" | "vest" | "bodyweight";
 export type Measure = "reps" | "time";
 export type Role = "compound" | "accessory" | "hold";
 
+export const MUSCLES = {
+  chest: "Chest",
+  "front-delts": "Front shoulders",
+  "side-delts": "Side shoulders",
+  "rear-delts": "Rear shoulders",
+  biceps: "Biceps",
+  triceps: "Triceps",
+  forearms: "Forearms and grip",
+  traps: "Traps",
+  "upper-back": "Upper back",
+  lats: "Lats",
+  "lower-back": "Lower back",
+  abs: "Abs",
+  obliques: "Obliques",
+  glutes: "Glutes",
+  quads: "Quads",
+  hamstrings: "Hamstrings",
+  adductors: "Inner thighs",
+  calves: "Calves",
+} as const;
+export type Muscle = keyof typeof MUSCLES;
+
 /** A load value in the ladder's own unit: lb for cable and dumbbell, band index, vest bar count, 0 for bodyweight. */
 export type LoadValue = number;
 
@@ -33,6 +55,9 @@ export interface Exercise {
   startLoad: LoadValue;
   /** a harder version to suggest once the ladder runs out */
   harder?: string;
+  muscles?: { primary: Muscle[]; secondary: Muscle[] };
+  /** two or three short form cues */
+  cues?: string[];
 }
 
 /** One block of a routine: a single exercise, or a superset of 2–3. */

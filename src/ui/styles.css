@@ -198,3 +198,45 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .blk-ctl .btn { min-height: 36px; padding: 0 10px; font-size: 13px; color: var(--t3); background: transparent; border-color: transparent; }
 .page.resting { padding-bottom: calc(176px + var(--safe-b)); }
 .sum { display: flex; gap: 40px; margin-top: 12px; }
+
+/* how-to: movement figure and muscle map */
+.howto-btn { appearance: none; border: 1px solid var(--line2); background: transparent; color: var(--t2); border-radius: 8px; min-height: 32px; padding: 0 10px; font-size: 13px; cursor: pointer; transition: transform 120ms var(--ease); white-space: nowrap; }
+.howto-btn:active { transform: scale(.97); }
+.fig-card { padding: 8px; }
+.move { width: 100%; height: auto; display: block; }
+.move .ground { stroke: var(--line2); stroke-width: 2; }
+.move .tower { fill: var(--raised); }
+.move .pulley { fill: var(--t3); }
+.move .prop { fill: var(--raised); stroke: var(--line2); }
+.move .barx { stroke: var(--t3); stroke-width: 5; stroke-linecap: round; }
+.move .seg { stroke: var(--t2); stroke-linecap: round; }
+.move .seg.far { stroke: var(--t3); opacity: .7; }
+.move .head { fill: var(--t2); }
+.move .vest { stroke: var(--plate-hi); stroke-linecap: round; }
+.move .cable { stroke: var(--acc); stroke-width: 1.5; }
+.move .band { stroke: var(--acc); stroke-width: 3; stroke-linecap: round; }
+.move .db rect { fill: var(--t3); }
+.move .ghost .seg, .move .ghost .head { opacity: .25; }
+.cues { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--t1); }
+.cues li::marker { color: var(--t3); font-family: var(--fig); }
+.mmaps { display: grid; gap: 12px; }
+.mm-bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 8px 8px; }
+.mmap { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.mmap svg { width: 100%; max-width: 150px; height: auto; }
+.mmap figcaption { font-size: 12px; color: var(--t3); }
+.mmap .sil > * { fill: color-mix(in srgb, var(--raised) 70%, var(--card)); }
+.mm { fill: var(--raised); stroke: var(--card); stroke-width: 1.5; }
+.mm.s { fill: color-mix(in srgb, var(--acc) 38%, var(--raised)); }
+.mm.p { fill: var(--acc); }
+.mm-legend { display: grid; gap: 8px; font-size: 14px; }
+.mm-legend div { display: grid; grid-template-columns: 16px auto; column-gap: 8px; align-items: start; color: var(--t3); }
+.mm-legend b { grid-column: 2; font-weight: 400; color: var(--t1); }
+.key { width: 12px; height: 12px; border-radius: 3px; margin-top: 4px; }
+.key.p { background: var(--acc); }
+.key.s { background: color-mix(in srgb, var(--acc) 38%, var(--raised)); }
+.mchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mchip { appearance: none; border: 1px solid var(--line2); background: var(--raised); color: var(--t2); border-radius: 8px; min-height: 36px; padding: 0 10px; font-size: 13px; cursor: pointer; transition: transform 120ms var(--ease); }
+.mchip:active { transform: scale(.97); }
+.mchip.p { background: var(--acc); color: #121212; border-color: transparent; }
+.mchip.s { background: color-mix(in srgb, var(--acc) 38%, var(--raised)); color: var(--t1); border-color: transparent; }
+a.btn { color: var(--t1); text-decoration: none; }
