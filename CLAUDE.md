@@ -17,6 +17,7 @@ The app is built and in daily use. Everything below is the current state.
 - **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
 - Commit locally after each change. No pushing unless asked.
 - Plain, non-technical explanations; the user is new to coding.
+- Short replies: answer or result first, then only what the user needs to act on it. Open with the substance and end when it's said. Keep full, plain sentences: clipped "caveman" English would break the rule above.
 
 ## Toolchain
 
