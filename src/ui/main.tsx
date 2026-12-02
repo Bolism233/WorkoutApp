@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createEngine, type Summary } from "../engine/engine";
 import { createSyncedStore } from "../engine/sync";
 import { Icon } from "./parts";
+import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
 import { applyTheme } from "./theme";
@@ -112,7 +113,7 @@ function App() {
     if (rest && left === 0 && !buzzed.current) {
       buzzed.current = true;
       buzz();
-      const t = setTimeout(() => setRest(null), 8000);
+      const t = setTimeout(closeRest, 8000);
       return () => clearTimeout(t);
     }
   }, [left, rest]);
@@ -120,6 +121,22 @@ function App() {
     buzzed.current = false;
     setNow(Date.now());
     setRest({ endsAt: Date.now() + sec * 1000, total: sec });
+  };
+  const restRef = useRef<HTMLDivElement>(null);
+  const restShown = useRef(false);
+  // slide the rest bar up when it first appears; later sets just restart the numbers
+  useEffect(() => {
+    if (rest && !restShown.current) {
+      restShown.current = true;
+      const reduce = reducedMotion();
+      restRef.current?.animate(reduce ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: reduce ? 150 : 320, easing: EASE.drawer });
+    }
+    if (!rest) restShown.current = false;
+  }, [rest]);
+  const closeRest = () => {
+    const a = restRef.current?.animate([{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(16px)" }], { duration: 200, easing: EASE.out, fill: "forwards" });
+    if (a) a.finished.then(() => setRest(null), () => setRest(null));
+    else setRest(null);
   };
   const nudge = (d: number) => rest && setRest({ endsAt: Math.max(Date.now(), rest.endsAt + d * 1000), total: Math.max(rest.total, left + d) });
 
@@ -132,14 +149,16 @@ function App() {
   else if (r === "setup") page = <Setup engine={engine} run={run} syncStatus={syncStatus} />;
   else page = <Home engine={engine} run={run} go={go} />;
 
+  const pageKey = summary ? "summary" : r;
+  const pageRef = useEnter<HTMLElement>(pageKey, { y: 6, duration: 220 });
   const C = 2 * Math.PI * 22;
   const tabFor = r === "workout" ? "today" : r;
   return (
     <div class="app">
-      <main class={`page ${rest ? "resting" : ""}`}>{page}</main>
+      <main ref={pageRef} class={`page ${rest ? "resting" : ""}`}>{page}</main>
       {rest && (
         <div class={`rest ${left === 0 ? "over" : ""}`} role="timer" aria-live="polite">
-          <div class="in">
+          <div class="in" ref={restRef}>
             <svg class="ring" viewBox="0 0 52 52" aria-hidden="true">
               <circle class="bgc" cx="26" cy="26" r="22" />
               <circle class="fg" cx="26" cy="26" r="22" stroke-dasharray={C} stroke-dashoffset={C * (1 - left / rest.total)} />
@@ -151,7 +170,7 @@ function App() {
             <div class="ctl">
               {left > 0 && <button class="icon-btn fig" onClick={() => nudge(-15)}>−15</button>}
               {left > 0 && <button class="icon-btn fig" onClick={() => nudge(15)}>+15</button>}
-              <button class="btn sm" onClick={() => setRest(null)}>{left === 0 ? "Close" : "Skip"}</button>
+              <button class="btn sm" onClick={closeRest}>{left === 0 ? "Close" : "Skip"}</button>
             </div>
           </div>
         </div>

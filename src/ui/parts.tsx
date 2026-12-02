@@ -1,4 +1,6 @@
-import type { ComponentChildren } from "preact";
+import { createContext, type ComponentChildren } from "preact";
+import { useContext, useLayoutEffect, useRef } from "preact/hooks";
+import { EASE, reducedMotion } from "./motion";
 import type { Equipment, Exercise, LoadValue } from "../engine/types";
 
 export const fmtUnit = (ex: Exercise) => (ex.measure === "time" ? " s" : "");
@@ -37,19 +39,60 @@ export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: L
   }
 }
 
+/** Lets anything inside a sheet close it with the exit animation, then run what it was going to do. */
+const SheetCtx = createContext<(after?: () => void) => void>((after) => after?.());
+export const useSheetClose = () => useContext(SheetCtx);
+
+/** Bottom sheet: slides up on the drawer curve with the scrim fading in, and slides back down on close. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+  const scrim = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  useLayoutEffect(() => {
+    const reduce = reducedMotion();
+    scrim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: EASE.out });
+    panel.current?.animate(
+      reduce ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+      { duration: reduce ? 150 : 420, easing: EASE.drawer },
+    );
+  }, []);
+  const close = (after?: () => void) => {
+    if (closing.current) return;
+    closing.current = true;
+    const reduce = reducedMotion();
+    const done = () => {
+      after?.();
+      onClose();
+    };
+    const out = panel.current?.animate(
+      reduce ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: "translateY(0)" }, { transform: "translateY(100%)" }],
+      { duration: reduce ? 120 : 240, easing: EASE.out, fill: "forwards" },
+    );
+    scrim.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE.out, fill: "forwards" });
+    if (out) out.finished.then(done, done);
+    else done();
+  };
   return (
-    <div class="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-label={title}>
-        <div class="grab" />
-        <div class="row between">
-          <h2>{title}</h2>
-          <button class="btn ghost sm" onClick={onClose}>Close</button>
+    <SheetCtx.Provider value={close}>
+      <div class="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+        <div class="scrim-bg" ref={scrim} onClick={() => close()} />
+        <div class="sheet" ref={panel} role="dialog" aria-label={title}>
+          <div class="grab" />
+          <div class="row between">
+            <h2>{title}</h2>
+            <button class="btn ghost sm" onClick={() => close()}>Close</button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
-    </div>
+    </SheetCtx.Provider>
   );
+}
+
+/** A button inside a sheet that slides the sheet away first, then does its job. */
+export function SheetAction({ act, class: cls, disabled, children }: { act: () => void; class: string; disabled?: boolean; children: ComponentChildren }) {
+  const close = useSheetClose();
+  return <button class={cls} disabled={disabled} onClick={() => close(act)}>{children}</button>;
 }
 
 export function Stepper({ label, value, onDown, onUp }: { label: string; value: string; onDown: () => void; onUp: () => void }) {

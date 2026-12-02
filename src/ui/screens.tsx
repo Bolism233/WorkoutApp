@@ -3,7 +3,8 @@ import type { Engine } from "../engine/engine";
 import { ladderFor, stepIndex } from "../engine/ladder";
 import { MUSCLES, type Exercise, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { HowTo } from "./howto";
-import { Icon, Sheet, Stepper, dateLabel, setText } from "./parts";
+import { EASE, reducedMotion, useEnter } from "./motion";
+import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
 
 type Run = (fn: () => void) => void;
@@ -105,11 +106,12 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
 function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; run: Run; id: string; onBack: () => void; onChart: (id: string) => void }) {
   const w = engine.workout(id);
   const [edit, setEdit] = useState<SetLog | null>(null);
+  const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
   if (!w) return null;
   const eq = engine.equipment();
   const ids = [...new Set(w.sets.map((s) => s.exerciseId))];
   return (
-    <>
+    <div class="subpage" ref={ref}>
       <div class="head">
         <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
         <h1 style={{ flex: 1 }}>{engine.routines().find((r) => r.id === w.routineId)?.name ?? "Workout"}</h1>
@@ -137,7 +139,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
         );
       })}
       {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -158,8 +160,8 @@ function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set:
         ) : <div />}
         <Stepper label={ex.measure === "time" ? "seconds" : "reps"} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
       </div>
-      <button class="btn primary big" onClick={() => run(() => { engine.editSet(set.id, { load, amount }); onClose(); })}>Save</button>
-      <button class="btn big danger" onClick={() => run(() => { engine.deleteSet(set.id); onClose(); })}>Delete set</button>
+      <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>Save</SheetAction>
+      <SheetAction class="btn big danger" act={() => run(() => engine.deleteSet(set.id))}>Delete set</SheetAction>
     </Sheet>
   );
 }
@@ -189,11 +191,18 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
   const y = (v: number) => pad.t + (1 - (v - lo) / span) * (H - pad.t - pad.b);
   const byBand = ex.loadKind === "band" && !pts[0]?.byAmount;
   const ticks = byBand ? eq.bands.map((_, i) => i).filter((i) => i >= lo && i <= hi) : [lo, hi].filter((v, i, a) => a.indexOf(v) === i);
+  const lineRef = useRef<SVGPathElement>(null);
+  const pageRef = useEnter<HTMLDivElement>(exerciseId, { y: 8, duration: 240 });
+  // draw the progress line once when the chart opens
+  useEffect(() => {
+    if (reducedMotion() || !lineRef.current) return;
+    lineRef.current.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 700, easing: EASE.inOut, fill: "backwards", delay: 120 });
+  }, [exerciseId, size.w > 0]);
   const tickLabel = (v: number) => (byBand ? eq.bands[v]?.name ?? "" : String(v));
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.y)}`).join("");
   const hp = hover !== null ? pts[hover] : null;
   return (
-    <>
+    <div class="subpage" ref={pageRef}>
       <div class="head">
         <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
         <h1 style={{ flex: 1 }}>{ex.name}</h1>
@@ -219,7 +228,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
                   <text x={pad.l - 6} y={y(v) + 4} text-anchor="end" font-size="12" fill="var(--t3)">{tickLabel(v)}</text>
                 </g>
               ))}
-              <path d={line} fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <path ref={lineRef} d={line} pathLength={1} stroke-dasharray="1" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
               {pts.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.y)} r={hover === i ? 6 : 4} fill="var(--acc)" stroke="var(--card)" stroke-width="2" />)}
               {hp && <line x1={x(hover!)} x2={x(hover!)} y1={pad.t} y2={H - pad.b} stroke="var(--line2)" />}
               {pts.length > 0 && <text x={pad.l} y={H - 6} font-size="12" fill="var(--t3)">{dateLabel(pts[0]!.at)}</text>}
@@ -241,7 +250,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
           ))}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -281,8 +290,9 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
   const r = engine.routines().find((x) => x.id === id)!;
   const [sheet, setSheet] = useState<null | "add" | "rename" | "warmup" | "new" | { edit: string } | { howto: string }>(null);
   const [text, setText] = useState("");
+  const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
   return (
-    <>
+    <div class="subpage" ref={ref}>
       <div class="head">
         <button class="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
         <h1 style={{ flex: 1 }}>{r.name}</h1>
@@ -325,30 +335,30 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
       {sheet === "rename" && (
         <Sheet title="Rename" onClose={() => setSheet(null)}>
           <input class="input" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} enterkeyhint="done" />
-          <button class="btn primary big" disabled={!text.trim()} onClick={() => run(() => { engine.renameRoutine(id, text.trim()); setSheet(null); })}>Save</button>
+          <SheetAction class="btn primary big" disabled={!text.trim()} act={() => run(() => engine.renameRoutine(id, text.trim()))}>Save</SheetAction>
         </Sheet>
       )}
       {sheet === "warmup" && (
         <Sheet title="Warm-up checklist" onClose={() => setSheet(null)}>
           <p class="sub">One item per line.</p>
           <textarea class="input" value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
-          <button class="btn primary big" onClick={() => run(() => { engine.setWarmup(id, text.split("\n")); setSheet(null); })}>Save</button>
+          <SheetAction class="btn primary big" act={() => run(() => engine.setWarmup(id, text.split("\n")))}>Save</SheetAction>
         </Sheet>
       )}
       {sheet === "add" && (
         <Sheet title="Add exercise" onClose={() => setSheet(null)}>
           <button class="pick" onClick={() => setSheet("new")}><span><Icon name="plus" /> New exercise</span></button>
           {engine.exercises().map((e) => (
-            <button class="pick" key={e.id} onClick={() => run(() => { engine.addToRoutine(id, e.id); setSheet(null); })}>
+            <SheetAction class="pick" key={e.id} act={() => run(() => engine.addToRoutine(id, e.id))}>
               {e.name}<small>{e.loadKind}</small>
-            </button>
+            </SheetAction>
           ))}
         </Sheet>
       )}
       {sheet === "new" && <ExerciseForm engine={engine} run={run} onClose={() => setSheet(null)} onCreated={(exId) => run(() => engine.addToRoutine(id, exId))} />}
       {sheet && typeof sheet === "object" && "howto" in sheet && <HowTo ex={engine.exercise(sheet.howto)} onClose={() => setSheet(null)} />}
       {sheet && typeof sheet === "object" && "edit" in sheet && <ExerciseForm engine={engine} run={run} exercise={engine.exercise(sheet.edit)} onClose={() => setSheet(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -418,7 +428,7 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
           </select>
         </label>
       )}
-      <button class="btn primary big" disabled={!valid} onClick={save}>{exercise ? "Save" : "Add to routine"}</button>
+      <SheetAction class="btn primary big" disabled={!valid} act={save}>{exercise ? "Save" : "Add to routine"}</SheetAction>
     </Sheet>
   );
 }

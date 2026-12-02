@@ -3,7 +3,8 @@ import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engin
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
 import { HowTo } from "./howto";
 import { MOVES, MoveFigure } from "./figure";
-import { BigLoad, Icon, Sheet, Stepper, fmtUnit, setText } from "./parts";
+import { enter, tick, useEnter } from "./motion";
+import { BigLoad, Icon, Sheet, SheetAction, Stepper, fmtUnit, setText } from "./parts";
 
 type Run = (fn: () => void) => void;
 
@@ -63,7 +64,7 @@ export function WorkoutScreen({ engine, run, onRest, onFinished }: { engine: Eng
             <span class="muted">{warmDone.length}/{v.warmup.length}</span>
           </button>
           {warmOpen && (
-            <div class="stack" style={{ marginTop: 4 }}>
+            <div class="stack" style={{ marginTop: 4 }} ref={(el) => { if (el && !el.dataset.in) { el.dataset.in = "1"; enter(el, { y: 6, duration: 220 }); } }}>
               {v.warmup.map((w) => {
                 const done = warmDone.includes(w);
                 return (
@@ -105,7 +106,7 @@ export function WorkoutScreen({ engine, run, onRest, onFinished }: { engine: Eng
         <Sheet title="Finish now?" onClose={() => setConfirmFinish(false)}>
           <p class="sub">{remaining} {remaining === 1 ? "exercise isn't" : "exercises aren't"} finished. They won't count against your progress.</p>
           <button class="btn primary big" onClick={finish}>Finish workout</button>
-          <button class="btn big" onClick={() => setConfirmFinish(false)}>Keep going</button>
+          <SheetAction class="btn big" act={() => {}}>Keep going</SheetAction>
         </Sheet>
       )}
     </>
@@ -153,6 +154,7 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
 
   const log = () =>
     run(() => {
+      tick();
       const r = engine.logSet(ex.id, { load, amount });
       setAdjust(false);
       if (r.restSec) onRest(r.restSec);
@@ -162,8 +164,9 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
   const logRamp = (l: number, a: number) => run(() => void engine.logSet(ex.id, { load: l, amount: a, warmup: true }));
   const rampLogged = (l: number) => view.logged.some((s) => s.warmup && s.load === l);
 
+  const cardRef = useEnter<HTMLDivElement>(ex.id, { y: 10, scale: 0.985, duration: 280 });
   return (
-    <div class="card ex-card">
+    <div class="card ex-card" ref={cardRef}>
       <div class="top">
         <h3>{ex.name}</h3>
         <button class="howto-btn" onClick={() => setMore("howto")}>How to</button>
@@ -205,11 +208,7 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
 
       <div class="sets">
         {working.map((s, i) => (
-          <div class={`set ${s.amount >= t.amount ? "hit" : ""}`} key={s.id}>
-            <span class="n">{i + 1}</span>
-            <span class="v">{setText(ex, eq, s.load, s.amount)}</span>
-            <span class="r">{s.amount >= t.amount ? "Hit" : `${t.amount - s.amount} short`}</span>
-          </div>
+          <LoggedSet key={s.id} n={i + 1} text={setText(ex, eq, s.load, s.amount)} hit={s.amount >= t.amount} short={t.amount - s.amount} />
         ))}
         {Array.from({ length: setsLeft }, (_, i) => (
           <div class={`set plan ${i === 0 ? "cur" : ""}`} key={`p${i}`}>
@@ -245,13 +244,13 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
         <Sheet title={ex.name} onClose={() => setMore(null)}>
           <button class="pick" onClick={() => setMore("swap")}>Swap for today<small>Your routine stays the same</small></button>
           {view.swappedFrom && (
-            <button class="pick" onClick={() => run(() => { engine.swapExercise(view.swappedFrom!, view.swappedFrom!); setMore(null); })}>
+            <SheetAction class="pick" act={() => run(() => engine.swapExercise(view.swappedFrom!, view.swappedFrom!))}>
               Back to {engine.exercise(view.swappedFrom).name}
-            </button>
+            </SheetAction>
           )}
-          <button class="pick" onClick={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); setMore(null); onDone(); })}>
+          <SheetAction class="pick" act={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); onDone(); })}>
             Skip today<small>Won't count against progress</small>
-          </button>
+          </SheetAction>
         </Sheet>
       )}
       {more === "howto" && <HowTo ex={ex} onClose={() => setMore(null)} />}
@@ -261,9 +260,9 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
             .exercises()
             .filter((o) => o.id !== ex.id)
             .map((o) => (
-              <button class="pick" key={o.id} onClick={() => run(() => { engine.swapExercise(view.swappedFrom ?? ex.id, o.id); setMore(null); })}>
+              <SheetAction class="pick" key={o.id} act={() => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, o.id))}>
                 {o.name}<small>{o.loadKind}</small>
-              </button>
+              </SheetAction>
             ))}
         </Sheet>
       )}
@@ -271,18 +270,34 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
   );
 }
 
+/** A set that was just logged rises into place, so the log visibly heard the tap. */
+function LoggedSet({ n, text, hit, short }: { n: number; text: string; hit: boolean; short: number }) {
+  const ref = useEnter<HTMLDivElement>(null, { y: 6, scale: 0.98, duration: 220 });
+  return (
+    <div class={`set ${hit ? "hit" : ""}`} ref={ref}>
+      <span class="n">{n}</span>
+      <span class="v">{text}</span>
+      <span class="r">{hit ? "Hit" : `${short} short`}</span>
+    </div>
+  );
+}
+
 export function SummaryScreen({ s, onDone }: { s: Summary; onDone: () => void }) {
+  // the one moment worth a little ceremony: the summary pieces arrive one after another
+  const a = useEnter<HTMLDivElement>(null, { y: 10, duration: 320 });
+  const b = useEnter<HTMLDivElement>(null, { y: 10, duration: 320, delay: 70 });
+  const c = useEnter<HTMLButtonElement>(null, { y: 10, duration: 320, delay: 130 });
   return (
     <>
       <div class="head"><h1>Workout done</h1></div>
-      <div class="card">
+      <div class="card" ref={a}>
         <p class="sub">{s.routineName}</p>
         <div class="sum">
           <div><div class="big" style={{ fontSize: 48 }}>{s.workingSets}</div><span class="label">sets</span></div>
           <div><div class="big" style={{ fontSize: 48 }}>{s.minutes}</div><span class="label">minutes</span></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" ref={b}>
         <h3 style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>Moving up next time</h3>
         {s.movedUp.length ? (
           <ul class="preview" style={{ margin: 0 }}>{s.movedUp.map((n) => <li key={n}><span class="up">↑</span>{n}</li>)}</ul>
@@ -290,7 +305,7 @@ export function SummaryScreen({ s, onDone }: { s: Summary; onDone: () => void })
           <p class="sub">Nothing yet. Same loads next time, aiming for more reps.</p>
         )}
       </div>
-      <button class="btn primary big" onClick={onDone}>Done</button>
+      <button class="btn primary big" ref={c} onClick={onDone}>Done</button>
     </>
   );
 }
