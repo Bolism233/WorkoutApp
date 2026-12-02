@@ -57,10 +57,10 @@ export async function connectRemote(): Promise<Remote | null> {
         };
       },
       async putConfig(c) {
-        await db.doc("config/main").set(JSON.parse(JSON.stringify(c)));
+        await withTimeout(db.doc("config/main").set(JSON.parse(JSON.stringify(c))), 10_000);
       },
       async putWorkout(w) {
-        await db.doc(`workouts/${w.id}`).set(JSON.parse(JSON.stringify(w)));
+        await withTimeout(db.doc(`workouts/${w.id}`).set(JSON.parse(JSON.stringify(w))), 10_000);
       },
     };
   } catch {

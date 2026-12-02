@@ -4,13 +4,15 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Engine tests: the rest-start rule for single exercises and for supersets of 2–3
-- [ ] Rest defaults: 90 s compound, 60 s accessory, 45 s carries/holds
-- [ ] Timer controls: +15 s / −15 s / skip
-- [ ] Vibration at rest end (browser vibration API); screen wake lock during a workout, released at finish
-- [ ] Rest ring motion follows the animate skill (no motion when reduced motion is set)
+- [x] Engine tests: the rest-start rule for single exercises and for supersets of 2–3
+- [x] Rest defaults: 90 s compound, 60 s accessory, 45 s carries/holds
+- [x] Timer controls: +15 s / −15 s / skip
+- [x] Vibration at rest end (browser vibration API); screen wake lock during a workout, released at finish
+- [x] Rest ring motion follows the animate skill (no motion when reduced motion is set)
 - [ ] Verified on the OnePlus 13: vibration and wake lock
 
 Spec: `.scratch/workout-app-v1/spec.md`
+
+**Notes:** Vibration and wake lock still need confirming on the OnePlus 13.

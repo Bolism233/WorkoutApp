@@ -4,12 +4,14 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Engine tests: skip and swap ignored by progression; swap does not change the routine
-- [ ] Resume after reload restores the in-progress workout exactly (tested)
-- [ ] 12 h auto-close on app open → incomplete, sets kept, next workout unblocked (tested)
-- [ ] Only one workout can be in progress at a time
-- [ ] Summary screen: sets done, loads moved up, duration
+- [x] Engine tests: skip and swap ignored by progression; swap does not change the routine
+- [x] Resume after reload restores the in-progress workout exactly (tested)
+- [x] 12 h auto-close on app open → incomplete, sets kept, next workout unblocked (tested)
+- [x] Only one workout can be in progress at a time
+- [x] Summary screen: sets done, loads moved up, duration
 
 Spec: `.scratch/workout-app-v1/spec.md`
+
+**Notes:** An incomplete workout also moves the rotation on, so a forgotten workout never blocks the next one.

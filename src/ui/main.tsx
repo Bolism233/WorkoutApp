@@ -77,6 +77,9 @@ function App() {
   useEffect(() => {
     const onHash = () => setRoute(readHash());
     addEventListener("hashchange", onHash);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") run(() => engine.checkIdle());
+    });
     let noRemote = false;
     synced.onStatus((s) => setSyncStatus(noRemote ? "local" : s));
     connectRemote().then((r) => {

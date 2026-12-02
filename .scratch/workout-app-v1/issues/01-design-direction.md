@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Five-line Unslop direction written into the spec's design section
 - [ ] 3 presets defined as design tokens (4 roles + success green), low saturation, body text and key numbers at WCAG AA or better
@@ -13,3 +13,5 @@
 - [ ] User has approved the direction and palettes (record the approval in this ticket)
 
 Spec: `.scratch/workout-app-v1/spec.md`
+
+**Notes:** Preview published (artifact "Workout App design direction"). Waiting on the user's approval; tokens are already used in the app, so a change is a token swap.

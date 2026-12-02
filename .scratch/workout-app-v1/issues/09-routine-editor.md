@@ -4,12 +4,12 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Engine commands for routine and rotation editing, with tests
-- [ ] Starter exercise library built around the equipment profile
-- [ ] Superset grouping and ungrouping
-- [ ] Equipment profile edits change the ladders (tested)
-- [ ] Editor is usable one-handed on the phone
+- [x] Engine commands for routine and rotation editing, with tests
+- [x] Starter exercise library built around the equipment profile
+- [x] Superset grouping and ungrouping
+- [x] Equipment profile edits change the ladders (tested)
+- [x] Editor is usable one-handed on the phone
 
 Spec: `.scratch/workout-app-v1/spec.md`

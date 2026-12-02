@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 04, 05, 06, 07, 08, 09, 10, 11
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Unslop audit for each screen, with findings fixed
 - [ ] mobile-native Never Ship table checked
@@ -13,3 +13,5 @@
 - [ ] Full test suite green; final artifact published
 
 Spec: `.scratch/workout-app-v1/spec.md`
+
+**Notes:** Review fixes applied (code-review, both axes). Remaining: phone checklist with the user; Repeated Switches on load kind noted as a refactor candidate.

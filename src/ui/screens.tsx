@@ -177,17 +177,18 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const yName = ex.loadKind === "cable" || ex.loadKind === "dumbbell" || ex.loadKind === "vest" ? "lb" : ex.loadKind === "band" ? "band" : ex.measure === "time" ? "seconds" : "reps";
+  const yName = pts[0]?.byAmount ? (ex.measure === "time" ? "seconds" : "reps") : ex.loadKind === "cable" || ex.loadKind === "dumbbell" || ex.loadKind === "vest" ? "lb" : ex.loadKind === "band" ? "band" : ex.measure === "time" ? "seconds" : "reps";
   const ys = pts.map((p) => p.y);
-  const lo = Math.min(...ys, ex.loadKind === "band" ? 0 : Infinity);
+  const lo = Math.min(...ys);
   const hi = Math.max(...ys);
   const pad = { l: 36, r: 12, t: 16, b: 28 };
   const W = size.w, H = size.h;
   const span = hi - lo || 1;
   const x = (i: number) => pad.l + (pts.length < 2 ? (W - pad.l - pad.r) / 2 : (i * (W - pad.l - pad.r)) / (pts.length - 1));
   const y = (v: number) => pad.t + (1 - (v - lo) / span) * (H - pad.t - pad.b);
-  const ticks = ex.loadKind === "band" ? eq.bands.map((_, i) => i).filter((i) => i >= lo && i <= hi) : [lo, hi].filter((v, i, a) => a.indexOf(v) === i);
-  const tickLabel = (v: number) => (ex.loadKind === "band" ? eq.bands[v]?.name ?? "" : String(v));
+  const byBand = ex.loadKind === "band" && !pts[0]?.byAmount;
+  const ticks = byBand ? eq.bands.map((_, i) => i).filter((i) => i >= lo && i <= hi) : [lo, hi].filter((v, i, a) => a.indexOf(v) === i);
+  const tickLabel = (v: number) => (byBand ? eq.bands[v]?.name ?? "" : String(v));
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.y)}`).join("");
   const hp = hover !== null ? pts[hover] : null;
   return (

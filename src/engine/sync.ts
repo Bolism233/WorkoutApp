@@ -43,13 +43,20 @@ function fingerprint(v: unknown): string {
 export function mergeStates(local: State, localConfigAt: number, remote: RemoteData): { state: State; configAt: number } {
   const byId = new Map<string, Workout>();
   for (const w of local.workouts) byId.set(w.id, w);
+  const stamp = (w: Workout) => w.updatedAt ?? w.lastActivityAt;
   for (const w of remote.workouts) {
     const mine = byId.get(w.id);
-    if (!mine || w.lastActivityAt > mine.lastActivityAt || (w.lastActivityAt === mine.lastActivityAt && mine.status === "in-progress" && w.status !== "in-progress")) {
+    if (!mine || stamp(w) > stamp(mine) || (stamp(w) === stamp(mine) && mine.status === "in-progress" && w.status !== "in-progress")) {
       byId.set(w.id, w);
     }
   }
   const workouts = [...byId.values()].sort((a, b) => a.startedAt - b.startedAt);
+  // two phones can each have started a workout: keep the latest one going, close the others
+  const open = workouts.filter((w) => w.status === "in-progress");
+  for (const w of open.slice(0, -1)) {
+    const i = workouts.indexOf(w);
+    workouts[i] = { ...w, status: "incomplete", endedAt: w.lastActivityAt, updatedAt: Math.max(stamp(w), stamp(open.at(-1)!)) };
+  }
   const useRemoteConfig = !!remote.config && remote.config.updatedAt > localConfigAt;
   if (useRemoteConfig) {
     const { updatedAt, ...cfg } = remote.config!;

@@ -66,6 +66,8 @@ export interface Workout {
   routineId: string;
   startedAt: number;
   lastActivityAt: number;
+  /** last time anything about this workout changed, including history edits; decides which copy wins in sync */
+  updatedAt?: number;
   endedAt?: number;
   status: WorkoutStatus;
   sets: SetLog[];

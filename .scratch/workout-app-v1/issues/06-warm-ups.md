@@ -4,11 +4,13 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Checklists for A, B and C as agreed (back, lower, push)
-- [ ] Ramp-up tests: rounding onto the cable ladder, duplicates collapsed, only the first loaded exercise
-- [ ] Warm-up sets excluded from progression (tested)
-- [ ] Settings toggles for the checklist and ramp-up sets
+- [x] Checklists for A, B and C as agreed (back, lower, push)
+- [x] Ramp-up tests: rounding onto the cable ladder, duplicates collapsed, only the first loaded exercise
+- [x] Warm-up sets excluded from progression (tested)
+- [x] Settings toggles for the checklist and ramp-up sets
 
 Spec: `.scratch/workout-app-v1/spec.md`
+
+**Notes:** Ramp-up goes to the first exercise that has something to ramp up to: in C the vest push-up starts at 0 bars, so the cable chest press gets it.

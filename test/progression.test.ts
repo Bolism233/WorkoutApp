@@ -122,7 +122,7 @@ describe("history edits recalculate", () => {
     const typo = engine.logSet("cable-row", { load: 150, amount: 12 }).set;
     logAll(engine, "cable-row", 50, [12, 12]);
     engine.finishWorkout();
-    expect(engine.targetFor("cable-row").load).toBe(155);
+    expect(engine.targetFor("cable-row").load).toBe(150); // the typo would have you load 150 lb
     engine.editSet(typo.id, { load: 50 });
     expect(engine.targetFor("cable-row").load).toBe(55);
   });

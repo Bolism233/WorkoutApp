@@ -47,6 +47,8 @@ export interface ProgressPoint {
   best: number;
   /** a comparable number for charting: lb for weighted kinds, band level, or reps/seconds for bodyweight */
   y: number;
+  /** true when the load never changed, so y is reps or seconds instead */
+  byAmount?: boolean;
 }
 
 let counter = 0;
@@ -72,6 +74,7 @@ export function createEngine(store: Store, clock: Clock) {
       if (w.status === "in-progress" && now - w.lastActivityAt > AUTO_CLOSE_MS) {
         w.status = "incomplete";
         w.endedAt = w.lastActivityAt;
+        w.updatedAt = now;
       }
     }
   }
@@ -98,6 +101,10 @@ export function createEngine(store: Store, clock: Clock) {
 
   function touch(w: Workout) {
     w.lastActivityAt = clock.now();
+    w.updatedAt = w.lastActivityAt;
+  }
+  function edited(w: Workout) {
+    w.updatedAt = clock.now();
   }
 
   function requireCurrent(): Workout {
@@ -153,7 +160,14 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
+    /** Close a workout left idle too long. Call when the app comes back to the foreground. */
+    checkIdle() {
+      autoClose();
+      save();
+    },
+
     startWorkout(routineId?: string): Workout {
+      autoClose();
       if (current()) throw new Error("A workout is already in progress");
       const r = routine(routineId ?? nextRoutine().id);
       const now = clock.now();
@@ -212,9 +226,15 @@ export function createEngine(store: Store, clock: Clock) {
       if (set.warmup) return { restSec: null, set };
       const b = blockOf(routine(w.routineId), w, exerciseId);
       if (b && b.exerciseIds.length > 1) {
-        const lastInBlock = b.exerciseIds[b.exerciseIds.length - 1]!;
-        const lastActual = w.swaps[lastInBlock] ?? lastInBlock;
-        if (lastActual !== exerciseId) return { restSec: null, set };
+        // in a superset, rest waits while a later exercise in the group still has sets to do
+        const actual = b.exerciseIds.map((id) => ({ orig: id, id: w.swaps[id] ?? id }));
+        const pos = actual.findIndex((a) => a.id === exerciseId);
+        const laterOpen = actual.slice(pos + 1).some((a) => {
+          if (w.skipped.includes(a.orig)) return false;
+          const done = w.sets.filter((s) => s.exerciseId === a.id && !s.warmup).length;
+          return done < exercise(a.id).sets;
+        });
+        if (laterOpen) return { restSec: null, set };
       }
       return { restSec: ex.restSec, set };
     },
@@ -222,12 +242,14 @@ export function createEngine(store: Store, clock: Clock) {
     editSet(setId: string, patch: { load?: LoadValue; amount?: number; warmup?: boolean }) {
       const { w, i } = findSet(setId);
       w.sets[i] = { ...w.sets[i]!, ...patch };
+      edited(w);
       save();
     },
 
     deleteSet(setId: string) {
       const { w, i } = findSet(setId);
       w.sets.splice(i, 1);
+      edited(w);
       save();
     },
 
@@ -241,6 +263,7 @@ export function createEngine(store: Store, clock: Clock) {
     unskipExercise(exerciseId: string) {
       const w = requireCurrent();
       w.skipped = w.skipped.filter((id) => id !== exerciseId);
+      touch(w);
       save();
     },
 
@@ -257,6 +280,7 @@ export function createEngine(store: Store, clock: Clock) {
       const w = requireCurrent();
       w.status = "finished";
       w.endedAt = clock.now();
+      edited(w);
       save();
       const r = routine(w.routineId);
       const ids = [...new Set(w.sets.filter((s) => !s.warmup && !s.swappedFor).map((s) => s.exerciseId))];
@@ -310,7 +334,8 @@ export function createEngine(store: Store, clock: Clock) {
             : ex.loadKind === "band" ? top.load
             : top.amount;
           return [{ at: w.startedAt, load: top.load, loadLabel: labelFor(ex, eq, top.load), best: top.amount, y }];
-        });
+        })
+        .map((p, _i, all) => (all.every((q) => q.load === all[0]!.load) && ex.loadKind !== "bodyweight" ? { ...p, y: p.best, byAmount: true } : p));
     },
 
     // --- routine and exercise editing ---

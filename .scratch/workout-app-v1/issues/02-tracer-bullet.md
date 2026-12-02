@@ -4,14 +4,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Toolchain runs from the project's .tools folder; nothing is installed to C:
-- [ ] Engine interface exists: next workout, start workout, log set, finish workout; the UI calls only this interface
-- [ ] First run seeds the equipment profile and the A/B/C rotation; a second run does not re-seed
-- [ ] Finishing workout A makes B the next workout; tests cover the rotation, including wrap-around C → A
-- [ ] Logged sets survive a page reload (local storage)
-- [ ] Mobile-native baseline applied (viewport-fit, safe areas, 16 px inputs, no tap highlight, :active feedback, 100dvh shell)
-- [ ] Built page published as a private artifact and opened on the OnePlus 13
+- [x] Toolchain runs from the project's .tools folder; nothing is installed to C:
+- [x] Engine interface exists: next workout, start workout, log set, finish workout; the UI calls only this interface
+- [x] First run seeds the equipment profile and the A/B/C rotation; a second run does not re-seed
+- [x] Finishing workout A makes B the next workout; tests cover the rotation, including wrap-around C → A
+- [x] Logged sets survive a page reload (local storage)
+- [x] Mobile-native baseline applied (viewport-fit, safe areas, 16 px inputs, no tap highlight, :active feedback, 100dvh shell)
+- [x] Built page published as a private artifact and opened on the OnePlus 13
 
 Spec: `.scratch/workout-app-v1/spec.md`

@@ -4,11 +4,11 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A ladder for each load kind, with progression tests for band, vest, dumbbell, bodyweight and timed
-- [ ] Top-of-ladder behavior tested (band Green maxed, vest 10 bars, dumbbell 35 lb)
-- [ ] Band targets show color and lb range; vest targets show the bar count and lb
-- [ ] Starter rotation exercises use the correct load kinds
+- [x] A ladder for each load kind, with progression tests for band, vest, dumbbell, bodyweight and timed
+- [x] Top-of-ladder behavior tested (band Green maxed, vest 10 bars, dumbbell 35 lb)
+- [x] Band targets show color and lb range; vest targets show the bar count and lb
+- [x] Starter rotation exercises use the correct load kinds
 
 Spec: `.scratch/workout-app-v1/spec.md`

@@ -34,10 +34,13 @@ export function workingSets(sets: SetLog[], exerciseId: string): SetLog[] {
 export function lastTime(ex: Exercise, eq: Equipment, history: Workout[]): LastTime | null {
   // history is in the order workouts were started; walk it newest first
   for (const w of [...history].reverse()) {
+    if (w.skipped.includes(ex.id)) continue;
     const sets = workingSets(w.sets, ex.id);
     if (!sets.length) continue;
+    // the session's load is the first working set's; sets adjusted to another load don't count at this one
     const load = sets[0]!.load;
-    return { load, loadLabel: labelFor(ex, eq, load), amounts: sets.map((s) => s.amount), at: w.startedAt };
+    const atLoad = sets.filter((s) => s.load === load);
+    return { load, loadLabel: labelFor(ex, eq, load), amounts: atLoad.map((s) => s.amount), at: w.startedAt };
   }
   return null;
 }
@@ -86,6 +89,8 @@ export function targetFor(ex: Exercise, eq: Equipment, history: Workout[]): Targ
   const allHit = atLoad.length >= ex.sets && atLoad.every((a) => a >= ex.max);
   const isTop = idx === ladder.length - 1;
 
+  // timed exercises progress by adding seconds, never load
+  if (allHit && ex.measure === "time") return make(ex, eq, step, best + inc, false, isTop);
   if (allHit && !isTop) return make(ex, eq, ladder[idx + 1]!, ex.min, true, false);
   if (allHit && isTop) return make(ex, eq, step, best + inc, false, true);
   return make(ex, eq, step, Math.min(ex.max, Math.max(ex.min, best + inc)), false, false);

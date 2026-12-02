@@ -4,11 +4,11 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] History list and workout detail
-- [ ] Editing a 150 typo to 50 recalculates the next target (tested)
-- [ ] Deleting a set recalculates (tested)
-- [ ] Per-exercise progress chart, warm-ups excluded, built following the dataviz skill
+- [x] History list and workout detail
+- [x] Editing a 150 typo to 50 recalculates the next target (tested)
+- [x] Deleting a set recalculates (tested)
+- [x] Per-exercise progress chart, warm-ups excluded, built following the dataviz skill
 
 Spec: `.scratch/workout-app-v1/spec.md`

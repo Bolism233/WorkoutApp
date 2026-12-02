@@ -22,10 +22,10 @@ function lighten(hex: string, t: number): string {
   return "#" + rgb(hex).map((c) => Math.round((c + (1 - c) * t) * 255).toString(16).padStart(2, "0")).join("");
 }
 
-/** A custom accent must keep dark button text readable (4.5:1) and stay visible on cards (3:1); lighten it until it does. */
+/** A custom accent is used for dark button text and as text on cards, so both need 4.5:1; lighten it until they do. */
 export function safeAccent(hex: string, card: string): string {
   let c = /^#[0-9a-f]{6}$/i.test(hex) ? hex : "#d08b5b";
-  for (let i = 0; i < 20 && (contrast(c, "#121212") < 4.5 || contrast(c, card) < 3); i++) c = lighten(c, 0.08);
+  for (let i = 0; i < 20 && (contrast(c, "#121212") < 4.5 || contrast(c, card) < 4.5); i++) c = lighten(c, 0.08);
   return c;
 }
 
