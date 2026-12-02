@@ -125,6 +125,54 @@ function pushUp(shoulderHeight: number): Pose {
 const STAND_Y = G - LEG + 1;
 
 export const MOVES: Record<string, Move> = {
+  // --- exercises that routine presets add ---
+
+  // Facing a low pulley, elbows pinned at the sides; only the forearms move.
+  "cable-curl": {
+    view: "side", anchor: [238, G - 12],
+    start: { hip: [118, STAND_Y], torso: 180, arm: ang(4, 10), leg: ang(0, 0), leg2: ang(0, 0) },
+    end: { hip: [118, STAND_Y], torso: 180, arm: ang(8, 160), leg: ang(0, 0), leg2: ang(0, 0) },
+  },
+
+  // Facing a high pulley, elbows at the sides; push down until the arms are straight.
+  "triceps-pushdown": {
+    view: "side", anchor: [232, 10],
+    start: { hip: [116, STAND_Y], torso: 172, arm: ang(4, 128), leg: ang(0, 0), leg2: ang(0, 0) },
+    end: { hip: [116, STAND_Y], torso: 172, arm: ang(4, 6), leg: ang(0, 0), leg2: ang(0, 0) },
+  },
+
+  // Forearm plank: elbows under the shoulders, body straight; a slow brace in and out.
+  plank: (() => {
+    const pose = (h: number): Pose => {
+      const feet: Pt = [36, G];
+      const len = LEG + L.torso - 3;
+      const torso = 90 + deg(Math.asin(h / len));
+      return { hip: step(feet, torso, LEG), torso, arm: ang(0, 90), leg: ang(torso - 180, torso - 180), leg2: ang(torso - 180, torso - 180) };
+    };
+    return { view: "side", vest: true, start: pose(L.upper + 3), end: pose(L.upper + 5) } satisfies Move;
+  })(),
+
+  // One dumbbell held upright at the chest; sit down between the heels with the chest up.
+  "goblet-squat": {
+    view: "side", dumbbell: true,
+    start: { hip: [120, STAND_Y], torso: 180, arm: ang(22, 168), leg: to(124, G, 1), leg2: to(120, G, 1) },
+    end: { hip: [104, G - 40], torso: 156, arm: ang(46, 172), leg: to(124, G, 1), leg2: to(120, G, 1) },
+  },
+
+  // Soft knees, dumbbells hanging straight; hips go back with a flat back, then drive forward to stand.
+  "db-rdl": {
+    view: "side", dumbbell: true,
+    start: { hip: [118, STAND_Y], torso: 180, arm: ang(2, 2), leg: to(122, G, 1), leg2: to(118, G, 1) },
+    end: { hip: [100, STAND_Y + 6], torso: 104, arm: ang(0, 0), leg: to(122, G, 1), leg2: to(118, G, 1) },
+  },
+
+  // Front view: dumbbells at the sides, raise out to shoulder height with a slight elbow bend.
+  "lateral-raise": {
+    view: "front", dumbbell: true,
+    start: { hip: [130, STAND_Y], torso: 180, arm: ang(10, 8), arm2: ang(-10, -8), leg: ang(5, 0), leg2: ang(-5, 0) },
+    end: { hip: [130, STAND_Y], torso: 180, arm: ang(84, 92), arm2: ang(-84, -92), leg: ang(5, 0), leg2: ang(-5, 0) },
+  },
+
   // --- warm-up moves ---
 
   // Straight arms holding a band wide, sweep from in front of the hips, overhead, to behind the hips.
@@ -438,6 +486,8 @@ function Scene({ m, children }: { m: Move; children: preact.ComponentChildren })
     </>
   );
 }
+
+MOVES["vest-walking-lunge"] = { ...MOVES["walking-lunge"]!, vest: true };
 
 /** Which figure to show for a warm-up item, matched on its wording so edited checklists still find one. */
 export function warmupMove(item: string): string | null {

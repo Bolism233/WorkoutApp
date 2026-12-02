@@ -81,6 +81,54 @@ export function starterExercises(): Exercise[] {
   ];
 }
 
+/** Exercises that presets can add to the library when they need them. */
+export function catalogExercises(): Exercise[] {
+  const info: Record<string, Info> = {
+    "cable-curl": { primary: ["biceps"], secondary: ["forearms"], cues: ["Face a low cable, elbows pinned to your sides", "Curl the handle up to your shoulders", "Lower all the way without swinging"] },
+    "triceps-pushdown": { primary: ["triceps"], secondary: [], cues: ["Face a high cable, elbows at your sides", "Push down until your arms are straight", "Let your forearms rise back to level, elbows still"] },
+    plank: { primary: ["abs"], secondary: ["obliques", "front-delts", "glutes"], cues: ["Forearms under your shoulders, body in one straight line", "Squeeze your glutes and brace your stomach", "Don't let your hips sag or pike up"] },
+    "goblet-squat": { primary: ["quads", "glutes"], secondary: ["adductors", "abs"], cues: ["Hold one dumbbell upright against your chest", "Sit down between your heels, chest up", "Stand by pushing the floor away"] },
+    "db-rdl": { primary: ["hamstrings", "glutes"], secondary: ["lower-back", "forearms"], cues: ["Dumbbells in front of your thighs, soft knees", "Push your hips back with a flat back until you feel your hamstrings", "Stand tall by driving your hips forward"] },
+    "lateral-raise": { primary: ["side-delts"], secondary: ["traps"], cues: ["Dumbbells at your sides, slight bend in the elbows", "Raise out to the sides to shoulder height", "Lower slowly; don't shrug"] },
+    "vest-walking-lunge": { primary: ["quads", "glutes"], secondary: ["hamstrings", "adductors", "calves"], cues: ["Long step forward, torso tall", "Drop the back knee toward the floor", "Push through the front foot into the next step"] },
+  };
+  const defs: Omit<Exercise, "restSec" | "muscles" | "cues">[] = [
+    { id: "cable-curl", name: "Cable curl", loadKind: "cable", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 20 },
+    { id: "triceps-pushdown", name: "Triceps pushdown", loadKind: "cable", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 25 },
+    { id: "plank", name: "Plank", loadKind: "vest", measure: "time", min: 30, max: 60, sets: 3, role: "hold", startLoad: 0, harder: "Plank with the vest" },
+    { id: "goblet-squat", name: "Goblet squat", loadKind: "dumbbell", measure: "reps", min: 8, max: 15, sets: 3, role: "compound", startLoad: 30, harder: "Pause 2 s at the bottom" },
+    { id: "db-rdl", name: "Dumbbell Romanian deadlift", loadKind: "dumbbell", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 25, harder: "Single-leg Romanian deadlift" },
+    { id: "lateral-raise", name: "Lateral raise", loadKind: "dumbbell", measure: "reps", min: 12, max: 15, sets: 3, role: "accessory", startLoad: 10 },
+    { id: "vest-walking-lunge", name: "Vest walking lunge", loadKind: "vest", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 2 },
+  ];
+  return defs.map((d) => {
+    const i = info[d.id]!;
+    return { ...d, restSec: REST[d.role], muscles: { primary: i.primary, secondary: i.secondary }, cues: i.cues };
+  });
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  about: string;
+  /** each inner list is one block: a single exercise, or a superset */
+  blocks: string[][];
+  warmup: string[];
+}
+
+const UPPER_WARMUP = ["Arm circles × 10 each way", "Band pull-aparts × 15", "Band shoulder dislocates × 10", "Scap push-ups × 10"];
+const LOWER_WARMUP = ["Bodyweight squats × 10", "Hip hinges × 10", "Walking lunges × 8 each leg", "Band glute bridges × 12"];
+
+/** Ready-made routines built from your equipment, to adjust after adding. */
+export const PRESETS: Preset[] = [
+  { id: "full-body", name: "Full body", about: "One push, one pull, one leg move and core. Good on its own 2–3 times a week", blocks: [["vest-split-squat"], ["cable-row"], ["cable-chest-press"], ["pull-through"], ["plank"]], warmup: ["Arm circles × 10 each way", "Band pull-aparts × 15", "Bodyweight squats × 10", "Hip hinges × 10"] },
+  { id: "upper", name: "Upper body", about: "Back, chest and shoulders, with arms paired at the end", blocks: [["cable-row"], ["cable-chest-press"], ["lat-pulldown"], ["db-ohp"], ["cable-curl", "triceps-pushdown"]], warmup: UPPER_WARMUP },
+  { id: "lower", name: "Lower body", about: "Squat, hinge and single-leg work with your vest and dumbbells", blocks: [["goblet-squat"], ["db-rdl"], ["vest-walking-lunge"], ["pull-through"], ["vest-step-up"]], warmup: LOWER_WARMUP },
+  { id: "push", name: "Push", about: "Chest, shoulders and triceps", blocks: [["cable-chest-press"], ["db-ohp"], ["vest-push-up"], ["lateral-raise", "triceps-pushdown"]], warmup: UPPER_WARMUP },
+  { id: "pull", name: "Pull", about: "Back and biceps, heavy rows first", blocks: [["lat-pulldown"], ["cable-row"], ["db-row"], ["face-pull", "cable-curl"]], warmup: ["Band pull-aparts × 15", "Band shoulder dislocates × 10", "Cat-cow × 8", "Light face pulls × 12"] },
+  { id: "core-carry", name: "Core and carries", about: "Short session: rotation, bracing, grip", blocks: [["woodchop"], ["plank"], ["farmer-carry"], ["dead-hang"]], warmup: ["Cat-cow × 8", "Hip hinges × 10", "Arm circles × 10 each way", "Band glute bridges × 12"] },
+];
+
 export function starterRoutines(): Routine[] {
   return [
     {

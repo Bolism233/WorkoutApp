@@ -92,3 +92,41 @@ describe("muscles and form cues", () => {
     expect(engine.exercise(id).muscles?.primary).toEqual(["biceps"]);
   });
 });
+
+describe("routine presets", () => {
+  test("adding a preset creates a routine at the end of the rotation with its exercises", () => {
+    const { engine } = setup();
+    const id = engine.addRoutineFromPreset("upper");
+    const r = engine.routines().at(-1)!;
+    expect([r.id, r.name]).toEqual([id, "Upper body"]);
+    expect(r.blocks.map((b) => b.exerciseIds)).toEqual([["cable-row"], ["cable-chest-press"], ["lat-pulldown"], ["db-ohp"], ["cable-curl", "triceps-pushdown"]]);
+  });
+
+  test("exercises the library lacks are added, with muscles and targets", () => {
+    const { engine } = setup();
+    engine.addRoutineFromPreset("lower");
+    expect(engine.exercise("goblet-squat").muscles?.primary).toEqual(["quads", "glutes"]);
+    expect(engine.targetFor("goblet-squat").load).toBe(30);
+  });
+
+  test("adding the same preset twice gives distinct names and leaves your edits to shared exercises alone", () => {
+    const { engine } = setup();
+    engine.updateExercise("cable-row", { min: 6, max: 10 });
+    engine.addRoutineFromPreset("pull");
+    engine.addRoutineFromPreset("pull");
+    expect(engine.routines().slice(-2).map((r) => r.name)).toEqual(["Pull", "Pull 2"]);
+    expect(engine.exercise("cable-row").max).toBe(10);
+  });
+
+  test("every preset only uses exercises that exist", () => {
+    const { engine } = setup();
+    for (const p of engine.routinePresets()) expect(() => engine.addRoutineFromPreset(p.id)).not.toThrow();
+  });
+
+  test("a preset routine can be edited like any other", () => {
+    const { engine } = setup();
+    const id = engine.addRoutineFromPreset("core-carry");
+    engine.removeFromRoutine(id, "dead-hang");
+    expect(engine.routines().at(-1)!.blocks.flatMap((b) => b.exerciseIds)).not.toContain("dead-hang");
+  });
+});

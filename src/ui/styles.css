@@ -302,3 +302,14 @@ a.btn { color: var(--t1); text-decoration: none; }
 .undo:active { transform: scale(.96); color: var(--t1); }
 .undo svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .dots .undo { margin-left: auto; height: 40px; }
+
+/* routine presets */
+.preset { appearance: none; width: 100%; text-align: left; display: grid; gap: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; transition: transform 140ms var(--ease), border-color 160ms var(--ease); }
+button.preset:active { transform: scale(.98); }
+.preset-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.preset-top b { font-weight: 500; font-size: 16px; color: var(--t1); }
+.preset-top small { color: var(--t3); font-size: 13px; }
+.preset-about { color: var(--t2); font-size: 14px; }
+.preset-list { color: var(--t3); font-size: 13px; }
+.preset.blank { cursor: default; gap: 8px; }
+@media (hover: hover) and (pointer: fine) { button.preset:hover { border-color: var(--line2); } }

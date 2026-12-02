@@ -1,6 +1,6 @@
 import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
-import { STARTER_INFO, seedState } from "./seed";
+import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
 import type { Block, Clock, Exercise, LoadValue, Routine, SetLog, Settings, State, Store, Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
@@ -352,6 +352,32 @@ export function createEngine(store: Store, clock: Clock) {
     addRoutine(name: string): string {
       const id = newId(clock.now());
       state.routines.push({ id, name, blocks: [], warmup: [] });
+      save();
+      return id;
+    },
+
+    routinePresets(): (Preset & { names: string[] })[] {
+      const lib = new Map([...starterExercises(), ...catalogExercises(), ...Object.values(state.exercises)].map((e) => [e.id, e.name]));
+      return PRESETS.map((p) => ({ ...p, names: p.blocks.map((b) => b.map((id) => lib.get(id) ?? id).join(" + ")) }));
+    },
+
+    /** Add a preset as a new routine at the end of the rotation, bringing in any exercises the library lacks. */
+    addRoutineFromPreset(presetId: string): string {
+      const p = PRESETS.find((x) => x.id === presetId);
+      if (!p) throw new Error(`No preset ${presetId}`);
+      const known = new Map([...starterExercises(), ...catalogExercises()].map((e) => [e.id, e]));
+      for (const id of p.blocks.flat()) {
+        if (!state.exercises[id]) {
+          const def = known.get(id);
+          if (!def) throw new Error(`No exercise ${id}`);
+          state.exercises[id] = { ...def, restSec: state.settings.restDefaults[def.role] };
+        }
+      }
+      const taken = new Set(state.routines.map((r) => r.name));
+      let name = p.name;
+      for (let n = 2; taken.has(name); n++) name = `${p.name} ${n}`;
+      const id = newId(clock.now());
+      state.routines.push({ id, name, blocks: p.blocks.map((b) => ({ exerciseIds: [...b] })), warmup: [...p.warmup] });
       save();
       return id;
     },

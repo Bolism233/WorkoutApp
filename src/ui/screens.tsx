@@ -278,8 +278,19 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
       <button class="btn" onClick={() => setAdding(true)}><Icon name="plus" /> New routine</button>
       {adding && (
         <Sheet title="New routine" onClose={() => setAdding(false)}>
-          <label class="field"><span>Name</span><input class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="D · Arms" enterkeyhint="done" /></label>
-          <button class="btn primary big" disabled={!name.trim()} onClick={() => run(() => { const id = engine.addRoutine(name.trim()); setName(""); setAdding(false); setOpen(id); })}>Create</button>
+          <p class="sub">Start from a preset and adjust it, or build your own.</p>
+          {engine.routinePresets().map((p) => (
+            <SheetAction key={p.id} class="preset" act={() => run(() => setOpen(engine.addRoutineFromPreset(p.id)))}>
+              <span class="preset-top"><b>{p.name}</b><small>{p.blocks.length} exercises</small></span>
+              <span class="preset-about">{p.about}</span>
+              <span class="preset-list">{p.names.join(" · ")}</span>
+            </SheetAction>
+          ))}
+          <div class="preset blank">
+            <span class="preset-top"><b>Blank routine</b></span>
+            <input class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="Routine name" enterkeyhint="done" />
+            <SheetAction class="btn" disabled={!name.trim()} act={() => run(() => { const id = engine.addRoutine(name.trim()); setName(""); setOpen(id); })}>Create blank</SheetAction>
+          </div>
         </Sheet>
       )}
     </>
