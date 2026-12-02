@@ -6,7 +6,7 @@ Personal phone-first workout tracker (OnePlus 13, Android). Home training: plate
 
 The app is built and in daily use. Everything below is the current state.
 
-- **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Its data syncs to that artifact's owner-only database, so publishing is only possible from the Claude app (chat), not from here. Claude Code's job ends at a working `dist/index.html`; the user publishes it by asking Claude in the chat: "publish dist/index.html to the Workout App artifact".
+- **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Slug `de4ba7f6-3923-4f9b-a8ad-3ec7cccafc74`, shared `public`, single file `index.html`; its data lives in the artifact's owner-only database, which a republish keeps. Claude Code (desktop app) publishes it directly with the claude-artifacts tools: `publish_files` with `dist/index.html` as `index.html`, `shared_live: "public"`, `artifact_title: "Workout App"`. Ask the user before each publish: it updates the live app.
 - **Last commit:** "Add Simplified Chinese language option". All 88 tests pass.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
 - **Decided (2026-12-02):** How-to demo links stay as a YouTube search. No hand-picked videos. (Embedding is impossible anyway: the artifact sandbox blocks iframes.)
