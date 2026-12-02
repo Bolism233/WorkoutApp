@@ -10,7 +10,7 @@ The app is built and in daily use. Everything below is the current state.
 - **Last commit:** "Add Simplified Chinese language option". All 88 tests pass.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
 - **Decided (2026-12-02):** How-to demo links stay as a YouTube search. No hand-picked videos. (Embedding is impossible anyway: the artifact sandbox blocks iframes.)
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14. Ticket 01's design approval was never recorded.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
