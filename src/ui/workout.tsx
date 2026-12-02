@@ -367,7 +367,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
         </div>
       )}
 
-      <div style={{ marginTop: 12 }}>
+      <div class="ex-actions">
         {finished ? (
           <button class="btn primary big" onClick={onContinue}>Continue</button>
         ) : (

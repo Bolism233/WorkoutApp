@@ -155,7 +155,7 @@ function App() {
   const tabFor = r === "workout" ? "today" : r;
   return (
     <div class="app">
-      <main ref={pageRef} class={`page ${rest ? "resting" : ""}`}>{page}</main>
+      <main ref={pageRef} class={`page ${rest && r !== "workout" ? "resting" : ""} ${r === "workout" && !summary ? "workout" : ""}`}>{page}</main>
       {rest && r !== "workout" && (
         <div class={`rest ${left === 0 ? "over" : ""}`} role="timer" aria-live="polite">
           <div class="in" ref={restRef}>
