@@ -1,18 +1,51 @@
 # WorkoutApp
 
-Personal phone-first workout tracker, published as a private Claude artifact.
+Personal phone-first workout tracker (OnePlus 13, Android). Home training: plate-loaded cable, adjustable dumbbells, weighted vest, bands, bodyweight. Focus: back and functional training. Pounds only.
+
+## Start here (handoff from Claude chat, 2026-12-02)
+
+The app is built and in daily use. Everything below is the current state.
+
+- **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Its data syncs to that artifact's owner-only database, so publishing is only possible from the Claude app (chat), not from here. Claude Code's job ends at a working `dist/index.html`; the user publishes it by asking Claude in the chat: "publish dist/index.html to the Workout App artifact".
+- **Last commit:** "Add Simplified Chinese language option". All 88 tests pass.
+- **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
+- **Open question for the user:** should each exercise's How-to link to one hand-picked demo video at a timestamp? (Embedding is impossible: the artifact sandbox blocks iframes. Today it links to a YouTube search.)
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14. Ticket 01's design approval was never recorded.
+
+## Rules from the user
+
+- **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
+- Commit locally after each change. No pushing unless asked.
+- Plain, non-technical explanations; the user is new to coding.
+
+## Toolchain
+
+- `.tools/` holds a **Linux** Node 26 used by the chat's Linux VM. It does not run on Windows.
+- On Windows, use a portable Node kept on S: (not an installer, which goes to C:): download the Windows x64 .zip from nodejs.org, extract to `.tools\node-win`, put it first on PATH for the session, and set `npm config set cache S:\CodingProject\WorkoutApp\.tools\npm-cache`. Then `npm ci`.
+- Commands: `npm test` (vitest), `npm run typecheck` (tsc), `npm run build` → `dist/index.html` (single self-contained file, inline JS/CSS).
+- Open `dist/index.html` in a browser to try it; without the artifact, data is saved in localStorage only.
+- `.git/` may contain `stale-*.lock-*` files left by the chat's sandbox (it could not delete). Safe to delete.
+
+## Architecture
+
+- Stack: TypeScript, Preact, Vitest, esbuild (`build.mjs`).
+- `src/engine/` is pure logic behind one seam, `createEngine(store, clock)`. Tests in `test/` drive the engine with an in-memory store. Test behavior through the engine, not internals.
+  - `types.ts` domain types and the muscle list; `seed.ts` starter exercises, catalog, routine presets, A/B/C routines; `ladder.ts` load steps per equipment (cable plate sums, bands, vest bars, dumbbells); `progression.ts` double progression; `sync.ts` local-first storage merged last-write-wins with the artifact database.
+- `src/ui/`: `main.tsx` (app shell, hash routes today/workout/history/routines/setup, rest timer), `workout.tsx` (stage-by-stage flow: warm-up → each exercise or superset → finish, full-screen rest), `screens.tsx` (Home, History + progress chart, Routines + editor + presets, Setup), `figure.tsx` (stick-figure movement animations, IK), `musclemap.tsx`, `howto.tsx`, `motion.ts` (WAAPI motion, reduced-motion fallbacks), `theme.ts`, `i18n.ts` (English / Simplified Chinese).
+- **i18n rule:** UI text is written in English and wrapped in `t("...")`; add the Chinese in the `ZH` table in `i18n.ts`. Built-in exercise/routine/preset/warm-up names translate only while unchanged; anything the user typed shows as typed. Stored data stays in English keys.
 
 ## Agent skills
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–14 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 
-Single-context. The glossary currently lives in `.scratch/workout-app-v1/spec.md` (Glossary section).
+Single-context. The glossary lives in `.scratch/workout-app-v1/spec.md` (Glossary section).
 
-## Pointers
+### Skills
 
-- Toolchain: run `. .tools/env.sh` first (Node 26 and npm 12, stored on S:). Never install anything to C:.
-- Design rules: `design-skills/README.md`. Read the relevant skill before building or changing UI.
+- Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copy them into `.claude/skills/` so Claude Code loads them automatically.
+- TDD references: `docs/agents/skills/tdd`.
+- Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; install them into `.claude/skills/` too. The retro step needs a retro skill from the same repo.
