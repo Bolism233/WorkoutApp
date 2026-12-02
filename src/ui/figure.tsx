@@ -1,183 +1,380 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
 /**
- * Movement figures drawn in the app's own style: a side or front view of a simple jointed body,
- * animated between the start and end of the rep, with the equipment it uses.
+ * Movement figures drawn in the app's own style: a simple jointed body in side or front view,
+ * animated between the start and end of one rep, with the equipment it uses.
  *
- * Angles are degrees measured from straight down. In side view the figure faces right, so +90 points forward
- * and 180 points up. In front view +90 points to the image's right.
+ * Angles are degrees measured from straight down. In side view the figure faces right, so +90 points
+ * forward and 180 points up. In front view +90 points to the image's right.
+ *
+ * A limb is either two joint angles, or a target point for the hand or foot plus which way the elbow or
+ * knee bends. Targets keep planted feet and gripping hands fixed while the body moves, the way they do
+ * in the real lift.
  */
-type Limb = [number, number]; // upper segment, lower segment
+type Pt = [number, number];
+type Limb = { a: [number, number] } | { to: Pt; bend: 1 | -1 };
 interface Pose {
-  hip: [number, number];
+  hip: Pt;
   torso: number;
   arm: Limb;
-  arm2?: Limb; // front view: the other arm; side view: a second (support) arm
+  /** front view: the other arm; side view: the far arm when it does something different */
+  arm2?: Limb;
   leg: Limb;
   leg2?: Limb;
+  /** length factor for arms pointing toward or away from the viewer (1 = in the picture plane) */
+  reach?: number;
+  /** length factor for the upper arm only, e.g. elbows flared out to the side in a face pull */
+  upperReach?: number;
 }
 interface Move {
   view: "side" | "front";
   start: Pose;
+  /** optional in-between pose for paths that aren't a straight blend (elbows flaring out to the side) */
+  mid?: Pose;
   end: Pose;
-  /** cable or band attachment the hands pull on */
-  anchor?: [number, number];
-  /** draw the line between both hands instead of to an anchor (band pull-apart) */
+  /** cable pulley (or band anchor) the hands pull on */
+  anchor?: Pt;
+  /** band stretched between the two hands (pull-apart) */
   bandBetweenHands?: boolean;
   dumbbell?: boolean;
   vest?: boolean;
   bench?: [number, number, number]; // x, width, height
   box?: [number, number, number];
-  bar?: boolean;
+  bar?: number; // y of a hang bar
 }
 
 const G = 186; // ground line
-const L = { torso: 50, upper: 26, fore: 24, thigh: 38, shin: 38, head: 9 };
-
-const stand = (x = 120): Pick<Pose, "hip" | "torso" | "leg" | "leg2"> => ({ hip: [x, G - L.thigh - L.shin], torso: 180, leg: [0, 0], leg2: [0, 0] });
-
-export const MOVES: Record<string, Move> = {
-  "cable-row": {
-    view: "side", anchor: [236, 140], bench: [70, 70, 40],
-    start: { hip: [100, G - 42], torso: 160, arm: [92, 92], leg: [88, 10], leg2: [88, 10] },
-    end: { hip: [100, G - 42], torso: 181, arm: [-40, 85], leg: [88, 10], leg2: [88, 10] },
-  },
-  "lat-pulldown": {
-    view: "side", anchor: [134, 8],
-    start: { hip: [120, G - 40], torso: 176, arm: [172, 178], leg: [0, -90], leg2: [0, -90] },
-    end: { hip: [120, G - 40], torso: 170, arm: [12, 165], leg: [0, -90], leg2: [0, -90] },
-  },
-  "db-row": {
-    view: "side", dumbbell: true, bench: [150, 60, 56],
-    start: { hip: [100, G - 74], torso: 100, arm: [0, 0], arm2: [20, 20], leg: [12, -6], leg2: [-8, -4] },
-    end: { hip: [100, G - 74], torso: 100, arm: [-58, -4], arm2: [20, 20], leg: [12, -6], leg2: [-8, -4] },
-  },
-  "face-pull": {
-    view: "side", anchor: [238, 64],
-    start: { ...stand(110), arm: [100, 100] },
-    end: { ...stand(110), arm: [-95, 160] },
-  },
-  "band-pull-apart": {
-    view: "front", bandBetweenHands: true,
-    start: { ...stand(130), arm: [-35, -70], arm2: [35, 70], leg: [8, 0], leg2: [-8, 0] },
-    end: { ...stand(130), arm: [92, 92], arm2: [-92, -92], leg: [8, 0], leg2: [-8, 0] },
-  },
-  "vest-split-squat": {
-    view: "side", vest: true,
-    start: { hip: [116, G - 72], torso: 180, arm: [0, 0], leg: [24, -8], leg2: [-26, -22] },
-    end: { hip: [116, G - 44], torso: 176, arm: [0, 0], leg: [78, 4], leg2: [-6, -84] },
-  },
-  "pull-through": {
-    view: "side", anchor: [14, G - 8],
-    start: { hip: [124, G - 72], torso: 96, arm: [-12, -22], leg: [14, -8], leg2: [14, -8] },
-    end: { ...stand(118), arm: [10, 20] },
-  },
-  woodchop: {
-    view: "front", anchor: [238, 20],
-    start: { ...stand(130), torso: 174, arm: [140, 140], arm2: [152, 152], leg: [16, 0], leg2: [-16, 0] },
-    end: { ...stand(130), torso: 186, arm: [-30, -36], arm2: [-14, -22], leg: [16, 0], leg2: [-16, 0] },
-  },
-  "farmer-carry": {
-    view: "side", dumbbell: true,
-    start: { ...stand(110), arm: [4, 0], leg: [22, -4], leg2: [-18, -14] },
-    end: { ...stand(130), arm: [-4, 0], leg: [-18, -14], leg2: [22, -4] },
-  },
-  "vest-step-up": {
-    view: "side", vest: true, box: [134, 56, 40],
-    start: { hip: [116, G - 66], torso: 172, arm: [-10, 0], leg: [72, -2], leg2: [0, 0] },
-    end: { hip: [150, G - 40 - L.thigh - L.shin + 2], torso: 180, arm: [0, 0], leg: [0, 0], leg2: [-14, -40] },
-  },
-  "vest-push-up": {
-    view: "side", vest: true,
-    start: { hip: [104, G - 40], torso: 98, arm: [-6, 0], leg: [-82, -84], leg2: [-82, -84] },
-    end: { hip: [104, G - 24], torso: 93, arm: [-70, 4], leg: [-87, -88], leg2: [-87, -88] },
-  },
-  "cable-chest-press": {
-    view: "side", anchor: [14, 90],
-    start: { ...stand(118), torso: 174, arm: [-62, 92], leg: [18, 0], leg2: [-18, -4] },
-    end: { ...stand(118), torso: 174, arm: [88, 90], leg: [18, 0], leg2: [-18, -4] },
-  },
-  "db-ohp": {
-    view: "side", dumbbell: true,
-    start: { ...stand(120), arm: [14, 172] },
-    end: { ...stand(120), arm: [176, 178] },
-  },
-  "straight-arm-pulldown": {
-    view: "side", anchor: [238, 12],
-    start: { ...stand(112), torso: 166, arm: [148, 150], leg: [8, -4], leg2: [8, -4] },
-    end: { ...stand(112), torso: 166, arm: [6, 8], leg: [8, -4], leg2: [8, -4] },
-  },
-  "dead-hang": {
-    view: "front", bar: true,
-    start: { hip: [130, 132], torso: 180, arm: [168, 176], arm2: [-168, -176], leg: [4, 0], leg2: [-4, 0] },
-    end: { hip: [130, 128], torso: 180, arm: [170, 178], arm2: [-170, -178], leg: [4, 0], leg2: [-4, 0] },
-  },
-};
+export const L = { torso: 46, upper: 28, fore: 28, thigh: 37, shin: 37, head: 10 };
+const ARM = L.upper + L.fore;
+const LEG = L.thigh + L.shin;
 
 const rad = (d: number) => (d * Math.PI) / 180;
-const step = (p: [number, number], a: number, len: number): [number, number] => [p[0] + len * Math.sin(rad(a)), p[1] + len * Math.cos(rad(a))];
+const deg = (r: number) => (r * 180) / Math.PI;
+const step = (p: Pt, a: number, len: number): Pt => [p[0] + len * Math.sin(rad(a)), p[1] + len * Math.cos(rad(a))];
+const dirOf = (from: Pt, to: Pt) => deg(Math.atan2(to[0] - from[0], to[1] - from[1]));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerpL = (a: Limb | undefined, b: Limb | undefined, t: number): Limb | undefined => (a && b ? [lerp(a[0], b[0], t), lerp(a[1], b[1], t)] : a);
+
+/** Two-bone reach from root to target; the middle joint goes to the side `bend` asks for. */
+function ik(root: Pt, target: Pt, a: number, b: number, bend: 1 | -1): { mid: Pt; end: Pt } {
+  const dx = target[0] - root[0];
+  const dy = target[1] - root[1];
+  const d = Math.min(Math.max(Math.hypot(dx, dy), Math.abs(a - b) + 0.01), a + b - 0.01);
+  const base = deg(Math.atan2(dx, dy));
+  const alpha = deg(Math.acos((a * a + d * d - b * b) / (2 * a * d)));
+  const m1 = step(root, base + alpha, a);
+  const m2 = step(root, base - alpha, a);
+  const mid = (bend === 1 ? m1[0] >= m2[0] : m1[0] < m2[0]) ? m1 : m2;
+  return { mid, end: step(mid, dirOf(mid, target), b) };
+}
+
+function limb(root: Pt, spec: Limb, a: number, b: number) {
+  if ("a" in spec) {
+    const mid = step(root, spec.a[0], a);
+    return { mid, end: step(mid, spec.a[1], b) };
+  }
+  return ik(root, spec.to, a, b, spec.bend);
+}
+
+function mixLimb(x: Limb | undefined, y: Limb | undefined, t: number): Limb | undefined {
+  if (!x || !y) return x;
+  if ("a" in x && "a" in y) return { a: [lerp(x.a[0], y.a[0], t), lerp(x.a[1], y.a[1], t)] };
+  if ("to" in x && "to" in y) return { to: [lerp(x.to[0], y.to[0], t), lerp(x.to[1], y.to[1], t)], bend: x.bend };
+  return t < 0.5 ? x : y;
+}
 
 function mix(a: Pose, b: Pose, t: number): Pose {
   return {
     hip: [lerp(a.hip[0], b.hip[0], t), lerp(a.hip[1], b.hip[1], t)],
     torso: lerp(a.torso, b.torso, t),
-    arm: lerpL(a.arm, b.arm, t)!,
-    arm2: lerpL(a.arm2, b.arm2, t),
-    leg: lerpL(a.leg, b.leg, t)!,
-    leg2: lerpL(a.leg2, b.leg2, t),
+    arm: mixLimb(a.arm, b.arm, t)!,
+    arm2: mixLimb(a.arm2, b.arm2, t),
+    leg: mixLimb(a.leg, b.leg, t)!,
+    leg2: mixLimb(a.leg2, b.leg2, t),
+    reach: lerp(a.reach ?? 1, b.reach ?? 1, t),
+    upperReach: lerp(a.upperReach ?? 1, b.upperReach ?? 1, t),
   };
 }
 
-function limb(from: [number, number], l: Limb, a: number, b: number) {
-  const mid = step(from, l[0], a);
-  return { mid, end: step(mid, l[1], b) };
+/** The pose at t (0 = start, 1 = end), passing through the middle pose when there is one. */
+function poseAt(m: Move, t: number): Pose {
+  if (!m.mid) return mix(m.start, m.end, t);
+  return t < 0.5 ? mix(m.start, m.mid, t * 2) : mix(m.mid, m.end, (t - 0.5) * 2);
+}
+
+const ang = (u: number, f: number): Limb => ({ a: [u, f] });
+const to = (x: number, y: number, bend: 1 | -1): Limb => ({ to: [x, y], bend });
+const shoulderOf = (hip: Pt, torso: number): Pt => step(hip, torso, L.torso - 3);
+
+// --- poses built from the form research ---
+
+/** Push-up: feet and hands planted, body one straight line from heels to head. */
+function pushUp(shoulderHeight: number): Pose {
+  const feet: Pt = [34, G];
+  const len = LEG + L.torso - 3;
+  const lift = Math.asin(shoulderHeight / len); // body angle above the floor
+  const torso = 90 + deg(lift);
+  const hip = step(feet, torso, LEG);
+  return { hip, torso, arm: to(146, G, -1), arm2: to(146, G, -1), leg: ang(torso - 180, torso - 180), leg2: ang(torso - 180, torso - 180) };
+}
+
+export const MOVES: Record<string, Move> = {
+  // Sit tall facing a low pulley, legs forward with soft knees; torso stays still, handle comes to the belly.
+  "cable-row": (() => {
+    const hip: Pt = [84, G - 16];
+    const sh = shoulderOf(hip, 178);
+    const handleY = sh[1] + 30;
+    return {
+      view: "side", anchor: [238, handleY], bench: [62, 44, 12],
+      start: { hip, torso: 172, arm: to(sh[0] + 4 + ARM - 2, handleY, -1), leg: to(hip[0] + 70, G, 1), leg2: to(hip[0] + 70, G, 1) },
+      end: { hip, torso: 180, arm: to(sh[0] + 16, handleY, -1), leg: to(hip[0] + 70, G, 1), leg2: to(hip[0] + 70, G, 1) },
+    } satisfies Move;
+  })(),
+
+  // Tall-kneeling facing a high pulley; arms reach up, elbows drive down to the ribs, slight lean back.
+  "lat-pulldown": (() => {
+    const hip: Pt = [116, G - L.thigh - 2];
+    const kneel = { leg: ang(0, -88), leg2: ang(0, -88) };
+    const top = shoulderOf(hip, 182);
+    return {
+      view: "side", anchor: [top[0] + 3, 6],
+      start: { hip, torso: 182, arm: ang(176, 178), ...kneel },
+      mid: { hip, torso: 185, arm: ang(140, 176), upperReach: 0.45, ...kneel },
+      end: { hip, torso: 188, arm: ang(14, 160), upperReach: 0.55, ...kneel },
+    } satisfies Move;
+  })(),
+
+  // Knee and hand on a bench, torso flat; the free arm hangs straight then rows the dumbbell to the hip.
+  "db-row": (() => {
+    const benchTop = G - 40;
+    const hip: Pt = [92, benchTop - L.thigh];
+    const torso = 92;
+    const sh = shoulderOf(hip, torso);
+    const base = {
+      hip, torso,
+      arm2: to(sh[0] + 14, benchTop, 1), // support hand on the bench
+      leg: to(hip[0] - 4, G, 1), // standing foot
+      leg2: to(hip[0] - 36, benchTop, 1), // knee on the bench, shin flat
+    };
+    return {
+      view: "side", dumbbell: true, bench: [hip[0] - 46, 116, 40],
+      start: { ...base, arm: ang(0, 0) },
+      end: { ...base, arm: ang(-96, -6) },
+    } satisfies Move;
+  })(),
+
+  // Rope at eye level; pull toward the face with elbows high and flared, hands finish beside the ears.
+  "face-pull": (() => {
+    const hip: Pt = [108, G - LEG + 2];
+    const sh = shoulderOf(hip, 180);
+    const eye = sh[1] - 16;
+    const feet = { leg: to(hip[0] + 8, G, 1), leg2: to(hip[0] - 10, G, 1) };
+    return {
+      view: "side", anchor: [238, eye],
+      start: { hip, torso: 178, arm: ang(97, 96), ...feet },
+      mid: { hip, torso: 180, arm: ang(96, 120), upperReach: 0.2, ...feet },
+      end: { hip, torso: 182, arm: ang(268, 172), upperReach: 0.45, ...feet },
+    } satisfies Move;
+  })(),
+
+  // Front view. Arms straight out in front at shoulder height (pointing at you, so they look short),
+  // then spread wide until the band touches the chest.
+  "band-pull-apart": {
+    view: "front", bandBetweenHands: true,
+    start: { hip: [130, G - LEG + 1], torso: 180, arm: ang(92, 92), arm2: ang(-92, -92), reach: 0.18, leg: ang(6, 0), leg2: ang(-6, 0) },
+    end: { hip: [130, G - LEG + 1], torso: 180, arm: ang(92, 92), arm2: ang(-92, -92), reach: 1, leg: ang(6, 0), leg2: ang(-6, 0) },
+  },
+
+  // Staggered stance, torso upright; drop straight down until the front thigh is level and the back knee
+  // hovers just above the floor. Feet stay planted.
+  "vest-split-squat": (() => {
+    const x = 120;
+    const front: Pt = [x + L.thigh, G];
+    const back: Pt = [x - L.shin, G - 2];
+    return {
+      view: "side", vest: true,
+      start: { hip: [x, G - LEG + 6], torso: 180, arm: ang(0, 0), leg: to(...front, 1), leg2: to(...back, 1) },
+      end: { hip: [x, G - L.thigh - 4], torso: 177, arm: ang(0, 0), leg: to(...front, 1), leg2: to(...back, 1) },
+    } satisfies Move;
+  })(),
+
+  // Facing away from a low pulley, rope between the legs; push the hips back with a flat back,
+  // then stand tall by driving the hips forward. Arms stay straight.
+  "pull-through": (() => {
+    const feet = { leg: to(124, G, 1), leg2: to(118, G, 1) };
+    const bottomHip: Pt = [98, G - LEG + 10];
+    const topHip: Pt = [118, G - LEG + 2];
+    return {
+      view: "side", anchor: [12, G - 30],
+      start: { hip: bottomHip, torso: 108, arm: to(122, G - 52, 1), ...feet },
+      end: { hip: topHip, torso: 182, arm: to(128, topHip[1] + 6, 1), ...feet },
+    } satisfies Move;
+  })(),
+
+  // Front view, cable high on one side. Long arms pull diagonally down and across to the opposite hip,
+  // turning through the hips with a slight knee bend.
+  woodchop: {
+    view: "front", anchor: [236, 18],
+    start: { hip: [130, G - LEG + 1], torso: 176, arm: ang(140, 140), arm2: ang(150, 146), leg: ang(14, -2), leg2: ang(-14, 2) },
+    end: { hip: [128, G - LEG + 7], torso: 184, arm: ang(-20, -22), arm2: ang(-30, -30), leg: ang(18, -6), leg2: ang(-20, 8) },
+  },
+
+  // Tall walk with heavy dumbbells hanging at the sides.
+  "farmer-carry": (() => {
+    const y = G - LEG + 4;
+    return {
+      view: "side", dumbbell: true,
+      start: { hip: [104, y], torso: 180, arm: ang(2, 0), leg: to(124, G, 1), leg2: to(88, G, 1) },
+      end: { hip: [128, y], torso: 180, arm: ang(-2, 0), leg: to(112, G, 1), leg2: to(150, G, 1) },
+    } satisfies Move;
+  })(),
+
+  // Knee-height box, whole foot on top; drive through the top leg to stand on the box.
+  "vest-step-up": (() => {
+    const boxTop = G - 40;
+    const onBox: Pt = [158, boxTop];
+    return {
+      view: "side", vest: true, box: [140, 62, 40],
+      start: { hip: [126, G - LEG + 2], torso: 172, arm: ang(-6, 0), leg: to(...onBox, 1), leg2: to(118, G, 1) },
+      end: { hip: [156, boxTop - LEG + 1], torso: 180, arm: ang(0, 0), leg: to(...onBox, 1), leg2: to(148, boxTop, 1) },
+    } satisfies Move;
+  })(),
+
+  // Hands under the shoulders, one straight line from heels to head; lower until the chest nearly touches.
+  "vest-push-up": { view: "side", vest: true, start: pushUp(ARM - 1), end: pushUp(16) },
+
+  // Facing away from a chest-height pulley in a split stance; press the handles forward from the chest.
+  "cable-chest-press": (() => {
+    const hip: Pt = [112, G - LEG + 3];
+    const sh = shoulderOf(hip, 176);
+    const chest = sh[1] + 12;
+    const feet = { leg: to(hip[0] + 18, G, 1), leg2: to(hip[0] - 22, G, 1) };
+    return {
+      view: "side", anchor: [12, chest],
+      start: { hip, torso: 176, arm: to(sh[0] + 8, chest, -1), ...feet },
+      end: { hip, torso: 176, arm: to(sh[0] + ARM - 4, chest, -1), ...feet },
+    } satisfies Move;
+  })(),
+
+  // Dumbbells at the shoulders with forearms vertical and elbows slightly forward; press straight up.
+  "db-ohp": {
+    view: "side", dumbbell: true,
+    start: { hip: [120, G - LEG + 1], torso: 180, arm: ang(24, 180), leg: ang(0, 0), leg2: ang(0, 0) },
+    end: { hip: [120, G - LEG + 1], torso: 180, arm: ang(176, 178), leg: ang(0, 0), leg2: ang(0, 0) },
+  },
+
+  // Hinge about 30–45° with soft knees; nearly straight arms sweep from head height down to the thighs.
+  "straight-arm-pulldown": (() => {
+    const feet = { leg: to(118, G, 1), leg2: to(114, G, 1) };
+    const hip: Pt = [106, G - LEG + 2];
+    return {
+      view: "side", anchor: [238, 16],
+      start: { hip, torso: 146, arm: ang(132, 140), ...feet },
+      end: { hip, torso: 146, arm: ang(2, 10), ...feet },
+    } satisfies Move;
+  })(),
+
+  // Front view: hanging from a bar, hands shoulder-width, feet off the floor; shoulders gently pulled down.
+  "dead-hang": {
+    view: "front", bar: 6,
+    start: { hip: [130, 112], torso: 180, arm: to(144, 6, 1), arm2: to(116, 6, -1), leg: ang(8, -20), leg2: ang(-8, -16) },
+    end: { hip: [130, 108], torso: 180, arm: to(144, 6, 1), arm2: to(116, 6, -1), leg: ang(8, -20), leg2: ang(-8, -16) },
+  },
+};
+
+/** Every joint position of a pose. */
+function skeleton(m: Move, p: Pose) {
+  const front = m.view === "front";
+  const top = step(p.hip, p.torso, L.torso);
+  const headC = step(p.hip, p.torso, L.torso + L.head + 3);
+  const shY = step(p.hip, p.torso, L.torso - 3);
+  const sh: Pt[] = front ? [[shY[0] + 14, shY[1]], [shY[0] - 14, shY[1]]] : [shY, shY];
+  const hp: Pt[] = front ? [[p.hip[0] + 7, p.hip[1]], [p.hip[0] - 7, p.hip[1]]] : [p.hip, p.hip];
+  const ru = L.upper * (p.reach ?? 1) * (p.upperReach ?? 1);
+  const rf = L.fore * (p.reach ?? 1);
+  const a1 = limb(sh[0]!, p.arm, ru, rf);
+  const a2 = p.arm2 ? limb(sh[1]!, p.arm2, front ? ru : L.upper, front ? rf : L.fore) : !front ? a1 : null;
+  const l1 = limb(hp[0]!, p.leg, L.thigh, L.shin);
+  const l2 = p.leg2 ? limb(hp[1]!, p.leg2, L.thigh, L.shin) : null;
+  return { front, top, headC, sh, hp, a1, a2, l1, l2 };
+}
+
+/** A viewBox that hugs the body through the whole rep, the props, and the ground, at a steady 4:3. */
+function tightBox(m: Move): string {
+  const pts: Pt[] = [];
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const k = skeleton(m, poseAt(m, t));
+    pts.push(k.top, [k.headC[0], k.headC[1] - L.head], k.a1.mid, k.a1.end, k.l1.end, ...k.sh, ...k.hp);
+    if (k.a2) pts.push(k.a2.end);
+    if (k.l2) pts.push(k.l2.end);
+  }
+  if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
+  if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
+  if (m.bar !== undefined) pts.push([100, m.bar], [160, m.bar]);
+  pts.push([pts[0]![0], G + 4]);
+  let x0 = Math.min(...pts.map((q) => q[0])) - 12, x1 = Math.max(...pts.map((q) => q[0])) + 12;
+  let y0 = Math.min(...pts.map((q) => q[1])) - 10, y1 = G + 8;
+  // widen or heighten to 4:3 around the centre
+  const w = x1 - x0, h = y1 - y0;
+  if (w / h < 4 / 3) { const nw = (h * 4) / 3; x0 -= (nw - w) / 2; x1 = x0 + nw; }
+  else { const nh = (w * 3) / 4; y0 -= nh - h; }
+  return `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`;
 }
 
 function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
-  const front = m.view === "front";
-  const top = step(p.hip, p.torso, L.torso);
-  const headC = step(p.hip, p.torso, L.torso + L.head + 4);
-  const sh: [number, number][] = front ? [[top[0] + 13, top[1] + 4], [top[0] - 13, top[1] + 4]] : [[top[0], top[1] + 3], [top[0], top[1] + 3]];
-  const hp: [number, number][] = front ? [[p.hip[0] + 8, p.hip[1]], [p.hip[0] - 8, p.hip[1]]] : [p.hip, p.hip];
-  const a1 = limb(sh[0]!, p.arm, L.upper, L.fore);
-  const a2 = p.arm2 ? limb(sh[1]!, p.arm2, L.upper, L.fore) : null;
-  const l1 = limb(hp[0]!, p.leg, L.thigh, L.shin);
-  const l2 = p.leg2 ? limb(hp[1]!, p.leg2, L.thigh, L.shin) : null;
-  const seg = (a: [number, number], b: [number, number], w: number, key: string, cls = "seg") => <line key={key} class={cls} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke-width={w} />;
-  const hands = [a1.end, ...(a2 ? [a2.end] : [])];
+  const { front, top, headC, sh, hp, a1, a2, l1, l2 } = skeleton(m, p);
+  const seg = (a: Pt, b: Pt, w: number, key: string, cls = "seg") => <line key={key} class={cls} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke-width={w} />;
+  const hands: Pt[] = front && a2 ? [a1.end, a2.end] : [a1.end];
+  const showFar = !front && p.arm2;
   return (
     <g class={ghost ? "ghost" : ""}>
-      {m.anchor && !ghost && hands.slice(0, front ? 2 : 1).map((h, i) => <line key={`c${i}`} class="cable" x1={m.anchor![0]} y1={m.anchor![1]} x2={h[0]} y2={h[1]} />)}
+      {m.anchor && !ghost && hands.map((h, i) => <line key={`c${i}`} class="cable" x1={m.anchor![0]} y1={m.anchor![1]} x2={h[0]} y2={h[1]} />)}
       {m.bandBetweenHands && a2 && !ghost && <line class="band" x1={a1.end[0]} y1={a1.end[1]} x2={a2.end[0]} y2={a2.end[1]} />}
-      {l2 && [seg(hp[1]!, l2.mid, 11, "t2", "seg far"), seg(l2.mid, l2.end, 9, "s2", "seg far")]}
-      {a2 && !front && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
+      {l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
+      {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
       {seg(p.hip, top, front ? 22 : 15, "torso")}
-      {m.vest && seg(step(p.hip, p.torso, 18), step(p.hip, p.torso, 42), front ? 26 : 19, "vest", "vest")}
+      {m.vest && seg(step(p.hip, p.torso, 18), step(p.hip, p.torso, 40), front ? 26 : 19, "vest", "vest")}
       <circle class="head" cx={headC[0]} cy={headC[1]} r={L.head} />
       {seg(hp[0]!, l1.mid, 11, "t1")}
       {seg(l1.mid, l1.end, 9, "s1")}
-      {a2 && front && [seg(sh[1]!, a2.mid, 8, "u2"), seg(a2.mid, a2.end, 7, "f2")]}
+      {front && a2 && [seg(sh[1]!, a2.mid, 8, "u2"), seg(a2.mid, a2.end, 7, "f2")]}
       {seg(sh[0]!, a1.mid, 8, "u1")}
       {seg(a1.mid, a1.end, 7, "f1")}
-      {m.dumbbell && !ghost && hands.slice(0, front ? 2 : 1).map((h, i) => (
+      {m.dumbbell && !ghost && hands.map((h, i) => (
         <g key={`d${i}`} class="db"><rect x={h[0] - 9} y={h[1] - 2.5} width="18" height="5" rx="2" /><rect x={h[0] - 11} y={h[1] - 6} width="5" height="12" rx="1.5" /><rect x={h[0] + 6} y={h[1] - 6} width="5" height="12" rx="1.5" /></g>
       ))}
     </g>
   );
 }
 
-/** The hang bar sits just above the hands of the start pose. */
-function barY(m: Move): number {
-  const top = step(m.start.hip, m.start.torso, L.torso);
-  return limb([top[0] + 13, top[1] + 4], m.start.arm, L.upper, L.fore).end[1] - 3;
-}
-
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+function Scene({ m, children }: { m: Move; children: preact.ComponentChildren }) {
+  return (
+    <>
+      <line class="ground" x1="-200" x2="460" y1={G + 4} y2={G + 4} />
+      {m.anchor && <rect class="tower" x={m.anchor[0] > 130 ? 240 : 6} y="2" width="14" height={G + 2} rx="3" />}
+      {m.anchor && <circle class="pulley" cx={m.anchor[0]} cy={m.anchor[1]} r="4" />}
+      {m.bench && <rect class="prop" x={m.bench[0]} y={G + 4 - m.bench[2]} width={m.bench[1]} height={m.bench[2]} rx="4" />}
+      {m.box && <rect class="prop" x={m.box[0]} y={G + 4 - m.box[2]} width={m.box[1]} height={m.box[2]} rx="4" />}
+      {m.bar !== undefined && <line class="barx" x1="70" x2="190" y1={m.bar} y2={m.bar} />}
+      {children}
+    </>
+  );
+}
+
+/** One frame of a move at t (0 = start, 1 = end). Used for checking poses. */
+export function MoveFrame({ id, t }: { id: string; t: number }) {
+  const m = MOVES[id];
+  if (!m) return null;
+  return (
+    <svg class="move" viewBox="0 0 260 196">
+      <Scene m={m}><Body m={m} p={poseAt(m, t)} /></Scene>
+    </svg>
+  );
+}
+
 /** Animated start → end of one rep; with reduced motion, the start pose is ghosted behind the end pose. */
-export function MoveFigure({ id }: { id: string }) {
+export function MoveFigure({ id, compact }: { id: string; compact?: boolean }) {
   const m = MOVES[id];
   const [t, setT] = useState(0);
   const raf = useRef(0);
@@ -196,17 +393,13 @@ export function MoveFigure({ id }: { id: string }) {
     return () => cancelAnimationFrame(raf.current);
   }, [id]);
   if (!m) return null;
-  const p = still ? m.end : mix(m.start, m.end, t);
+  const p = still ? m.end : poseAt(m, t);
   return (
-    <svg class="move" viewBox="0 0 260 196" role="img" aria-label="How the movement looks, start to finish">
-      <line class="ground" x1="6" x2="254" y1={G + 4} y2={G + 4} />
-      {m.anchor && <rect class="tower" x={m.anchor[0] > 130 ? 240 : 6} y="4" width="14" height={G} rx="3" />}
-      {m.anchor && <circle class="pulley" cx={m.anchor[0]} cy={m.anchor[1]} r="4" />}
-      {m.bench && <rect class="prop" x={m.bench[0]} y={G + 4 - m.bench[2]} width={m.bench[1]} height={m.bench[2]} rx="4" />}
-      {m.box && <rect class="prop" x={m.box[0]} y={G + 4 - m.box[2]} width={m.box[1]} height={m.box[2]} rx="4" />}
-      {m.bar && <line class="barx" x1="70" x2="190" y1={barY(m)} y2={barY(m)} />}
-      {still && <Body m={m} p={m.start} ghost />}
-      <Body m={m} p={p} />
+    <svg class={`move ${compact ? "compact" : ""}`} viewBox={compact ? tightBox(m) : "0 0 260 196"} role="img" aria-label="How the movement looks, start to finish">
+      <Scene m={m}>
+        {still && <Body m={m} p={m.start} ghost />}
+        <Body m={m} p={p} />
+      </Scene>
     </svg>
   );
 }

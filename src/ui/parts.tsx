@@ -1,6 +1,5 @@
 import type { ComponentChildren } from "preact";
 import type { Equipment, Exercise, LoadValue } from "../engine/types";
-import { platesFor } from "../engine/ladder";
 
 export const fmtUnit = (ex: Exercise) => (ex.measure === "time" ? " s" : "");
 
@@ -36,33 +35,6 @@ export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: L
     case "bodyweight":
       return <div class="big word">Bodyweight</div>;
   }
-}
-
-/** The signature: equipment drawn the way you load it. */
-export function LoadPicture({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: LoadValue }) {
-  if (ex.loadKind === "cable") {
-    const plates = platesFor(load, eq) ?? [];
-    return (
-      <div class="plates" aria-label={`Load ${plates.join(", ")} lb plates`}>
-        <div class="pin" />
-        {plates.map((p, i) => (
-          <div key={i} class={`pl p${p}`}><span>{p}</span></div>
-        ))}
-      </div>
-    );
-  }
-  if (ex.loadKind === "band") {
-    const b = eq.bands[load];
-    return <div class="bandsw" style={{ background: b?.color }} aria-hidden="true" />;
-  }
-  if (ex.loadKind === "vest") {
-    return (
-      <div class="pips" aria-label={`${load} of ${eq.vest.bars} vest bars`}>
-        {Array.from({ length: eq.vest.bars }, (_, i) => <i key={i} class={i < load ? "f" : ""} />)}
-      </div>
-    );
-  }
-  return null;
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {

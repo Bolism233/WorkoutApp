@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
 import { HowTo } from "./howto";
-import { BigLoad, Icon, LoadPicture, Sheet, Stepper, fmtUnit, setText } from "./parts";
+import { MOVES, MoveFigure } from "./figure";
+import { BigLoad, Icon, Sheet, Stepper, fmtUnit, setText } from "./parts";
 
 type Run = (fn: () => void) => void;
 
@@ -177,7 +178,11 @@ function ExerciseCard({ engine, run, view, pos, onRest, onDone }: { engine: Engi
           </div>
           {t.movedUp && working.length === 0 && <div class="up">Up a step since last time</div>}
         </div>
-        <LoadPicture ex={ex} eq={eq} load={load} />
+        {MOVES[ex.id] && (
+          <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`How to do ${ex.name}`}>
+            <MoveFigure id={ex.id} compact />
+          </button>
+        )}
       </div>
       {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 6 }}>Load {(platesFor(load, eq) ?? []).join(" + ")}</div>}
       {t.hint && <div class="hint">{t.hint}</div>}
