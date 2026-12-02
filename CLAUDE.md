@@ -9,7 +9,7 @@ The app is built and in daily use. Everything below is the current state.
 - **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Its data syncs to that artifact's owner-only database, so publishing is only possible from the Claude app (chat), not from here. Claude Code's job ends at a working `dist/index.html`; the user publishes it by asking Claude in the chat: "publish dist/index.html to the Workout App artifact".
 - **Last commit:** "Add Simplified Chinese language option". All 88 tests pass.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
-- **Open question for the user:** should each exercise's How-to link to one hand-picked demo video at a timestamp? (Embedding is impossible: the artifact sandbox blocks iframes. Today it links to a YouTube search.)
+- **Decided (2026-12-02):** How-to demo links stay as a YouTube search. No hand-picked videos. (Embedding is impossible anyway: the artifact sandbox blocks iframes.)
 - **Waiting on the user's phone check:** tickets 05, 11, 12, 14. Ticket 01's design approval was never recorded.
 
 ## Rules from the user
