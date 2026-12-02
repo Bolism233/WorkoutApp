@@ -9,43 +9,44 @@ import { MUSCLES } from "../engine/types";
  */
 type Part = { m: Muscle; d: string };
 
-// Body outline, left half, closing on the centre line. The head is drawn separately.
+// Body outline on an 8-head canon (400 units tall, 50 per head): chin at 50, nipples at 100, navel and
+// elbows at 150, crotch and wrists at 200, knees near 295. Left half only, closing on the centre line.
 const OUTLINE =
-  "M100 60 L90 61 Q88 71 83 77 Q63 79 53 86 Q42 94 42 112 Q42 140 45 160 Q40 182 34 210 Q28 238 29 256 Q27 268 31 277 Q37 282 42 273 Q45 262 49 254 Q57 228 60 198 Q62 182 64 168 Q66 152 68 142 Q70 170 72 198 Q65 216 63 238 Q61 272 65 302 Q66 316 68 327 Q61 350 67 372 Q69 384 71 393 L88 395 Q88 381 88 369 Q92 349 90 327 Q94 301 96 271 Q98 251 100 239 Z";
+  "M100 60 L91 60 Q90 64 89 66 Q70 68 58 72 Q46 76 44 92 Q42 110 42 124 Q40 140 38 152 Q34 176 32 198 Q28 214 30 230 Q32 238 38 236 Q42 228 42 214 Q44 204 46 198 Q50 176 54 156 Q56 140 58 128 Q60 118 62 112 Q64 130 66 146 Q68 160 70 170 Q66 184 66 196 Q62 220 64 250 Q66 276 70 294 Q66 312 68 336 Q72 362 76 382 Q74 392 80 398 L94 398 Q92 388 92 380 Q94 360 92 336 Q90 316 92 296 Q96 266 98 230 Q99 212 100 204 Z";
 
 const FRONT: Part[] = [
-  { m: "traps", d: "M89 63 Q80 73 62 80 L84 80 Q89 72 89 63 Z" },
-  { m: "side-delts", d: "M58 82 Q45 87 44 105 Q45 117 50 124 Q51 104 58 82 Z" },
-  { m: "front-delts", d: "M61 81 Q55 100 52 124 Q60 113 66 101 Q72 89 84 82 Z" },
-  { m: "chest", d: "M98 85 L98 128 Q86 137 72 131 Q62 125 61 113 Q65 97 75 88 Q86 83 98 85 Z" },
-  { m: "biceps", d: "M53 127 Q46 141 46 157 Q48 168 54 172 Q60 164 62 150 Q63 135 60 124 Z" },
-  { m: "forearms", d: "M46 177 Q38 197 34 226 Q33 243 37 251 L49 251 Q53 227 57 201 Q59 185 56 175 Z" },
-  { m: "obliques", d: "M72 136 Q66 162 70 190 Q76 206 84 214 L84 141 Q78 137 72 136 Z" },
-  { m: "abs", d: "M87 136 Q86 135 98 135 L98 153 L86 153 Z" },
-  { m: "abs", d: "M86 157 L98 157 L98 175 L86 175 Z" },
-  { m: "abs", d: "M86 179 L98 179 L98 197 L86 197 Z" },
-  { m: "abs", d: "M86 201 L98 201 L98 232 Q91 228 88 216 Z" },
-  { m: "quads", d: "M70 228 Q62 262 64 297 Q68 317 76 325 Q80 301 80 271 Q80 245 78 230 Z" },
-  { m: "quads", d: "M81 232 Q78 263 80 293 Q83 309 86 313 Q90 297 90 267 Q90 243 86 234 Z" },
-  { m: "quads", d: "M90 281 Q86 301 88 317 Q94 323 96 313 Q98 297 94 283 Z" },
-  { m: "adductors", d: "M89 236 Q95 252 96 274 L99 244 Q95 238 89 236 Z" },
-  { m: "calves", d: "M70 336 Q63 354 69 374 L74 342 Z" },
-  { m: "calves", d: "M77 336 Q73 358 77 386 L83 386 Q85 358 83 336 Z" },
+  { m: "traps", d: "M90 66 Q76 70 62 72 L80 74 Q88 72 90 66 Z" },
+  { m: "side-delts", d: "M58 73 Q46 78 44 94 Q43 108 46 118 Q48 96 58 73 Z" },
+  { m: "front-delts", d: "M61 73 Q54 92 50 116 Q58 106 64 96 Q70 84 82 76 Z" },
+  { m: "chest", d: "M99 78 L99 116 Q87 124 74 120 Q64 114 62 104 Q66 88 76 80 Q88 76 99 78 Z" },
+  { m: "biceps", d: "M50 118 Q44 132 44 144 Q46 152 50 154 Q56 146 58 134 Q59 124 56 114 Z" },
+  { m: "forearms", d: "M44 158 Q38 176 35 194 Q34 200 36 202 L44 202 Q48 184 52 168 Q54 160 52 156 Z" },
+  { m: "obliques", d: "M70 122 Q66 146 68 166 Q74 182 82 190 L84 128 Q78 124 70 122 Z" },
+  { m: "abs", d: "M87 123 L99 122 L99 138 L86 138 Z" },
+  { m: "abs", d: "M86 141 L99 141 L99 157 L86 157 Z" },
+  { m: "abs", d: "M86 160 L99 160 L99 176 L86 176 Z" },
+  { m: "abs", d: "M86 179 L99 179 L99 208 Q92 204 88 192 Z" },
+  { m: "quads", d: "M68 206 Q62 234 64 262 Q66 282 74 292 Q78 268 78 244 Q78 222 76 208 Z" },
+  { m: "quads", d: "M79 212 Q77 238 79 262 Q82 276 85 280 Q89 264 89 240 Q89 220 85 212 Z" },
+  { m: "quads", d: "M89 254 Q85 270 87 286 Q93 292 95 282 Q97 268 93 256 Z" },
+  { m: "adductors", d: "M88 210 Q94 224 96 244 L99 214 Q95 208 88 210 Z" },
+  { m: "calves", d: "M70 304 Q64 322 69 342 L74 310 Z" },
+  { m: "calves", d: "M76 304 Q73 328 77 362 L83 362 Q85 330 83 304 Z" },
 ];
 
 const BACK: Part[] = [
-  { m: "traps", d: "M100 60 Q93 64 89 68 Q77 76 60 82 Q78 90 92 113 L100 142 Z" },
-  { m: "rear-delts", d: "M59 83 Q46 87 44 105 Q45 117 50 124 Q55 106 63 95 Q70 89 77 87 Z" },
-  { m: "upper-back", d: "M77 93 Q66 101 66 113 Q74 123 87 125 L91 113 Q84 98 77 93 Z" },
-  { m: "lats", d: "M66 117 Q62 141 70 171 Q80 191 93 197 L97 152 Q90 133 88 127 Q76 125 66 117 Z" },
-  { m: "lower-back", d: "M93 168 Q90 190 92 212 L99 212 L99 158 Z" },
-  { m: "triceps", d: "M51 125 Q44 141 46 159 Q50 170 56 173 Q62 161 62 141 Q60 129 56 123 Z" },
-  { m: "forearms", d: "M46 177 Q38 197 34 226 Q33 243 37 251 L49 251 Q53 227 57 201 Q59 185 56 175 Z" },
-  { m: "glutes", d: "M98 214 Q80 211 70 223 Q63 241 72 255 Q86 263 98 257 Z" },
-  { m: "hamstrings", d: "M70 260 Q64 289 72 317 L80 319 Q82 291 82 263 Z" },
-  { m: "hamstrings", d: "M84 263 Q84 293 86 319 L94 317 Q98 289 96 263 Z" },
-  { m: "calves", d: "M70 331 Q62 353 70 373 Q76 377 80 369 Q82 349 78 331 Z" },
-  { m: "calves", d: "M82 331 Q80 351 84 369 Q90 375 94 367 Q96 347 88 331 Z" },
+  { m: "traps", d: "M100 58 Q93 62 90 66 Q78 70 60 74 Q78 82 92 104 L100 130 Z" },
+  { m: "rear-delts", d: "M59 74 Q46 79 44 95 Q43 108 46 118 Q52 100 62 88 Q70 82 78 79 Z" },
+  { m: "upper-back", d: "M78 86 Q68 92 68 104 Q75 112 87 114 L91 104 Q85 92 78 86 Z" },
+  { m: "lats", d: "M66 108 Q62 128 68 154 Q78 172 92 178 L96 138 Q90 122 88 116 Q76 114 66 108 Z" },
+  { m: "lower-back", d: "M93 150 Q90 170 92 190 L99 190 L99 140 Z" },
+  { m: "triceps", d: "M48 117 Q43 131 44 145 Q47 153 51 155 Q58 146 58 130 Q57 121 54 114 Z" },
+  { m: "forearms", d: "M44 158 Q38 176 35 194 Q34 200 36 202 L44 202 Q48 184 52 168 Q54 160 52 156 Z" },
+  { m: "glutes", d: "M99 190 Q82 186 70 198 Q63 214 70 230 Q85 238 99 232 Z" },
+  { m: "hamstrings", d: "M69 234 Q64 260 71 288 L79 290 Q81 264 81 238 Z" },
+  { m: "hamstrings", d: "M83 238 Q83 266 85 290 L93 288 Q97 262 95 238 Z" },
+  { m: "calves", d: "M69 300 Q62 320 69 340 Q75 345 79 336 Q81 318 77 300 Z" },
+  { m: "calves", d: "M81 300 Q79 318 83 336 Q89 342 93 334 Q95 316 87 300 Z" },
 ];
 
 function Half({ parts, cls }: { parts: Part[]; cls: (m: Muscle) => string }) {
@@ -61,8 +62,8 @@ function Body({ parts, primary, secondary, label }: { parts: Part[]; primary: Mu
   const cls = (m: Muscle) => (primary.includes(m) ? "mm p" : secondary.includes(m) ? "mm s" : "mm");
   return (
     <figure class="mmap">
-      <svg viewBox="20 6 160 392" role="img" aria-label={`${label} view`}>
-        <ellipse class="sil" cx="100" cy="34" rx="17" ry="22" />
+      <svg viewBox="24 0 152 402" role="img" aria-label={`${label} view`}>
+        <ellipse class="sil" cx="100" cy="27" rx="16" ry="23" />
         <Half parts={parts} cls={cls} />
         <g transform="translate(200 0) scale(-1 1)">
           <Half parts={parts} cls={cls} />
