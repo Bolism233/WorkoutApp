@@ -1,0 +1,420 @@
+import { ladderFor } from "./ladder";
+import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
+import { seedState } from "./seed";
+import type { Block, Clock, Exercise, LoadValue, Routine, SetLog, Settings, State, Store, Workout } from "./types";
+
+export const AUTO_CLOSE_MS = 12 * 3600_000;
+
+export interface ExerciseView {
+  exercise: Exercise;
+  /** id of the routine's exercise this one replaces today */
+  swappedFrom: string | null;
+  skipped: boolean;
+  target: Target;
+  last: LastTime | null;
+  logged: SetLog[];
+  rampUp: { load: LoadValue; loadLabel: string; amount: number }[];
+  done: boolean;
+}
+
+export interface WorkoutView {
+  workout: Workout;
+  routine: Routine;
+  warmup: string[];
+  blocks: { superset: boolean; exercises: ExerciseView[] }[];
+}
+
+export interface Summary {
+  routineName: string;
+  workingSets: number;
+  minutes: number;
+  movedUp: string[];
+}
+
+export interface HistoryItem {
+  id: string;
+  routineName: string;
+  startedAt: number;
+  minutes: number;
+  status: Workout["status"];
+  workingSets: number;
+}
+
+export interface ProgressPoint {
+  at: number;
+  load: LoadValue;
+  loadLabel: string;
+  best: number;
+  /** a comparable number for charting: lb for weighted kinds, band level, or reps/seconds for bodyweight */
+  y: number;
+}
+
+let counter = 0;
+function newId(now: number): string {
+  counter = (counter + 1) % 1e6;
+  return `${now.toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export type Engine = ReturnType<typeof createEngine>;
+
+export function createEngine(store: Store, clock: Clock) {
+  let state: State = store.load() ?? seedState();
+  autoClose();
+  save();
+
+  function save() {
+    store.save(state);
+  }
+
+  function autoClose() {
+    const now = clock.now();
+    for (const w of state.workouts) {
+      if (w.status === "in-progress" && now - w.lastActivityAt > AUTO_CLOSE_MS) {
+        w.status = "incomplete";
+        w.endedAt = w.lastActivityAt;
+      }
+    }
+  }
+
+  const current = () => state.workouts.find((w) => w.status === "in-progress") ?? null;
+  const routine = (id: string) => {
+    const r = state.routines.find((x) => x.id === id);
+    if (!r) throw new Error(`No routine ${id}`);
+    return r;
+  };
+  const exercise = (id: string) => {
+    const e = state.exercises[id];
+    if (!e) throw new Error(`No exercise ${id}`);
+    return e;
+  };
+  const pastFor = (exclude?: Workout) => state.workouts.filter((w) => w !== exclude);
+
+  function nextRoutine(): Routine {
+    // workouts are stored in the order they were started, so the last ended one is the latest
+    const lastId = state.workouts.filter((w) => w.status !== "in-progress").at(-1)?.routineId;
+    const i = state.routines.findIndex((r) => r.id === lastId);
+    return state.routines[(i + 1) % state.routines.length] ?? state.routines[0]!;
+  }
+
+  function touch(w: Workout) {
+    w.lastActivityAt = clock.now();
+  }
+
+  function requireCurrent(): Workout {
+    const w = current();
+    if (!w) throw new Error("No workout in progress");
+    return w;
+  }
+
+  function findSet(setId: string): { w: Workout; i: number } {
+    for (const w of state.workouts) {
+      const i = w.sets.findIndex((s) => s.id === setId);
+      if (i >= 0) return { w, i };
+    }
+    throw new Error(`No set ${setId}`);
+  }
+
+  function blockOf(r: Routine, w: Workout, exerciseId: string): Block | undefined {
+    return r.blocks.find((b) => b.exerciseIds.some((id) => id === exerciseId || w.swaps[id] === exerciseId));
+  }
+
+  function minutes(w: Workout): number {
+    return Math.round(((w.endedAt ?? w.lastActivityAt) - w.startedAt) / 60000);
+  }
+
+  return {
+    home() {
+      const w = current();
+      const next = nextRoutine();
+      return {
+        next: { id: next.id, name: next.name, preview: next.blocks.flatMap((b) => b.exerciseIds.map((id) => exercise(id).name)) },
+        inProgress: w ? { routineName: routine(w.routineId).name, setsLogged: w.sets.length } : null,
+      };
+    },
+
+    routines(): Routine[] {
+      return state.routines;
+    },
+
+    exercises(): Exercise[] {
+      return Object.values(state.exercises);
+    },
+
+    equipment() {
+      return state.equipment;
+    },
+
+    settings(): Settings {
+      return state.settings;
+    },
+
+    updateSettings(patch: Partial<Settings>) {
+      state.settings = { ...state.settings, ...patch };
+      save();
+    },
+
+    startWorkout(routineId?: string): Workout {
+      if (current()) throw new Error("A workout is already in progress");
+      const r = routine(routineId ?? nextRoutine().id);
+      const now = clock.now();
+      const w: Workout = { id: newId(now), routineId: r.id, startedAt: now, lastActivityAt: now, status: "in-progress", sets: [], skipped: [], swaps: {} };
+      state.workouts.push(w);
+      save();
+      return w;
+    },
+
+    workoutView(): WorkoutView | null {
+      const w = current();
+      if (!w) return null;
+      const r = routine(w.routineId);
+      const past = pastFor(w);
+      let rampDone = !state.settings.rampUpSets;
+      const blocks = r.blocks.map((b) => ({
+        superset: b.exerciseIds.length > 1,
+        exercises: b.exerciseIds.map((origId): ExerciseView => {
+          const swapId = w.swaps[origId];
+          const ex = exercise(swapId ?? origId);
+          const target = targetFor(ex, state.equipment, past);
+          const skipped = w.skipped.includes(origId);
+          let rampUp: ExerciseView["rampUp"] = [];
+          if (!rampDone && !skipped && ladderFor(ex.loadKind, state.equipment).length > 1) {
+            rampUp = rampUpFor(ex, state.equipment, target);
+            // an exercise at the bottom of its ladder (e.g. a vest push-up with no bars) has nothing to ramp up to
+            rampDone = rampUp.length > 0;
+          }
+          const logged = w.sets.filter((s) => s.exerciseId === ex.id);
+          const working = logged.filter((s) => !s.warmup).length;
+          return {
+            exercise: ex,
+            swappedFrom: swapId ? origId : null,
+            skipped,
+            target,
+            last: lastTime(ex, state.equipment, past),
+            logged,
+            rampUp,
+            done: skipped || working >= target.sets,
+          };
+        }),
+      }));
+      return { workout: w, routine: r, warmup: state.settings.warmupChecklist ? r.warmup : [], blocks };
+    },
+
+    /** Log a set in the current workout. Returns how long to rest, or null when no rest is due yet (mid-superset, warm-up). */
+    logSet(exerciseId: string, entry: { load: LoadValue; amount: number; warmup?: boolean }): { restSec: number | null; set: SetLog } {
+      const w = requireCurrent();
+      const ex = exercise(exerciseId);
+      const origId = Object.entries(w.swaps).find(([, rep]) => rep === exerciseId)?.[0];
+      const set: SetLog = { id: newId(clock.now()), exerciseId, load: entry.load, amount: entry.amount, warmup: !!entry.warmup, at: clock.now() };
+      if (origId) set.swappedFor = origId;
+      w.sets.push(set);
+      touch(w);
+      save();
+      if (set.warmup) return { restSec: null, set };
+      const b = blockOf(routine(w.routineId), w, exerciseId);
+      if (b && b.exerciseIds.length > 1) {
+        const lastInBlock = b.exerciseIds[b.exerciseIds.length - 1]!;
+        const lastActual = w.swaps[lastInBlock] ?? lastInBlock;
+        if (lastActual !== exerciseId) return { restSec: null, set };
+      }
+      return { restSec: ex.restSec, set };
+    },
+
+    editSet(setId: string, patch: { load?: LoadValue; amount?: number; warmup?: boolean }) {
+      const { w, i } = findSet(setId);
+      w.sets[i] = { ...w.sets[i]!, ...patch };
+      save();
+    },
+
+    deleteSet(setId: string) {
+      const { w, i } = findSet(setId);
+      w.sets.splice(i, 1);
+      save();
+    },
+
+    skipExercise(exerciseId: string) {
+      const w = requireCurrent();
+      if (!w.skipped.includes(exerciseId)) w.skipped.push(exerciseId);
+      touch(w);
+      save();
+    },
+
+    unskipExercise(exerciseId: string) {
+      const w = requireCurrent();
+      w.skipped = w.skipped.filter((id) => id !== exerciseId);
+      save();
+    },
+
+    swapExercise(exerciseId: string, replacementId: string) {
+      const w = requireCurrent();
+      exercise(replacementId);
+      if (replacementId === exerciseId) delete w.swaps[exerciseId];
+      else w.swaps[exerciseId] = replacementId;
+      touch(w);
+      save();
+    },
+
+    finishWorkout(): Summary {
+      const w = requireCurrent();
+      w.status = "finished";
+      w.endedAt = clock.now();
+      save();
+      const r = routine(w.routineId);
+      const ids = [...new Set(w.sets.filter((s) => !s.warmup && !s.swappedFor).map((s) => s.exerciseId))];
+      const after = state.workouts;
+      const movedUp = ids.filter((id) => targetFor(exercise(id), state.equipment, after).movedUp).map((id) => exercise(id).name);
+      return { routineName: r.name, workingSets: w.sets.filter((s) => !s.warmup).length, minutes: minutes(w), movedUp };
+    },
+
+    history(): HistoryItem[] {
+      return state.workouts
+        .filter((w) => w.status !== "in-progress")
+        .sort((a, b) => b.startedAt - a.startedAt)
+        .map((w) => ({
+          id: w.id,
+          routineName: state.routines.find((r) => r.id === w.routineId)?.name ?? "Deleted routine",
+          startedAt: w.startedAt,
+          minutes: minutes(w),
+          status: w.status,
+          workingSets: w.sets.filter((s) => !s.warmup).length,
+        }));
+    },
+
+    workout(id: string): Workout | null {
+      return state.workouts.find((w) => w.id === id) ?? null;
+    },
+
+    exercise,
+
+    targetFor(exerciseId: string): Target {
+      const w = current();
+      return targetFor(exercise(exerciseId), state.equipment, pastFor(w ?? undefined));
+    },
+
+    labelFor(exerciseId: string, load: LoadValue) {
+      return labelFor(exercise(exerciseId), state.equipment, load);
+    },
+
+    progress(exerciseId: string): ProgressPoint[] {
+      const ex = exercise(exerciseId);
+      const eq = state.equipment;
+      return state.workouts
+        .filter((w) => w.status !== "in-progress")
+        .sort((a, b) => a.startedAt - b.startedAt)
+        .flatMap((w) => {
+          const sets = workingSets(w.sets, exerciseId);
+          if (!sets.length) return [];
+          const top = sets.reduce((m, s) => (s.load > m.load || (s.load === m.load && s.amount > m.amount) ? s : m));
+          const y =
+            ex.loadKind === "cable" || ex.loadKind === "dumbbell" ? top.load
+            : ex.loadKind === "vest" ? top.load * eq.vest.barLb
+            : ex.loadKind === "band" ? top.load
+            : top.amount;
+          return [{ at: w.startedAt, load: top.load, loadLabel: labelFor(ex, eq, top.load), best: top.amount, y }];
+        });
+    },
+
+    // --- routine and exercise editing ---
+
+    addRoutine(name: string): string {
+      const id = newId(clock.now());
+      state.routines.push({ id, name, blocks: [], warmup: [] });
+      save();
+      return id;
+    },
+
+    renameRoutine(id: string, name: string) {
+      routine(id).name = name;
+      save();
+    },
+
+    deleteRoutine(id: string) {
+      if (state.routines.length <= 1) throw new Error("Keep at least one routine");
+      state.routines = state.routines.filter((r) => r.id !== id);
+      save();
+    },
+
+    moveRoutine(id: string, dir: -1 | 1) {
+      const i = state.routines.findIndex((r) => r.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= state.routines.length) return;
+      [state.routines[i], state.routines[j]] = [state.routines[j]!, state.routines[i]!];
+      save();
+    },
+
+    setWarmup(id: string, items: string[]) {
+      routine(id).warmup = items.filter((s) => s.trim());
+      save();
+    },
+
+    addToRoutine(routineId: string, exerciseId: string) {
+      exercise(exerciseId);
+      routine(routineId).blocks.push({ exerciseIds: [exerciseId] });
+      save();
+    },
+
+    removeFromRoutine(routineId: string, exerciseId: string) {
+      const r = routine(routineId);
+      r.blocks = r.blocks.map((b) => ({ exerciseIds: b.exerciseIds.filter((id) => id !== exerciseId) })).filter((b) => b.exerciseIds.length);
+      save();
+    },
+
+    moveBlock(routineId: string, index: number, dir: -1 | 1) {
+      const b = routine(routineId).blocks;
+      const j = index + dir;
+      if (index < 0 || j < 0 || index >= b.length || j >= b.length) return;
+      [b[index], b[j]] = [b[j]!, b[index]!];
+      save();
+    },
+
+    /** Merge a block with the one after it into a superset, if the result has at most 3 exercises. */
+    groupWithNext(routineId: string, index: number) {
+      const b = routine(routineId).blocks;
+      const a = b[index];
+      const n = b[index + 1];
+      if (!a || !n || a.exerciseIds.length + n.exerciseIds.length > 3) return;
+      b.splice(index, 2, { exerciseIds: [...a.exerciseIds, ...n.exerciseIds] });
+      save();
+    },
+
+    ungroup(routineId: string, index: number) {
+      const b = routine(routineId).blocks;
+      const a = b[index];
+      if (!a || a.exerciseIds.length < 2) return;
+      b.splice(index, 1, ...a.exerciseIds.map((id) => ({ exerciseIds: [id] })));
+      save();
+    },
+
+    addExercise(def: Omit<Exercise, "id" | "restSec"> & { restSec?: number }): string {
+      const id = newId(clock.now());
+      state.exercises[id] = { ...def, id, restSec: def.restSec ?? state.settings.restDefaults[def.role] };
+      save();
+      return id;
+    },
+
+    updateExercise(id: string, patch: Partial<Omit<Exercise, "id">>) {
+      state.exercises[id] = { ...exercise(id), ...patch, id };
+      save();
+    },
+
+    updateEquipment(patch: Partial<State["equipment"]>) {
+      state.equipment = { ...state.equipment, ...patch };
+      save();
+    },
+
+    /** Raw state, for sync and debugging. */
+    snapshot(): State {
+      return state;
+    },
+
+    replaceState(next: State) {
+      state = next;
+      autoClose();
+      save();
+    },
+
+    _mutate(fn: (s: State) => void) {
+      fn(state);
+      save();
+    },
+  };
+}

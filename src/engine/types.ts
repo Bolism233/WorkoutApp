@@ -1,0 +1,102 @@
+export type LoadKind = "cable" | "dumbbell" | "band" | "vest" | "bodyweight";
+export type Measure = "reps" | "time";
+export type Role = "compound" | "accessory" | "hold";
+
+/** A load value in the ladder's own unit: lb for cable and dumbbell, band index, vest bar count, 0 for bodyweight. */
+export type LoadValue = number;
+
+export interface Band {
+  name: string;
+  minLb: number;
+  maxLb: number;
+  color: string;
+}
+
+export interface Equipment {
+  cablePlates: { weight: number; count: number }[];
+  dumbbell: { min: number; max: number; step: number };
+  vest: { barLb: number; bars: number };
+  bands: Band[];
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  loadKind: LoadKind;
+  measure: Measure;
+  /** reps, or seconds when measure is "time" */
+  min: number;
+  max: number;
+  sets: number;
+  restSec: number;
+  role: Role;
+  startLoad: LoadValue;
+  /** a harder version to suggest once the ladder runs out */
+  harder?: string;
+}
+
+/** One block of a routine: a single exercise, or a superset of 2–3. */
+export interface Block {
+  exerciseIds: string[];
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  blocks: Block[];
+  warmup: string[];
+}
+
+export interface SetLog {
+  id: string;
+  exerciseId: string;
+  load: LoadValue;
+  /** reps, or seconds for timed exercises */
+  amount: number;
+  warmup: boolean;
+  at: number;
+  /** set when this exercise was swapped in for another one today */
+  swappedFor?: string;
+}
+
+export type WorkoutStatus = "in-progress" | "finished" | "incomplete";
+
+export interface Workout {
+  id: string;
+  routineId: string;
+  startedAt: number;
+  lastActivityAt: number;
+  endedAt?: number;
+  status: WorkoutStatus;
+  sets: SetLog[];
+  skipped: string[];
+  /** original exercise id → replacement exercise id, for today only */
+  swaps: Record<string, string>;
+}
+
+export interface Settings {
+  theme: "graphite" | "clay" | "slate";
+  accent: string | null;
+  warmupChecklist: boolean;
+  rampUpSets: boolean;
+  restDefaults: Record<Role, number>;
+}
+
+export interface State {
+  version: 1;
+  equipment: Equipment;
+  exercises: Record<string, Exercise>;
+  /** routines in rotation order */
+  routines: Routine[];
+  workouts: Workout[];
+  settings: Settings;
+}
+
+export interface Store {
+  load(): State | null;
+  save(state: State): void;
+}
+
+export interface Clock {
+  now(): number;
+}
