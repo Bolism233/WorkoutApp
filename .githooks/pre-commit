@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs type check, tests and build before every commit; a failure blocks the commit.
+# Prefer the project's portable Windows Node when it exists (Node 18 on C: is too old).
+# Git runs hooks from the repo root; $(pwd) gives a POSIX path (/s/...) that is safe in PATH.
+root=$(pwd)
+[ -x "$root/.tools/node-win/node.exe" ] && PATH="$root/.tools/node-win:$PATH"
+export PATH
+npm run --silent check

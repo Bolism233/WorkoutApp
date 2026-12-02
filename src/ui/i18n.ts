@@ -72,7 +72,7 @@ const ZH: Record<string, string> = {
   Progress: "进度", Edit: "编辑", swap: "替换", "Edit set": "编辑这一组", "{name}. Targets recalculate after you save.": "{name}。保存后会重新计算目标。",
   Save: "保存", "Delete set": "删除这一组", "Best working set per workout, in {unit}. Warm-ups left out.": "每次训练的最好一组，单位：{unit}。不含热身组。",
   "No working sets yet.": "还没有正式组。", "Every workout": "每次训练", incomplete: "未完成",
-  lb: "磅", band: "弹力带", seconds: "秒", reps: "次",
+  lb: "磅", band: "弹力带", seconds: "秒", reps: "次", s: "秒", "lb each": "磅 每只", "lb vest": "磅 背心", "No vest": "不穿背心", Skip: "跳过",
   // routines
   "Your rotation runs top to bottom, then starts again.": "训练计划从上到下轮流进行，然后重新开始。",
   "New routine": "新建训练计划", "Start from a preset and adjust it, or build your own.": "从预设开始再调整，或者自己从头建。",
@@ -231,8 +231,6 @@ export function topHint(ex: Exercise): string {
   const harder = exHarder(ex);
   return harder ? t("Top of your equipment: {more}, or try {harder}", { more, harder }) : t("Top of your equipment: {more}, or add a 4th set", { more });
 }
-Object.assign(ZH, { s: "秒", "lb each": "磅 每只", "lb vest": "磅 背心", "No vest": "不穿背心", Band: "弹力带" });
-Object.assign(ZH, { Skip: "跳过" });
 
 const WARMUP_EN = new Map(Object.entries(WARMUP_ZH).map(([en, zh]) => [zh, en]));
 /** Warm-up text as stored: built-in items go back to their English key so their animation still matches. */

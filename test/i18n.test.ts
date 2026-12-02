@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalogExercises, defaultSettings, PRESETS, starterExercises, starterRoutines } from "../src/engine/seed";
 import { exCues, exName, nameText, routineName, setLang, t, topHint, warmupStored, warmupText } from "../src/ui/i18n";
@@ -21,6 +23,24 @@ describe("Simplified Chinese", () => {
       expect(nameText(`${p.name} 2`)).toMatch(/ 2$/);
       for (const w of p.warmup) expect(warmupText(w)).not.toBe(w);
     }
+  });
+
+  it("has Chinese for every t(\"...\") string in the UI", () => {
+    zh();
+    const dir = new URL("../src/ui/", import.meta.url);
+    const used = new Set<string>();
+    for (const f of readdirSync(dir).filter((f) => /\.tsx?$/.test(f))) {
+      const src = readFileSync(new URL(f, dir), "utf8");
+      const str = String.raw`"((?:[^"\\]|\\.)*)"`;
+      // t("..."), tr("...") (main.tsx's alias), and both branches of t(cond ? "..." : "...")
+      const plain = new RegExp(String.raw`\btr?\(\s*` + str, "g");
+      const ternary = new RegExp(String.raw`\btr?\([^"\n]*\?\s*` + str + String.raw`\s*:\s*` + str, "g");
+      for (const m of src.matchAll(plain)) used.add(JSON.parse(`"${m[1]}"`));
+      for (const m of src.matchAll(ternary)) for (const s of [m[1]!, m[2]!]) used.add(JSON.parse(`"${s}"`));
+    }
+    expect(used.size).toBeGreaterThan(100);
+    const missing = [...used].filter((en) => t(en) === en);
+    expect(missing, "add these to the ZH table in src/ui/i18n.ts").toEqual([]);
   });
 
   it("leaves what the person typed alone", () => {

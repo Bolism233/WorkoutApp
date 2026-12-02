@@ -21,8 +21,8 @@ The app is built and in daily use. Everything below is the current state.
 ## Toolchain
 
 - `.tools/` holds a **Linux** Node 26 used by the chat's Linux VM. It does not run on Windows.
-- On Windows: portable Node 26 in `.tools/node-win`, npm cache in `.tools/npm-cache-win` (already set in the user's npm config). Start every shell command with `export PATH="/s/CodingProject/WorkoutApp/.tools/node-win:$PATH"`; the Node 18 that is first on PATH is too old for this repo.
-- Commands: `npm test` (vitest), `npm run typecheck` (tsc), `npm run build` → `dist/index.html` (single self-contained file, inline JS/CSS).
+- On Windows: portable Node 26 in `.tools/node-win`, npm cache in `.tools/npm-cache-win` (already set in the user's npm config). Start every shell command with `export PATH="/s/CodingProject/WorkoutApp/.tools/node-win:$PATH"`; the Node 18 that is first on PATH is too old for this repo, and npm scripts refuse it.
+- `npm run check` = typecheck + tests + build → `dist/index.html` (single self-contained file, inline JS/CSS). A pre-commit hook (`.githooks/`, switched on by `npm ci`) runs it, so a failing check blocks the commit: fix the failure rather than skipping the hook.
 - Open `dist/index.html` in a browser to try it; without the artifact, data is saved in localStorage only.
 - `.git/` may contain `stale-*.lock-*` files left by the chat's sandbox (it could not delete). Safe to delete.
 
