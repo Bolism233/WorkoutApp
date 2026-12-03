@@ -2,21 +2,23 @@
 
 Personal phone-first workout tracker (OnePlus 13, Android). Home training: plate-loaded cable, adjustable dumbbells, weighted vest, bands, bodyweight. Focus: back and functional training. Pounds only.
 
-## Start here (handoff from Claude chat, 2026-12-02)
+## Start here (updated 2026-12-03)
 
 The app is built and in daily use. Everything below is the current state.
 
 - **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Slug `de4ba7f6-3923-4f9b-a8ad-3ec7cccafc74`, shared `public`, single file `index.html`; its data lives in the artifact's owner-only database, which a republish keeps. Claude Code (desktop app) publishes it directly with the claude-artifacts tools: `publish_files` with `dist/index.html` as `index.html`, `shared_live: "public"`, `artifact_title: "Workout App"`. Ask the user before each publish: it updates the live app.
-- **Last commit:** "Add Simplified Chinese language option". All 88 tests pass.
+- **State of `main` (2026-12-03):** last commit "Shrink backups: WKBK2 compressed format with length, report cut-off size". All 122 tests pass. Published to the live app.
+- **Added 2026-12-03 (tickets 15–17):** add sets to a past workout and log a past workout (History); backup and restore (Setup); delete a workout (History).
+- **Backup format:** `WKBK2:<length>:<base64 of deflate-raw JSON>:<checksum>`, codec in `src/engine/backup.ts`. Restore still accepts WKBK1 and raw JSON. The Claude Android app cut off long copies from the "Copy backup" button; WKBK2 shrinks the text about 3×. Whether it now fits is unconfirmed: if a paste is still cut off, the error says "Only X of Y characters", which gives the limit.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
 - **Decided (2026-12-02):** How-to demo links stay as a YouTube search. No hand-picked videos. (Embedding is impossible anyway: the artifact sandbox blocks iframes.)
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14. Ticket 01's design was approved 2026-12-02.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
 - **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
 - Commit locally after each change. No pushing unless asked.
-- The code is on GitHub (private): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused).
+- The code is on GitHub (private): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused); they ship Node 22, so install Node 26 with nvm outside the repo (e.g. `/opt/nvm`). For a headless-browser check there, use Playwright with `executablePath: '/opt/pw-browsers/chromium'`.
 - Implementation goes to Sonnet 5.5 subagents (Agent tool, `model: sonnet`), once the implementation details are settled. Settle the details first, then hand over a precise brief.
 - Plain, non-technical explanations; the user is new to coding.
 - Short replies: answer or result first, then only what the user needs to act on it. Open with the substance and end when it's said. Keep full, plain sentences: clipped "caveman" English would break the rule above.
@@ -41,7 +43,7 @@ The app is built and in daily use. Everything below is the current state.
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–14 in `.scratch/workout-app-v1/issues/`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–17 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 
