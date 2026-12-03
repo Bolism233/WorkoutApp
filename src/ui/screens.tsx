@@ -555,6 +555,71 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
 
 // ---------- Setup ----------
 
+/** Copy the whole app's data as text, or paste a copied backup to bring it back. No files, no pop-ups: the artifact sandbox blocks both. */
+function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState<string | null>(null);
+  const [pasted, setPasted] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [confirm, setConfirm] = useState<ReturnType<Engine["readBackup"]> | null>(null);
+  const copy = async () => {
+    const backup = engine.exportBackup();
+    setDone(false);
+    try {
+      await navigator.clipboard.writeText(backup);
+      setManual(null);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setManual(backup);
+    }
+  };
+  const check = () => {
+    setDone(false);
+    try {
+      setConfirm(engine.readBackup(pasted));
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <div class="card stack">
+      <span class="label">{t("Backup")}</span>
+      <p class="sub">{t("Copy a backup and keep it somewhere safe, like a note or an email to yourself.")}</p>
+      <button class="btn" onClick={copy}>{copied ? t("Copied") : t("Copy backup")}</button>
+      {manual !== null && (
+        <>
+          <p class="sub">{t("Select the text and copy it")}</p>
+          <textarea class="input" readOnly value={manual} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
+        </>
+      )}
+      <span class="label" style={{ marginTop: 8 }}>{t("Restore from backup")}</span>
+      <textarea class="input" value={pasted} placeholder={t("Paste your backup here")} onInput={(e) => { setPasted((e.target as HTMLTextAreaElement).value); setError(""); }} />
+      {error && <p class="sub" role="alert" style={{ color: "var(--bad)" }}>{t(error)}</p>}
+      {done && <p class="sub" role="status">{t("Backup restored")}</p>}
+      <button class="btn" disabled={!pasted.trim()} onClick={check}>{t("Restore")}</button>
+      {confirm && (
+        <Sheet title={t("Restore this backup?")} onClose={() => setConfirm(null)}>
+          <p class="sub fig">{t("From {d} · {n} workouts, {r} routines", { d: confirm.exportedAt ? dateLabel(confirm.exportedAt) : "?", n: confirm.workouts, r: confirm.routines })}</p>
+          <p class="sub">{t("Your routines, exercises and settings are replaced by the backup's. Workouts in the backup come back; workouts added since are kept.")}</p>
+          <SheetAction class="btn primary big" act={() => {
+            try {
+              run(() => engine.restoreBackup(pasted));
+              setPasted("");
+              setDone(true);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : String(e));
+            }
+          }}>{t("Restore")}</SheetAction>
+          <SheetAction class="btn big" act={() => {}}>{t("Cancel")}</SheetAction>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
 export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; syncStatus: string }) {
   const s = engine.settings();
   const eq = engine.equipment();
@@ -618,6 +683,8 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
         <div class="row between"><span>{t("Vest bars ({n} lb each)", { n: eq.vest.barLb })}</span><div style={{ width: 170 }}><Stepper label={t("bars")} value={String(eq.vest.bars)} onDown={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: Math.max(1, eq.vest.bars - 1) } }))} onUp={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: eq.vest.bars + 1 } }))} /></div></div>
         <p class="muted fig">{t("Cable plates: {p} lb · Bands: {b}", { p: eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", "), b: eq.bands.map((b) => bandName(b.name)).join(", ") })}</p>
       </div>
+
+      <BackupCard engine={engine} run={run} />
 
       <div class="card row">
         <span class={`status-dot ${syncStatus}`} />

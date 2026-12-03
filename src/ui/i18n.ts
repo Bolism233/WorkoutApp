@@ -31,8 +31,17 @@ const ZH: Record<string, string> = {
   // history: adding sets afterwards, logging a past workout
   "Add set": "添加一组", "Warm-up set": "热身组", "No sets were logged yet. Add them below.": "还没有记录任何一组。可以在下面添加。",
   "Log a past workout": "补记一次训练", "For a workout you did but didn't log. You can add the sets next.": "补记一次做过但没有记录的训练。接下来可以添加每一组。",
-  Next: "下一个", Date: "日期", "Start time": "开始时间",
+  Next: "下一个", Cancel: "取消", Date: "日期", "Start time": "开始时间",
   "Pick a date and a start time.": "请选择日期和开始时间。", "That time hasn't happened yet. Pick today or an earlier day.": "这个时间还没到。请选择今天或更早的日期。",
+  // backup
+  Backup: "备份", "Copy a backup and keep it somewhere safe, like a note or an email to yourself.": "复制备份，并存放在安全的地方，比如备忘录或发给自己的邮件。",
+  "Copy backup": "复制备份", Copied: "已复制", "Select the text and copy it": "选中这段文字并复制", "Restore from backup": "从备份恢复",
+  "Paste your backup here": "在这里粘贴备份", Restore: "恢复", "Backup restored": "备份已恢复", "Restore this backup?": "恢复这个备份？",
+  "From {d} · {n} workouts, {r} routines": "来自 {d} · {n} 次训练，{r} 个训练计划",
+  "Your routines, exercises and settings are replaced by the backup's. Workouts in the backup come back; workouts added since are kept.": "你的训练计划、动作和设置会被备份里的替换。备份里的训练会恢复；之后新增的训练会保留。",
+  "That doesn't look like a backup. Paste the whole text you copied.": "这看起来不是备份。请粘贴你复制的完整文字。",
+  "That isn't a backup from this app.": "这不是本应用的备份。", "This backup is missing some data.": "这个备份缺少部分数据。",
+  "Finish the workout in progress first": "请先结束正在进行的训练",
   // navigation and home
   Today: "今天", History: "记录", Routines: "训练计划", Setup: "设置", Workout: "训练",
   "In progress": "进行中", "{n} sets logged so far": "已记录 {n} 组", "Resume workout": "继续训练",

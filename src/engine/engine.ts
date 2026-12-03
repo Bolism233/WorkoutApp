@@ -57,6 +57,27 @@ function newId(now: number): string {
   return `${now.toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function parseBackup(text: string) {
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("That doesn't look like a backup. Paste the whole text you copied.");
+  }
+  if (!data || data.app !== "workout-app") throw new Error("That isn't a backup from this app.");
+  const s = data.state;
+  if (!s || !Array.isArray(s.workouts) || !Array.isArray(s.routines) || !s.exercises || typeof s.exercises !== "object" || Array.isArray(s.exercises) || !s.equipment || !s.settings) {
+    throw new Error("This backup is missing some data.");
+  }
+  return {
+    workouts: (s.workouts as Workout[]).filter((w) => !w.deleted).length,
+    routines: s.routines.length as number,
+    exercises: Object.keys(s.exercises).length,
+    exportedAt: Number(data.exportedAt) || 0,
+    state: s as State,
+  };
+}
+
 export type Engine = ReturnType<typeof createEngine>;
 
 export function createEngine(store: Store, clock: Clock) {
@@ -507,6 +528,39 @@ export function createEngine(store: Store, clock: Clock) {
 
     updateEquipment(patch: Partial<State["equipment"]>) {
       state.equipment = { ...state.equipment, ...patch };
+      save();
+    },
+
+    /** The whole state as text the user can keep somewhere safe. */
+    exportBackup(): string {
+      return JSON.stringify({ app: "workout-app", backupVersion: 1, exportedAt: clock.now(), state });
+    },
+
+    /** Check pasted backup text and say what is in it, without changing anything. */
+    readBackup(text: string) {
+      const { state: _s, ...info } = parseBackup(text);
+      return info;
+    },
+
+    /** Merge a backup in: config is replaced, backup workouts come back, newer workouts on the phone stay. */
+    restoreBackup(text: string) {
+      if (current()) throw new Error("Finish the workout in progress first");
+      const { state: b } = parseBackup(text);
+      const now = clock.now();
+      const byId = new Map(state.workouts.map((w) => [w.id, w]));
+      for (const w of b.workouts) {
+        if (w.deleted) continue;
+        const back: Workout = { ...structuredClone(w), updatedAt: now };
+        if (back.status === "in-progress") {
+          back.status = "incomplete";
+          back.endedAt = back.lastActivityAt;
+        }
+        byId.set(back.id, back);
+      }
+      const { workouts: _w, ...config } = structuredClone(b);
+      const workouts = [...byId.values()].sort((x, y) => x.startedAt - y.startedAt);
+      state = { ...config, workouts };
+      fillStarterInfo();
       save();
     },
 
