@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BackupError, type Engine } from "../engine/engine";
+import { BackupError, decodeBackup, encodeBackup } from "../engine/backup";
+import type { Engine } from "../engine/engine";
 import { ladderFor, stepIndex } from "../engine/ladder";
 import { MUSCLES, type Exercise, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { HowTo } from "./howto";
@@ -557,26 +558,38 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
 
 /** Copy the whole app's data as text, or paste a copied backup to bring it back. No files, no pop-ups: the artifact sandbox blocks both. */
 function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
-  const [shown, setShown] = useState<{ text: string; copied: boolean } | null>(null);
+  const [text, setText_] = useState("");
+  const [shown, setShown] = useState<boolean | null>(null);
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const [confirm, setConfirm] = useState<ReturnType<Engine["readBackup"]> | null>(null);
+  const [confirm, setConfirm] = useState<{ info: ReturnType<Engine["readBackup"]>; data: unknown } | null>(null);
+  const prepare = () => encodeBackup(engine.backupData()).then((x) => { setText_(x); return x; });
+  useEffect(() => { prepare().catch(() => {}); }, []);
+  const kb = Math.max(0.1, Math.round(text.length / 100) / 10);
   const copy = async () => {
-    const backup = engine.exportBackup();
     setDone(false);
+    // Start the copy inside the tap itself: waiting first can lose the tap's permission to use the clipboard.
+    const ready = text !== "";
+    let backup = text;
     try {
-      await navigator.clipboard.writeText(backup);
-      setShown({ text: backup, copied: true });
+      if (ready) await navigator.clipboard.writeText(backup);
+      else {
+        backup = await prepare();
+        await navigator.clipboard.writeText(backup);
+      }
+      setShown(true);
     } catch {
-      setShown({ text: backup, copied: false });
+      setShown(false);
+      if (!backup) backup = await prepare().catch(() => "");
     }
   };
   const fail = (e: unknown) => setError(e instanceof BackupError ? t(e.key, e.params) : e instanceof Error ? t(e.message) : String(e));
-  const check = () => {
+  const check = async () => {
     setDone(false);
     try {
-      setConfirm(engine.readBackup(pasted));
+      const data = await decodeBackup(pasted);
+      setConfirm({ info: engine.readBackup(data), data });
       setError("");
     } catch (e) {
       fail(e);
@@ -587,10 +600,10 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
       <span class="label">{t("Backup")}</span>
       <p class="sub">{t("Copy a backup and keep it somewhere safe, like a note or an email to yourself.")}</p>
       <button class="btn" onClick={copy}>{t("Copy backup")}</button>
-      {shown && (
+      {shown !== null && (
         <>
-          <p class="sub" role="status">{shown.copied ? t("Copied {kb} KB. If pasting doesn't work, press and hold in the box, choose Select all, then Copy.", { kb: Math.max(0.1, Math.round(shown.text.length / 100) / 10) }) : t("Your phone didn't allow copying. Press and hold in the box, choose Select all, then Copy.")}</p>
-          <textarea class="input" readOnly value={shown.text} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
+          <p class="sub" role="status">{shown ? t("Copied {kb} KB. If pasting says only part was pasted, press and hold in the box, choose Select all, then Copy.", { kb }) : t("Your phone didn't allow copying. Press and hold in the box, choose Select all, then Copy. It is {kb} KB.", { kb })}</p>
+          <textarea class="input" readOnly value={text} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
         </>
       )}
       <span class="label" style={{ marginTop: 8 }}>{t("Restore from backup")}</span>
@@ -600,13 +613,14 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
       <button class="btn" disabled={!pasted.trim()} onClick={check}>{t("Restore")}</button>
       {confirm && (
         <Sheet title={t("Restore this backup?")} onClose={() => setConfirm(null)}>
-          <p class="sub fig">{t("From {d} · {n} workouts, {r} routines", { d: confirm.exportedAt ? dateLabel(confirm.exportedAt) : "?", n: confirm.workouts, r: confirm.routines })}</p>
+          <p class="sub fig">{t("From {d} · {n} workouts, {r} routines", { d: confirm.info.exportedAt ? dateLabel(confirm.info.exportedAt) : "?", n: confirm.info.workouts, r: confirm.info.routines })}</p>
           <p class="sub">{t("Your routines, exercises and settings are replaced by the backup's. Workouts in the backup come back; workouts added since are kept.")}</p>
           <SheetAction class="btn primary big" act={() => {
             try {
-              run(() => engine.restoreBackup(pasted));
+              run(() => engine.restoreBackup(confirm.data));
               setPasted("");
               setDone(true);
+              prepare().catch(() => {});
             } catch (e) {
               fail(e);
             }
