@@ -107,6 +107,7 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
 function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; run: Run; id: string; onBack: () => void; onChart: (id: string) => void }) {
   const w = engine.workout(id);
   const [edit, setEdit] = useState<SetLog | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
   if (!w) return null;
   const eq = engine.equipment();
@@ -139,7 +140,15 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
           </div>
         );
       })}
+      <button class="btn ghost danger" style={{ marginTop: 16 }} onClick={() => setConfirmDelete(true)}>{t("Delete workout")}</button>
       {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
+      {confirmDelete && (
+        <Sheet title={t("Delete this workout?")} onClose={() => setConfirmDelete(false)}>
+          <p class="sub">{t("It is removed from your history and progress charts, and targets go back to your earlier workouts. This can't be undone.")}</p>
+          <SheetAction class="btn big danger" act={() => run(() => { engine.deleteWorkout(id); onBack(); })}>{t("Delete workout")}</SheetAction>
+          <SheetAction class="btn big" act={() => {}}>{t("Keep it")}</SheetAction>
+        </Sheet>
+      )}
     </div>
   );
 }

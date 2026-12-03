@@ -79,6 +79,8 @@ const ZH: Record<string, string> = {
   "Blank routine": "空白训练计划", "Routine name": "训练计划名称", "Create blank": "创建空白计划",
   Rename: "重命名", Remove: "移除", "Move up": "上移", "Move down": "下移", "Split superset": "拆开超级组",
   "Superset with next": "和下一个组成超级组", "Add exercise": "添加动作", "Edit warm-up checklist": "编辑热身清单",
+  "Delete workout": "删除这次训练", "Delete this workout?": "删除这次训练？", "Keep it": "保留",
+  "It is removed from your history and progress charts, and targets go back to your earlier workouts. This can't be undone.": "这次训练会从记录和进度图中移除，目标会回到之前的训练。此操作无法撤销。",
   "Delete routine": "删除训练计划", "Warm-up checklist": "热身清单", "One item per line.": "每行一项。",
   "New exercise": "新动作", "Edit exercise": "编辑动作", Name: "名称", Equipment: "器械", "Measured in": "计量方式",
   Reps: "次数", Seconds: "秒数", Sets: "组数", "Range from": "范围从", to: "到", "Rest (seconds)": "休息（秒）", Type: "类型",

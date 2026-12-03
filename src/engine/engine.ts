@@ -88,7 +88,9 @@ export function createEngine(store: Store, clock: Clock) {
     }
   }
 
-  const current = () => state.workouts.find((w) => w.status === "in-progress") ?? null;
+  /** Workouts that still exist: deleted ones stay in the state only as tombstones for sync. */
+  const live = () => state.workouts.filter((w) => !w.deleted);
+  const current = () => live().find((w) => w.status === "in-progress") ?? null;
   const routine = (id: string) => {
     const r = state.routines.find((x) => x.id === id);
     if (!r) throw new Error(`No routine ${id}`);
@@ -99,11 +101,11 @@ export function createEngine(store: Store, clock: Clock) {
     if (!e) throw new Error(`No exercise ${id}`);
     return e;
   };
-  const pastFor = (exclude?: Workout) => state.workouts.filter((w) => w !== exclude);
+  const pastFor = (exclude?: Workout) => live().filter((w) => w !== exclude);
 
   function nextRoutine(): Routine {
     // workouts are stored in the order they were started, so the last ended one is the latest
-    const lastId = state.workouts.filter((w) => w.status !== "in-progress").at(-1)?.routineId;
+    const lastId = live().filter((w) => w.status !== "in-progress").at(-1)?.routineId;
     const i = state.routines.findIndex((r) => r.id === lastId);
     return state.routines[(i + 1) % state.routines.length] ?? state.routines[0]!;
   }
@@ -123,7 +125,7 @@ export function createEngine(store: Store, clock: Clock) {
   }
 
   function findSet(setId: string): { w: Workout; i: number } {
-    for (const w of state.workouts) {
+    for (const w of live()) {
       const i = w.sets.findIndex((s) => s.id === setId);
       if (i >= 0) return { w, i };
     }
@@ -262,6 +264,19 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
+    /** Remove a finished or incomplete workout from history. It stays as a tombstone so the deletion syncs. */
+    deleteWorkout(id: string) {
+      const w = live().find((x) => x.id === id);
+      if (!w) throw new Error(`No workout ${id}`);
+      if (w.status === "in-progress") throw new Error("Finish the workout in progress first");
+      w.deleted = true;
+      w.sets = [];
+      w.skipped = [];
+      w.swaps = {};
+      edited(w);
+      save();
+    },
+
     skipExercise(exerciseId: string) {
       const w = requireCurrent();
       if (!w.skipped.includes(exerciseId)) w.skipped.push(exerciseId);
@@ -293,13 +308,13 @@ export function createEngine(store: Store, clock: Clock) {
       save();
       const r = routine(w.routineId);
       const ids = [...new Set(w.sets.filter((s) => !s.warmup && !s.swappedFor).map((s) => s.exerciseId))];
-      const after = state.workouts;
+      const after = live();
       const movedUp = ids.filter((id) => targetFor(exercise(id), state.equipment, after).movedUp).map((id) => exercise(id).name);
       return { routineName: r.name, workingSets: w.sets.filter((s) => !s.warmup).length, minutes: minutes(w), movedUp };
     },
 
     history(): HistoryItem[] {
-      return state.workouts
+      return live()
         .filter((w) => w.status !== "in-progress")
         .sort((a, b) => b.startedAt - a.startedAt)
         .map((w) => ({
@@ -313,7 +328,7 @@ export function createEngine(store: Store, clock: Clock) {
     },
 
     workout(id: string): Workout | null {
-      return state.workouts.find((w) => w.id === id) ?? null;
+      return live().find((w) => w.id === id) ?? null;
     },
 
     exercise,
@@ -330,7 +345,7 @@ export function createEngine(store: Store, clock: Clock) {
     progress(exerciseId: string): ProgressPoint[] {
       const ex = exercise(exerciseId);
       const eq = state.equipment;
-      return state.workouts
+      return live()
         .filter((w) => w.status !== "in-progress")
         .sort((a, b) => a.startedAt - b.startedAt)
         .flatMap((w) => {

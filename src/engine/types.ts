@@ -94,6 +94,8 @@ export interface Workout {
   /** last time anything about this workout changed, including history edits; decides which copy wins in sync */
   updatedAt?: number;
   endedAt?: number;
+  /** a deleted record is kept as a tombstone so the deletion syncs and the online copy can't bring it back */
+  deleted?: boolean;
   status: WorkoutStatus;
   sets: SetLog[];
   skipped: string[];

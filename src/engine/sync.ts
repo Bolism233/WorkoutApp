@@ -46,7 +46,9 @@ export function mergeStates(local: State, localConfigAt: number, remote: RemoteD
   const stamp = (w: Workout) => w.updatedAt ?? w.lastActivityAt;
   for (const w of remote.workouts) {
     const mine = byId.get(w.id);
-    if (!mine || stamp(w) > stamp(mine) || (stamp(w) === stamp(mine) && mine.status === "in-progress" && w.status !== "in-progress")) {
+    const tie = stamp(w) === stamp(mine ?? w);
+    // on a tie a deletion beats a live copy, so a deleted record never comes back
+    if (!mine || stamp(w) > stamp(mine) || (tie && w.deleted && !mine.deleted) || (tie && mine.status === "in-progress" && w.status !== "in-progress")) {
       byId.set(w.id, w);
     }
   }
