@@ -25,7 +25,7 @@ export function setLang(s: Settings) {
     /* not in a browser */
   }
 }
-export const locale = () => (lang === "zh" ? "zh-CN" : undefined);
+export const locale = () => (lang === "zh" ? "zh-CN" : "en-US");
 
 const ZH: Record<string, string> = {
   // history: adding sets afterwards, logging a past workout
