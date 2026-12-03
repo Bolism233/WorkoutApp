@@ -45,7 +45,123 @@ export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: L
 const SheetCtx = createContext<(after?: () => void) => void>((after) => after?.());
 export const useSheetClose = () => useContext(SheetCtx);
 
-/** Bottom sheet: slides up on the drawer curve with the scrim fading in, and slides back down on close. */
+/** Pixels of finger travel before a touch counts as a drag rather than a tap. */
+const DRAG_SLOP = 6;
+/** Where the panel sits `px` below rest: down follows the finger, up is damped so it never hits a wall. */
+const dragOffset = (px: number) => (px >= 0 ? px : -Math.sqrt(-px) * 2);
+
+/**
+ * Drag-to-dismiss for a bottom sheet. A drag starts on the grab handle or header, or anywhere
+ * in the body when it is scrolled to the top and the finger moves down (so long content still
+ * scrolls). On release the sheet leaves if pulled past a quarter of its height or flicked down
+ * fast; otherwise it springs back. `dismiss(from, opacity)` runs the exit from the dragged spot.
+ */
+function useDragToDismiss(
+  panel: { current: HTMLDivElement | null },
+  scrim: { current: HTMLDivElement | null },
+  isClosing: () => boolean,
+  dismiss: (fromPx: number, scrimOpacity: number) => void,
+) {
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    let id: number | null = null; // the one pointer we follow; others are ignored
+    let fromHandle = false;
+    let committed = false;
+    let startX = 0, startY = 0, originY = 0, base = 0, height = 1, offset = 0;
+    let samples: { t: number; y: number }[] = [];
+
+    const apply = () => {
+      el.style.transform = `translateY(${offset}px)`;
+      if (scrim.current) scrim.current.style.opacity = String(Math.max(0, 1 - Math.max(0, offset) / height));
+    };
+    const reset = () => {
+      id = null;
+      committed = false;
+    };
+    const snapBack = () => {
+      const reduce = reducedMotion();
+      const from = offset;
+      const op = scrim.current ? Number(scrim.current.style.opacity || 1) : 1;
+      el.style.transform = "";
+      if (scrim.current) scrim.current.style.opacity = "";
+      el.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(0)" }], { duration: reduce ? 120 : 300, easing: EASE.drawer });
+      scrim.current?.animate([{ opacity: op }, { opacity: 1 }], { duration: reduce ? 120 : 300, easing: EASE.drawer });
+    };
+    const interactive = (n: EventTarget | null) => n instanceof Element && !!n.closest("button, input, select, textarea, a, label");
+
+    const down = (e: PointerEvent) => {
+      if (id !== null || !e.isPrimary || isClosing() || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const t = e.target as Element;
+      fromHandle = !!t.closest(".grab, .sheet-head") && !interactive(t);
+      if (!fromHandle && (el.scrollTop > 0)) return;
+      id = e.pointerId;
+      committed = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      samples = [{ t: e.timeStamp, y: e.clientY }];
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      samples.push({ t: e.timeStamp, y: e.clientY });
+      if (!committed) {
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.abs(dx) < DRAG_SLOP && Math.abs(dy) < DRAG_SLOP) return;
+        // Body drags need a downward pull from the top; a sideways or upward start is not ours.
+        if (Math.abs(dx) > Math.abs(dy) || (!fromHandle && (dy < 0 || el.scrollTop > 0))) return reset();
+        // Take over from a running enter/snap animation, starting where it currently is.
+        base = new DOMMatrix(getComputedStyle(el).transform).m42;
+        el.getAnimations().forEach((a) => a.cancel());
+        scrim.current?.getAnimations().forEach((a) => a.cancel());
+        height = el.offsetHeight || 1;
+        originY = e.clientY;
+        committed = true;
+        try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      }
+      e.preventDefault();
+      offset = dragOffset(base + (e.clientY - originY));
+      apply();
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      const was = committed;
+      reset();
+      if (!was) return;
+      if (e.type === "pointercancel") return snapBack();
+      // Velocity over the last ~100 ms, so a pause before letting go doesn't count as a flick.
+      const last = samples[samples.length - 1] ?? { t: e.timeStamp, y: e.clientY };
+      const first = samples.find((s) => last.t - s.t <= 100) ?? last;
+      const v = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+      if (offset > 0 && (offset > height * 0.25 || v > 0.11)) {
+        const op = Math.max(0, 1 - offset / height);
+        el.style.transform = "";
+        if (scrim.current) scrim.current.style.opacity = "";
+        dismissRef.current(offset, op);
+      } else snapBack();
+    };
+    // Android Chrome decides to scroll on the first touchmove; cancel it while a drag is ours.
+    const touchMove = (e: TouchEvent) => {
+      if (id === null || !e.cancelable) return;
+      if (committed || (!fromHandle && el.scrollTop === 0 && (e.touches[0]?.clientY ?? 0) > startY)) e.preventDefault();
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("touchmove", touchMove, { passive: false });
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      el.removeEventListener("touchmove", touchMove);
+    };
+  }, []);
+}
+
+/** Bottom sheet: slides up on the drawer curve with the scrim fading in, slides back down on close, and can be dragged away. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const scrim = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -58,7 +174,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       { duration: reduce ? 150 : 420, easing: EASE.drawer },
     );
   }, []);
-  const close = (after?: () => void) => {
+  /** The one exit path. `drag` starts it from where a drag left the sheet instead of from rest. */
+  const exit = (after?: () => void, drag?: { fromPx: number; scrimOpacity: number }) => {
     if (closing.current) return;
     closing.current = true;
     const reduce = reducedMotion();
@@ -66,21 +183,26 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       after?.();
       onClose();
     };
+    const h = panel.current?.offsetHeight || 1;
+    const ms = drag ? Math.max(80, Math.round(240 * (1 - drag.fromPx / h))) : 240;
+    const from = drag?.fromPx ?? 0;
     const out = panel.current?.animate(
-      reduce ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: "translateY(0)" }, { transform: "translateY(100%)" }],
-      { duration: reduce ? 120 : 240, easing: EASE.out, fill: "forwards" },
+      reduce && !drag ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: `translateY(${from}px)` }, { transform: "translateY(100%)" }],
+      { duration: reduce ? Math.min(ms, 120) : ms, easing: EASE.out, fill: "forwards" },
     );
-    scrim.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE.out, fill: "forwards" });
+    scrim.current?.animate([{ opacity: drag?.scrimOpacity ?? 1 }, { opacity: 0 }], { duration: ms, easing: EASE.out, fill: "forwards" });
     if (out) out.finished.then(done, done);
     else done();
   };
+  const close = (after?: () => void) => exit(after);
+  useDragToDismiss(panel, scrim, () => closing.current, (fromPx, scrimOpacity) => exit(undefined, { fromPx, scrimOpacity }));
   return (
     <SheetCtx.Provider value={close}>
       <div class="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
         <div class="scrim-bg" ref={scrim} onClick={() => close()} />
         <div class="sheet" ref={panel} role="dialog" aria-label={title}>
           <div class="grab" />
-          <div class="row between">
+          <div class="row between sheet-head">
             <h2>{title}</h2>
             <button class="btn ghost sm" onClick={() => close()}>{t("Close")}</button>
           </div>

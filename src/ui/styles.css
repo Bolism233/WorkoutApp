@@ -134,8 +134,11 @@ h1, h2, h3, p { margin: 0; }
 .scrim { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .scrim-bg { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
 .sheet { position: relative; }
-.sheet { width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + var(--safe-b)); display: grid; gap: 12px; will-change: transform; }
-.sheet .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line2); margin: 4px auto 4px; }
+.sheet { width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + var(--safe-b)); display: grid; gap: 12px; will-change: transform; touch-action: pan-y; }
+/* 24px-tall hit area around the 36x4 bar; negative margins keep the layout the same as a bare bar. */
+.sheet .grab { position: relative; height: 24px; margin: -6px 0; touch-action: none; }
+.sheet .grab::after { content: ""; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line2); }
+.sheet .sheet-head { touch-action: none; }
 .sheet h2 { font-size: 18px; font-weight: 500; }
 .pick { appearance: none; width: 100%; text-align: left; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; min-height: 48px; padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .pick { transition: transform 140ms var(--ease); }
