@@ -110,6 +110,13 @@ export function createEngine(store: Store, clock: Clock) {
     return state.routines[(i + 1) % state.routines.length] ?? state.routines[0]!;
   }
 
+  /** Keep state.workouts ordered by start time: last-time and the rotation read it in that order. */
+  function insertSorted(w: Workout) {
+    let i = state.workouts.length;
+    while (i > 0 && state.workouts[i - 1]!.startedAt > w.startedAt) i--;
+    state.workouts.splice(i, 0, w);
+  }
+
   function touch(w: Workout) {
     w.lastActivityAt = clock.now();
     w.updatedAt = w.lastActivityAt;
@@ -255,6 +262,33 @@ export function createEngine(store: Store, clock: Clock) {
       w.sets[i] = { ...w.sets[i]!, ...patch };
       edited(w);
       save();
+    },
+
+    /** Add a set to a finished or incomplete workout, for filling in a workout afterwards. */
+    addSet(workoutId: string, exerciseId: string, entry: { load: LoadValue; amount: number; warmup?: boolean }): SetLog {
+      const w = live().find((x) => x.id === workoutId);
+      if (!w) throw new Error(`No workout ${workoutId}`);
+      if (w.status === "in-progress") throw new Error("Use logSet for the workout in progress");
+      exercise(exerciseId);
+      const at = w.sets.reduce((m, s) => Math.max(m, s.at), w.startedAt);
+      const set: SetLog = { id: newId(clock.now()), exerciseId, load: entry.load, amount: entry.amount, warmup: !!entry.warmup, at };
+      w.sets.push(set);
+      edited(w);
+      save();
+      return set;
+    },
+
+    /** Record a workout that happened earlier and wasn't logged. It starts empty; add sets with addSet. */
+    logPastWorkout(routineId: string, startedAt: number, minutes: number): string {
+      const now = clock.now();
+      if (startedAt > now) throw new Error("That time is in the future");
+      if (!(minutes >= 0)) throw new Error("The duration can't be negative");
+      routine(routineId);
+      const endedAt = startedAt + minutes * 60000;
+      const w: Workout = { id: newId(now), routineId, startedAt, lastActivityAt: endedAt, endedAt, status: "finished", sets: [], skipped: [], swaps: {}, updatedAt: now };
+      insertSorted(w);
+      save();
+      return w.id;
     },
 
     deleteSet(setId: string) {

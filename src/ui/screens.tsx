@@ -68,6 +68,7 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
 export function History({ engine, run }: { engine: Engine; run: Run }) {
   const [open, setOpen] = useState<string | null>(null);
   const [chartFor, setChartFor] = useState<string | null>(null);
+  const [logPast, setLogPast] = useState(false);
   const items = engine.history();
 
   if (chartFor) return <ProgressView engine={engine} exerciseId={chartFor} onBack={() => setChartFor(null)} />;
@@ -77,6 +78,8 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
   return (
     <>
       <div class="head"><h1>{t("History")}</h1></div>
+      <button class="btn" onClick={() => setLogPast(true)}><Icon name="plus" /> {t("Log a past workout")}</button>
+      {logPast && <LogPastSheet engine={engine} run={run} onClose={() => setLogPast(false)} onLogged={setOpen} />}
       {items.length === 0 && <div class="card empty">{t("Finished workouts show up here.")}</div>}
       {tracked.length > 0 && (
         <div class="card">
@@ -108,10 +111,19 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
   const w = engine.workout(id);
   const [edit, setEdit] = useState<SetLog | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [pickExercise, setPickExercise] = useState(false);
   const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
   if (!w) return null;
   const eq = engine.equipment();
-  const ids = [...new Set(w.sets.map((s) => s.exerciseId))];
+  const logged = [...new Set(w.sets.map((s) => s.exerciseId))];
+  // the routine's exercises with nothing logged yet, so a workout logged afterwards can be filled in
+  const planned = (engine.routines().find((r) => r.id === w.routineId)?.blocks ?? [])
+    .flatMap((b) => b.exerciseIds)
+    .filter((exId) => !w.skipped.includes(exId))
+    .map((exId) => w.swaps[exId] ?? exId)
+    .filter((exId) => !logged.includes(exId) && engine.exercises().some((e) => e.id === exId));
+  const ids = [...logged, ...new Set(planned)];
   return (
     <div class="subpage" ref={ref}>
       <div class="head">
@@ -120,6 +132,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
       </div>
       <p class="sub fig">{dateLabel(w.startedAt)}{w.status === "incomplete" ? ` · ${t("incomplete")}` : ""}</p>
       {ids.length === 0 && <div class="card empty">{t("No sets were logged.")}</div>}
+      {logged.length === 0 && ids.length > 0 && <div class="card empty">{t("No sets were logged yet. Add them below.")}</div>}
       {ids.map((exId) => {
         const ex = engine.exercise(exId);
         return (
@@ -137,11 +150,23 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
                 </button>
               ))}
             </div>
+            <button class="btn sm" style={{ marginTop: 8 }} onClick={() => setAdding(exId)}><Icon name="plus" /> {t("Add set")}</button>
           </div>
         );
       })}
+      <button class="btn" onClick={() => setPickExercise(true)}><Icon name="plus" /> {t("Add exercise")}</button>
       <button class="btn ghost danger" style={{ marginTop: 16 }} onClick={() => setConfirmDelete(true)}>{t("Delete workout")}</button>
       {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
+      {adding && <AddSetSheet engine={engine} run={run} workoutId={id} exerciseId={adding} onClose={() => setAdding(null)} />}
+      {pickExercise && (
+        <Sheet title={t("Add exercise")} onClose={() => setPickExercise(false)}>
+          {engine.exercises().map((e) => (
+            <SheetAction class="pick" key={e.id} act={() => setAdding(e.id)}>
+              {exName(e)}<small>{kindName(e.loadKind)}</small>
+            </SheetAction>
+          ))}
+        </Sheet>
+      )}
       {confirmDelete && (
         <Sheet title={t("Delete this workout?")} onClose={() => setConfirmDelete(false)}>
           <p class="sub">{t("It is removed from your history and progress charts, and targets go back to your earlier workouts. This can't be undone.")}</p>
@@ -153,25 +178,99 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
   );
 }
 
-export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set: SetLog; onClose: () => void }) {
-  const ex = engine.exercise(set.exerciseId);
-  const eq = engine.equipment();
-  const ladder = ladderFor(ex.loadKind, eq);
-  const [load, setLoad] = useState(set.load);
-  const [amount, setAmount] = useState(set.amount);
+/** Load and reps/seconds steppers, shared by editing a set and adding one. */
+function SetFields({ engine, exerciseId, load, amount, setLoad, setAmount }: { engine: Engine; exerciseId: string; load: number; amount: number; setLoad: (v: number) => void; setAmount: (v: number) => void }) {
+  const ex = engine.exercise(exerciseId);
+  const ladder = ladderFor(ex.loadKind, engine.equipment());
   const idx = stepIndex(ladder, load);
   const inc = ex.measure === "time" ? 5 : 1;
   return (
+    <div class="grid2">
+      {ladder.length > 1 ? (
+        <Stepper label={t("Load")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+      ) : <div />}
+      <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
+    </div>
+  );
+}
+
+export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set: SetLog; onClose: () => void }) {
+  const ex = engine.exercise(set.exerciseId);
+  const [load, setLoad] = useState(set.load);
+  const [amount, setAmount] = useState(set.amount);
+  return (
     <Sheet title={t("Edit set")} onClose={onClose}>
       <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
-      <div class="grid2">
-        {ladder.length > 1 ? (
-          <Stepper label={t("Load")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
-        ) : <div />}
-        <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
-      </div>
+      <SetFields engine={engine} exerciseId={ex.id} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
       <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>{t("Save")}</SheetAction>
       <SheetAction class="btn big danger" act={() => run(() => engine.deleteSet(set.id))}>{t("Delete set")}</SheetAction>
+    </Sheet>
+  );
+}
+
+/** Add a set to a finished workout, starting from this workout's last set of the exercise, else today's target. */
+function AddSetSheet({ engine, run, workoutId, exerciseId, onClose }: { engine: Engine; run: Run; workoutId: string; exerciseId: string; onClose: () => void }) {
+  const ex = engine.exercise(exerciseId);
+  const from = engine.workout(workoutId)?.sets.filter((x) => x.exerciseId === exerciseId).at(-1);
+  const target = engine.targetFor(exerciseId);
+  const [load, setLoad] = useState(from?.load ?? target.load);
+  const [amount, setAmount] = useState(from?.amount ?? target.amount);
+  const [warmup, setWarmup] = useState(false);
+  return (
+    <Sheet title={t("Add set")} onClose={onClose}>
+      <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
+      <SetFields engine={engine} exerciseId={exerciseId} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
+      <label class="toggle"><span>{t("Warm-up set")}</span><input type="checkbox" checked={warmup} onChange={() => setWarmup(!warmup)} /></label>
+      <SheetAction class="btn primary big" act={() => run(() => engine.addSet(workoutId, exerciseId, { load, amount, warmup }))}>{t("Save")}</SheetAction>
+    </Sheet>
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Pick a routine, a day, a start time and a length for a workout that wasn't logged at the time. */
+function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run: Run; onClose: () => void; onLogged: (id: string) => void }) {
+  const routines = engine.routines();
+  const nextId = engine.home().next.id;
+  const today = localDate(new Date());
+  const [routineId, setRoutineId] = useState(nextId);
+  const [date, setDate] = useState(today);
+  const [time, setTime] = useState("18:00");
+  const [mins, setMins] = useState(45);
+  const [problem, setProblem] = useState("");
+  // local time: the date and time fields are what the person sees on the wall clock
+  const startedAt = () => {
+    const [y, mo, d] = date.split("-").map(Number);
+    const [h, mi] = time.split(":").map(Number);
+    return new Date(y!, mo! - 1, d!, h!, mi!).getTime();
+  };
+  const save = () => {
+    const at = startedAt();
+    if (!date || !time || Number.isNaN(at)) return setProblem(t("Pick a date and a start time."));
+    if (at > Date.now()) return setProblem(t("That time hasn't happened yet. Pick today or an earlier day."));
+    let id = "";
+    run(() => { id = engine.logPastWorkout(routineId, at, mins); });
+    onClose();
+    onLogged(id);
+  };
+  return (
+    <Sheet title={t("Log a past workout")} onClose={onClose}>
+      <p class="sub">{t("For a workout you did but didn't log. You can add the sets next.")}</p>
+      <div class="stack">
+        {routines.map((r) => (
+          <button class="pick" key={r.id} aria-pressed={r.id === routineId} style={r.id === routineId ? { borderColor: "var(--acc)" } : undefined} onClick={() => setRoutineId(r.id)}>
+            {nameText(r.name)}{r.id === nextId && <small>{t("Next")}</small>}
+          </button>
+        ))}
+      </div>
+      <div class="grid2">
+        <label class="stack"><span class="label">{t("Date")}</span><input class="input" type="date" value={date} max={today} onInput={(e) => { setDate((e.target as HTMLInputElement).value); setProblem(""); }} /></label>
+        <label class="stack"><span class="label">{t("Start time")}</span><input class="input" type="time" value={time} onInput={(e) => { setTime((e.target as HTMLInputElement).value); setProblem(""); }} /></label>
+      </div>
+      <Stepper label={t("minutes")} value={String(mins)} onDown={() => setMins(Math.max(5, mins - 5))} onUp={() => setMins(mins + 5)} />
+      {problem && <p class="sub" role="alert" style={{ color: "var(--bad)" }}>{problem}</p>}
+      <button class="btn primary big" onClick={save}>{t("Save")}</button>
     </Sheet>
   );
 }

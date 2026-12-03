@@ -28,6 +28,11 @@ export function setLang(s: Settings) {
 export const locale = () => (lang === "zh" ? "zh-CN" : undefined);
 
 const ZH: Record<string, string> = {
+  // history: adding sets afterwards, logging a past workout
+  "Add set": "添加一组", "Warm-up set": "热身组", "No sets were logged yet. Add them below.": "还没有记录任何一组。可以在下面添加。",
+  "Log a past workout": "补记一次训练", "For a workout you did but didn't log. You can add the sets next.": "补记一次做过但没有记录的训练。接下来可以添加每一组。",
+  Next: "下一个", Date: "日期", "Start time": "开始时间",
+  "Pick a date and a start time.": "请选择日期和开始时间。", "That time hasn't happened yet. Pick today or an earlier day.": "这个时间还没到。请选择今天或更早的日期。",
   // navigation and home
   Today: "今天", History: "记录", Routines: "训练计划", Setup: "设置", Workout: "训练",
   "In progress": "进行中", "{n} sets logged so far": "已记录 {n} 组", "Resume workout": "继续训练",
