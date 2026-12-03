@@ -123,7 +123,7 @@ const ZH: Record<string, string> = {
   Language: "语言", "Graphite + orange": "石墨 + 橙", "Warm charcoal + clay": "暖炭 + 陶土", "Slate + sage": "石板 + 鼠尾草",
   // how-to
   "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
-  Primary: "主要", "Also works": "辅助", Front: "正面", Back: "背面", Close: "关闭",
+  Primary: "主要", "Also works": "辅助", Front: "正面", Back: "背面", "Body side": "身体正反面", Close: "关闭",
 };
 
 /** Look up UI text; {name} placeholders are filled from params. */

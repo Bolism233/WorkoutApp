@@ -328,3 +328,30 @@ button.preset:active { transform: scale(.98); }
 .savebar .in { pointer-events: auto; max-width: 536px; margin: 0 auto; background: var(--deep); border: 1px solid var(--line2); border-radius: 16px; padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 8px; }
 .savebar .msg { flex: 1; font-size: 14px; color: var(--t2, var(--t1)); }
 .page.resting .savebar { bottom: calc(144px + var(--safe-b)); }
+
+/* home: exercise list beside a tappable body */
+.nm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; align-items: start; margin-bottom: 16px; }
+.nm-grid .preview { margin: 0; gap: 2px; }
+.nm-row { appearance: none; width: 100%; display: flex; gap: 10px; align-items: baseline; text-align: left; min-height: 44px; padding: 8px 8px 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--t2); cursor: pointer; transition: opacity 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out, transform 120ms var(--ease); }
+.nm-row:active { transform: scale(.98); }
+.nm-row > .fig { color: var(--t3); font-size: 13px; min-width: 18px; }
+.nm-row.on { background: var(--raised); border-color: var(--line2); color: var(--t1); }
+.nm-row.p { color: var(--t1); box-shadow: inset 3px 0 0 var(--acc); }
+.nm-row.s { color: var(--t1); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--acc) 35%, transparent); }
+.nm-row.dim { opacity: .4; }
+.nm-body { display: grid; justify-items: center; gap: 6px; }
+.nm-body .mmap { width: 120px; }
+.nm-body .mmap svg { max-width: none; }
+.seg.mini { width: 100%; padding: 2px; gap: 2px; border-radius: 10px; }
+.seg.mini .seg-opt { font-size: 13px; padding: 0; border-radius: 8px; }
+.nm-cap { margin: 0; min-height: 32px; font-size: 12px; line-height: 16px; color: var(--t2); text-align: center; overflow-wrap: anywhere; }
+.mm { transition: fill 180ms ease-out, stroke 180ms ease-out; }
+.mm.l1 { fill: color-mix(in srgb, var(--acc) 25%, color-mix(in srgb, var(--raised) 70%, var(--t3) 30%)); }
+.mm.l2 { fill: color-mix(in srgb, var(--acc) 45%, color-mix(in srgb, var(--raised) 70%, var(--t3) 30%)); }
+.mm.l3 { fill: color-mix(in srgb, var(--acc) 70%, color-mix(in srgb, var(--raised) 70%, var(--t3) 30%)); }
+.mm.l4 { fill: var(--acc); }
+.mm-ring { fill: none; stroke: var(--t1); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.mm-hit { fill: transparent; stroke: transparent; stroke-width: 8; stroke-linejoin: round; pointer-events: all; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: fill 120ms ease-out; }
+.mm-hit:active { fill: color-mix(in srgb, var(--t1) 18%, transparent); }
+.mm-hit:focus-visible { stroke: var(--t1); stroke-width: 1.5; }
+.nm-row .nm-name { color: inherit; font-size: inherit; min-width: 0; }

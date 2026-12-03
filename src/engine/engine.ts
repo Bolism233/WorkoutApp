@@ -2,7 +2,7 @@ import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
-import type { Block, Clock, Exercise, LoadValue, Routine, SetLog, Settings, State, Store, Workout } from "./types";
+import type { Block, Clock, Exercise, LoadValue, Muscle, Routine, SetLog, Settings, State, Store, Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
 
@@ -169,8 +169,26 @@ export function createEngine(store: Store, clock: Clock) {
     home() {
       const w = current();
       const next = nextRoutine();
+      // per-exercise muscles in list order; each set counts 1 for a primary muscle, 0.5 for a secondary one
+      const exercises = next.blocks.flatMap((b) =>
+        b.exerciseIds.map((id) => {
+          const e = exercise(id);
+          return { id: e.id, name: e.name, sets: e.sets, primary: [...(e.muscles?.primary ?? [])], secondary: [...(e.muscles?.secondary ?? [])] };
+        }),
+      );
+      const muscleLoad: Partial<Record<Muscle, number>> = {};
+      for (const e of exercises) {
+        for (const m of e.primary) muscleLoad[m] = (muscleLoad[m] ?? 0) + e.sets;
+        for (const m of e.secondary) muscleLoad[m] = (muscleLoad[m] ?? 0) + e.sets * 0.5;
+      }
       return {
-        next: { id: next.id, name: next.name, preview: next.blocks.flatMap((b) => b.exerciseIds.map((id) => exercise(id).name)) },
+        next: {
+          id: next.id,
+          name: next.name,
+          preview: next.blocks.flatMap((b) => b.exerciseIds.map((id) => exercise(id).name)),
+          exercises,
+          muscleLoad,
+        },
         inProgress: w ? { routineName: routine(w.routineId).name, setsLogged: w.sets.length } : null,
       };
     },

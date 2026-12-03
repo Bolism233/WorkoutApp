@@ -49,37 +49,78 @@ const BACK: Part[] = [
   { m: "calves", d: "M81 300 Q79 318 83 336 Q89 342 93 334 Q95 316 87 300 Z" },
 ];
 
-function Half({ parts, cls }: { parts: Part[]; cls: (m: Muscle) => string }) {
+export type Side = "front" | "back";
+export const SIDE_MUSCLES: Record<Side, Set<Muscle>> = {
+  front: new Set(FRONT.map((p) => p.m)),
+  back: new Set(BACK.map((p) => p.m)),
+};
+
+type BodyProps = {
+  parts: Part[];
+  /** class for each muscle's shape, e.g. "mm p" */
+  cls: (m: Muscle) => string;
+  label: string;
+  /** muscle drawn with an outline ring */
+  selected?: Muscle | null;
+  /** when given, muscles that `tappable` allows get an enlarged invisible hit area */
+  onTap?: (m: Muscle) => void;
+  tappable?: (m: Muscle) => boolean;
+  caption?: boolean;
+};
+
+function Half({ parts, cls, selected, onTap, tappable, mirror }: Omit<BodyProps, "label" | "caption"> & { mirror: boolean }) {
+  const hits = onTap ? parts.filter((p) => !tappable || tappable(p.m)) : [];
   return (
     <>
       <path class="sil" d={OUTLINE} />
       {parts.map((p, i) => <path key={i} class={cls(p.m)} d={p.d} />)}
+      {selected && parts.filter((p) => p.m === selected).map((p, i) => <path key={`r${i}`} class="mm-ring" d={p.d} />)}
+      {hits.map((p, i) => (
+        <path
+          key={`h${i}`}
+          class="mm-hit"
+          d={p.d}
+          onClick={(e) => { e.stopPropagation(); onTap!(p.m); }}
+          {...(mirror
+            ? { "aria-hidden": true }
+            : {
+                role: "button",
+                tabIndex: 0,
+                "aria-label": muscleName(p.m),
+                "aria-pressed": selected === p.m,
+                onKeyDown: (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap!(p.m); } },
+              })}
+        />
+      ))}
     </>
   );
 }
 
-function Body({ parts, primary, secondary, label }: { parts: Part[]; primary: Muscle[]; secondary: Muscle[]; label: string }) {
-  const cls = (m: Muscle) => (primary.includes(m) ? "mm p" : secondary.includes(m) ? "mm s" : "mm");
+export function Body({ parts, cls, label, selected, onTap, tappable, caption = true }: BodyProps) {
+  const props = { parts, cls, selected, onTap, tappable };
   return (
     <figure class="mmap">
-      <svg viewBox="24 0 152 402" role="img" aria-label={`${label} view`}>
+      <svg viewBox="24 0 152 402" role={onTap ? "group" : "img"} aria-label={`${label} view`}>
         <ellipse class="sil" cx="100" cy="27" rx="16" ry="23" />
-        <Half parts={parts} cls={cls} />
+        <Half {...props} mirror={false} />
         <g transform="translate(200 0) scale(-1 1)">
-          <Half parts={parts} cls={cls} />
+          <Half {...props} mirror />
         </g>
       </svg>
-      <figcaption>{label}</figcaption>
+      {caption && <figcaption>{label}</figcaption>}
     </figure>
   );
 }
 
+export const PARTS: Record<Side, Part[]> = { front: FRONT, back: BACK };
+
 export function MuscleMap({ primary, secondary }: { primary: Muscle[]; secondary: Muscle[] }) {
+  const cls = (m: Muscle) => (primary.includes(m) ? "mm p" : secondary.includes(m) ? "mm s" : "mm");
   return (
     <div class="mmaps">
       <div class="mm-bodies">
-        <Body parts={FRONT} primary={primary} secondary={secondary} label={t("Front")} />
-        <Body parts={BACK} primary={primary} secondary={secondary} label={t("Back")} />
+        <Body parts={FRONT} cls={cls} label={t("Front")} />
+        <Body parts={BACK} cls={cls} label={t("Back")} />
       </div>
       <div class="mm-legend">
         <div><span class="key p" />{t("Primary")}<b>{primary.map(muscleName).join(", ")}</b></div>

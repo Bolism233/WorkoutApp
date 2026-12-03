@@ -6,6 +6,7 @@ import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
 import { ladderFor, stepIndex } from "../engine/ladder";
 import { MUSCLES, type Exercise, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { HowTo } from "./howto";
+import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
@@ -34,11 +35,7 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
         <div class="card next">
           <span class="label">{t("Next in your rotation")}</span>
           <h2>{nameText(h.next.name)}</h2>
-          <ol class="preview">
-            {h.next.preview.map((n, i) => <li key={n}><span class="fig">{i + 1}</span>{nameText(n)}</li>)}
-          </ol>
-          <button class="btn primary big" onClick={() => run(() => { engine.startWorkout(); go("workout"); })}>{t("Start workout")}</button>
-          <button class="btn ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => setPickOther(true)}>{t("Do a different routine")}</button>
+          <NextMap next={h.next} onStart={() => run(() => { engine.startWorkout(); go("workout"); })} onOther={() => setPickOther(true)} />
         </div>
       )}
       {recent.length > 0 && (
