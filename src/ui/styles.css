@@ -322,3 +322,9 @@ button.preset:active { transform: scale(.98); }
 .preset-list { color: var(--t3); font-size: 13px; }
 .preset.blank { cursor: default; gap: 8px; }
 @media (hover: hover) and (pointer: fine) { button.preset:hover { border-color: var(--line2); } }
+
+.savebar-room { height: 72px; }
+.savebar { position: fixed; left: 0; right: 0; bottom: calc(64px + var(--safe-b)); z-index: 6; padding: 0 12px; pointer-events: none; }
+.savebar .in { pointer-events: auto; max-width: 536px; margin: 0 auto; background: var(--deep); border: 1px solid var(--line2); border-radius: 16px; padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 8px; }
+.savebar .msg { flex: 1; font-size: 14px; color: var(--t2, var(--t1)); }
+.page.resting .savebar { bottom: calc(144px + var(--safe-b)); }

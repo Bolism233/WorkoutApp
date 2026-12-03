@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BackupError, decodeBackup, encodeBackup } from "../engine/backup";
 import type { Engine } from "../engine/engine";
+import * as edit from "../engine/routineEdit";
+import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
 import { ladderFor, stepIndex } from "../engine/ladder";
-import { MUSCLES, type Exercise, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
+import { MUSCLES, type Exercise, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { HowTo } from "./howto";
+import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
@@ -408,14 +411,33 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
 }
 
 function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; id: string; onBack: () => void }) {
-  const r = engine.routines().find((x) => x.id === id)!;
-  const [sheet, setSheet] = useState<null | "add" | "rename" | "warmup" | "new" | { edit: string } | { howto: string }>(null);
+  const saved = engine.routines().find((x) => x.id === id)!;
+  // The draft holds the user's changes until Save; null means "nothing changed, show the saved routine".
+  const [draft, setDraft] = useState<Routine | null>(null);
+  const r = draft ?? saved;
+  const dirty = !!draft && !sameContent(draft, saved);
+  const [sheet, setSheet] = useState<null | "add" | "rename" | "warmup" | "new" | "delete" | { edit: string } | { howto: string }>(null);
+  const [leaving, setLeaving] = useState<null | (() => void)>(null);
   const [text, setText] = useState("");
   const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
+  const change = (fn: (x: Routine) => Routine) => setDraft((d) => fn(d ?? saved));
+  const save = () => {
+    if (!draft) return;
+    run(() => engine.saveRoutine(id, draft));
+    setDraft(null);
+  };
+  // The leave guard always sees the latest values.
+  const live = useRef({ dirty, setLeaving });
+  live.current = { dirty, setLeaving };
+  useEffect(() => registerLeaveGuard((proceed) => {
+    if (!live.current.dirty) return false;
+    live.current.setLeaving(() => proceed);
+    return true;
+  }), []);
   return (
     <div class="subpage" ref={ref}>
       <div class="head">
-        <button class="icon-btn" onClick={onBack} aria-label={t("Previous")}><Icon name="back" /></button>
+        <button class="icon-btn" onClick={() => guardLeave(onBack)} aria-label={t("Previous")}><Icon name="back" /></button>
         <h1 style={{ flex: 1 }}>{nameText(r.name)}</h1>
         <button class="btn sm" onClick={() => { setText(r.name); setSheet("rename"); }}>{t("Rename")}</button>
       </div>
@@ -431,18 +453,18 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
                     <span style={{ textAlign: "left" }}>{exName(ex)}<br /><span class="muted fig">{t("{a} × {b}–{c}{u} · rest {r} s", { a: ex.sets, b: ex.min, c: ex.max, u: ex.measure === "time" ? ` ${t("s")}` : "", r: ex.restSec })}</span></span>
                   </button>
                   <button class="howto-btn" onClick={() => setSheet({ howto: exId })}>{t("How to")}</button>
-                  <button class="btn ghost sm" onClick={() => run(() => engine.removeFromRoutine(id, exId))}>{t("Remove")}</button>
+                  <button class="btn ghost sm" onClick={() => change((x) => edit.removeExercise(x, exId))}>{t("Remove")}</button>
                 </div>
               </div>
             );
           })}
           <div class="blk-ctl">
-            <button class="btn" aria-label={t("Move up")} disabled={bi === 0} onClick={() => run(() => engine.moveBlock(id, bi, -1))}><Icon name="up" /></button>
-            <button class="btn" aria-label={t("Move down")} disabled={bi === r.blocks.length - 1} onClick={() => run(() => engine.moveBlock(id, bi, 1))}><Icon name="down" /></button>
+            <button class="btn" aria-label={t("Move up")} disabled={bi === 0} onClick={() => change((x) => edit.moveBlock(x, bi, -1))}><Icon name="up" /></button>
+            <button class="btn" aria-label={t("Move down")} disabled={bi === r.blocks.length - 1} onClick={() => change((x) => edit.moveBlock(x, bi, 1))}><Icon name="down" /></button>
             {b.exerciseIds.length > 1 ? (
-              <button class="btn" onClick={() => run(() => engine.ungroup(id, bi))}>{t("Split superset")}</button>
+              <button class="btn" onClick={() => change((x) => edit.ungroup(x, bi))}>{t("Split superset")}</button>
             ) : (
-              bi < r.blocks.length - 1 && b.exerciseIds.length + r.blocks[bi + 1]!.exerciseIds.length <= 3 && <button class="btn" onClick={() => run(() => engine.groupWithNext(id, bi))}>{t("Superset with next")}</button>
+              bi < r.blocks.length - 1 && b.exerciseIds.length + r.blocks[bi + 1]!.exerciseIds.length <= MAX_SUPERSET && <button class="btn" onClick={() => change((x) => edit.groupWithNext(x, bi))}>{t("Superset with next")}</button>
             )}
           </div>
         </div>
@@ -450,35 +472,69 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
       <button class="btn" onClick={() => setSheet("add")}><Icon name="plus" /> {t("Add exercise")}</button>
       <button class="btn" onClick={() => { setText(r.warmup.map(warmupText).join("\n")); setSheet("warmup"); }}>{t("Edit warm-up checklist")}</button>
       {engine.routines().length > 1 && (
-        <button class="btn ghost danger" onClick={() => run(() => { engine.deleteRoutine(id); onBack(); })}>{t("Delete routine")}</button>
+        <button class="btn ghost danger" onClick={() => setSheet("delete")}>{t("Delete routine")}</button>
       )}
+      {dirty && <div class="savebar-room" aria-hidden="true" />}
+      {dirty && <SaveBar onSave={save} onDiscard={() => setDraft(null)} />}
 
       {sheet === "rename" && (
         <Sheet title={t("Rename")} onClose={() => setSheet(null)}>
           <input class="input" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} enterkeyhint="done" />
-          <SheetAction class="btn primary big" disabled={!text.trim()} act={() => run(() => engine.renameRoutine(id, text.trim()))}>{t("Save")}</SheetAction>
+          <SheetAction class="btn primary big" disabled={!text.trim()} act={() => change((x) => edit.rename(x, text.trim()))}>{t("Save")}</SheetAction>
         </Sheet>
       )}
       {sheet === "warmup" && (
         <Sheet title={t("Warm-up checklist")} onClose={() => setSheet(null)}>
           <p class="sub">{t("One item per line.")}</p>
           <textarea class="input" value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
-          <SheetAction class="btn primary big" act={() => run(() => engine.setWarmup(id, text.split("\n").map(warmupStored)))}>{t("Save")}</SheetAction>
+          <SheetAction class="btn primary big" act={() => change((x) => edit.setWarmup(x, text.split("\n").map(warmupStored)))}>{t("Save")}</SheetAction>
         </Sheet>
       )}
       {sheet === "add" && (
         <Sheet title={t("Add exercise")} onClose={() => setSheet(null)}>
           <button class="pick" onClick={() => setSheet("new")}><span><Icon name="plus" /> {t("New exercise")}</span></button>
           {engine.exercises().map((e) => (
-            <SheetAction class="pick" key={e.id} act={() => run(() => engine.addToRoutine(id, e.id))}>
+            <SheetAction class="pick" key={e.id} act={() => change((x) => edit.addExercise(x, e.id))}>
               {exName(e)}<small>{kindName(e.loadKind)}</small>
             </SheetAction>
           ))}
         </Sheet>
       )}
-      {sheet === "new" && <ExerciseForm engine={engine} run={run} onClose={() => setSheet(null)} onCreated={(exId) => run(() => engine.addToRoutine(id, exId))} />}
+      {sheet === "delete" && (
+        <Sheet title={t("Delete this routine?")} onClose={() => setSheet(null)}>
+          <p class="sub">{t("Its past workouts stay in History.")}</p>
+          <SheetAction class="btn big danger" act={() => { run(() => engine.deleteRoutine(id)); setDraft(null); onBack(); }}>{t("Delete routine")}</SheetAction>
+          <SheetAction class="btn big" act={() => {}}>{t("Keep it")}</SheetAction>
+        </Sheet>
+      )}
+      {leaving && (
+        <Sheet title={t("Save changes?")} onClose={() => setLeaving(null)}>
+          <p class="sub">{t("You changed this routine but haven't saved it.")}</p>
+          <SheetAction class="btn primary big" act={() => { const go = leaving; save(); go(); }}>{t("Save")}</SheetAction>
+          <SheetAction class="btn big danger" act={() => { const go = leaving; setDraft(null); go(); }}>{t("Discard")}</SheetAction>
+          <SheetAction class="btn big" act={() => {}}>{t("Keep editing")}</SheetAction>
+        </Sheet>
+      )}
+      {sheet === "new" && <ExerciseForm engine={engine} run={run} onClose={() => setSheet(null)} onCreated={(exId) => change((x) => edit.addExercise(x, exId))} />}
       {sheet && typeof sheet === "object" && "howto" in sheet && <HowTo ex={engine.exercise(sheet.howto)} onClose={() => setSheet(null)} />}
       {sheet && typeof sheet === "object" && "edit" in sheet && <ExerciseForm engine={engine} run={run} exercise={engine.exercise(sheet.edit)} onClose={() => setSheet(null)} />}
+    </div>
+  );
+}
+
+/** The bar that appears while a routine has unsaved changes, above the bottom tabs. */
+function SaveBar({ onSave, onDiscard }: { onSave: () => void; onDiscard: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: reducedMotion() ? 120 : 220, easing: EASE.out });
+  }, []);
+  return (
+    <div class="savebar" ref={ref} role="region" aria-label={t("Unsaved changes")}>
+      <div class="in">
+        <span class="msg">{t("Unsaved changes")}</span>
+        <button class="btn sm" onClick={onDiscard}>{t("Discard")}</button>
+        <button class="btn sm primary" onClick={onSave}>{t("Save")}</button>
+      </div>
     </div>
   );
 }

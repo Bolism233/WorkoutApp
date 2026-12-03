@@ -2,6 +2,7 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createEngine, type Summary } from "../engine/engine";
 import { createSyncedStore } from "../engine/sync";
+import { guardLeave } from "./leave";
 import { Icon } from "./parts";
 import { setLang, t as tr } from "./i18n";
 import { EASE, reducedMotion, useEnter } from "./motion";
@@ -62,6 +63,7 @@ function App() {
   const [now, setNow] = useState(Date.now());
   const [syncStatus, setSyncStatus] = useState<string>("pending");
   const buzzed = useRef(false);
+  const prevHash = useRef(location.hash);
 
   const refresh = () => setV((v) => v + 1);
   const run = (fn: () => void) => {
@@ -72,12 +74,23 @@ function App() {
     }
   };
   const go = (h: string) => {
+    prevHash.current = `#${h}`;
     if (location.hash !== `#${h}`) location.hash = h;
     setRoute(h);
   };
 
   useEffect(() => {
-    const onHash = () => setRoute(readHash());
+    const onHash = () => {
+      const next = location.hash;
+      if (next === prevHash.current) return;
+      // A screen with unsaved work may hold the move back; put the old address back without adding history.
+      const held = guardLeave(() => {
+        prevHash.current = next;
+        history.replaceState(null, "", next || "#today");
+        setRoute(readHash());
+      });
+      if (held) history.replaceState(null, "", prevHash.current || "#today");
+    };
     addEventListener("hashchange", onHash);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") run(() => engine.checkIdle());
@@ -180,7 +193,13 @@ function App() {
       <div class="tabs">
         <nav>
           {TABS.map(([k, n]) => (
-            <a key={k} href={`#${k === "today" && inWorkout ? "workout" : k}`} aria-current={tabFor === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); setSummary(null); go(k === "today" && inWorkout ? "workout" : k); }}>
+            <a key={k} href={`#${k === "today" && inWorkout ? "workout" : k}`} aria-current={tabFor === k ? "page" : undefined} onClick={(e) => {
+              e.preventDefault();
+              const target = k === "today" && inWorkout ? "workout" : k;
+              const move = () => { setSummary(null); go(target); };
+              if (target === r) move();
+              else guardLeave(move);
+            }}>
               <Icon name={k} />
               {tr(k === "today" && inWorkout ? "Workout" : n)}
             </a>

@@ -1,5 +1,6 @@
 import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
+import * as edit from "./routineEdit";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
 import type { Block, Clock, Exercise, LoadValue, Routine, SetLog, Settings, State, Store, Workout } from "./types";
 
@@ -449,7 +450,7 @@ export function createEngine(store: Store, clock: Clock) {
     },
 
     renameRoutine(id: string, name: string) {
-      routine(id).name = name;
+      Object.assign(routine(id), edit.rename(routine(id), name));
       save();
     },
 
@@ -468,45 +469,50 @@ export function createEngine(store: Store, clock: Clock) {
     },
 
     setWarmup(id: string, items: string[]) {
-      routine(id).warmup = items.filter((s) => s.trim());
+      Object.assign(routine(id), edit.setWarmup(routine(id), items));
       save();
     },
 
     addToRoutine(routineId: string, exerciseId: string) {
       exercise(exerciseId);
-      routine(routineId).blocks.push({ exerciseIds: [exerciseId] });
+      Object.assign(routine(routineId), edit.addExercise(routine(routineId), exerciseId));
       save();
     },
 
     removeFromRoutine(routineId: string, exerciseId: string) {
-      const r = routine(routineId);
-      r.blocks = r.blocks.map((b) => ({ exerciseIds: b.exerciseIds.filter((id) => id !== exerciseId) })).filter((b) => b.exerciseIds.length);
+      Object.assign(routine(routineId), edit.removeExercise(routine(routineId), exerciseId));
       save();
     },
 
     moveBlock(routineId: string, index: number, dir: -1 | 1) {
-      const b = routine(routineId).blocks;
-      const j = index + dir;
-      if (index < 0 || j < 0 || index >= b.length || j >= b.length) return;
-      [b[index], b[j]] = [b[j]!, b[index]!];
+      Object.assign(routine(routineId), edit.moveBlock(routine(routineId), index, dir));
       save();
     },
 
     /** Merge a block with the one after it into a superset, if the result has at most 3 exercises. */
     groupWithNext(routineId: string, index: number) {
-      const b = routine(routineId).blocks;
-      const a = b[index];
-      const n = b[index + 1];
-      if (!a || !n || a.exerciseIds.length + n.exerciseIds.length > 3) return;
-      b.splice(index, 2, { exerciseIds: [...a.exerciseIds, ...n.exerciseIds] });
+      Object.assign(routine(routineId), edit.groupWithNext(routine(routineId), index));
       save();
     },
 
     ungroup(routineId: string, index: number) {
-      const b = routine(routineId).blocks;
-      const a = b[index];
-      if (!a || a.exerciseIds.length < 2) return;
-      b.splice(index, 1, ...a.exerciseIds.map((id) => ({ exerciseIds: [id] })));
+      Object.assign(routine(routineId), edit.ungroup(routine(routineId), index));
+      save();
+    },
+
+    /** Replace a routine's name, exercises and warm-up in one save (the editor's draft). */
+    saveRoutine(id: string, draft: { name: string; blocks: Block[]; warmup: string[] }) {
+      const r = routine(id);
+      const name = draft.name.trim();
+      if (!name) throw new Error("A routine needs a name");
+      for (const b of draft.blocks) {
+        if (!b.exerciseIds.length) throw new Error("A block can't be empty");
+        if (b.exerciseIds.length > edit.MAX_SUPERSET) throw new Error(`A superset holds at most ${edit.MAX_SUPERSET} exercises`);
+        for (const e of b.exerciseIds) exercise(e);
+      }
+      r.name = name;
+      r.blocks = draft.blocks.map((b) => ({ exerciseIds: [...b.exerciseIds] }));
+      r.warmup = draft.warmup.filter((s) => s.trim());
       save();
     },
 
