@@ -35,11 +35,15 @@ const ZH: Record<string, string> = {
   "Pick a date and a start time.": "请选择日期和开始时间。", "That time hasn't happened yet. Pick today or an earlier day.": "这个时间还没到。请选择今天或更早的日期。",
   // backup
   Backup: "备份", "Copy a backup and keep it somewhere safe, like a note or an email to yourself.": "复制备份，并存放在安全的地方，比如备忘录或发给自己的邮件。",
-  "Copy backup": "复制备份", Copied: "已复制", "Select the text and copy it": "选中这段文字并复制", "Restore from backup": "从备份恢复",
+  "Copy backup": "复制备份", "Restore from backup": "从备份恢复",
   "Paste your backup here": "在这里粘贴备份", Restore: "恢复", "Backup restored": "备份已恢复", "Restore this backup?": "恢复这个备份？",
   "From {d} · {n} workouts, {r} routines": "来自 {d} · {n} 次训练，{r} 个训练计划",
   "Your routines, exercises and settings are replaced by the backup's. Workouts in the backup come back; workouts added since are kept.": "你的训练计划、动作和设置会被备份里的替换。备份里的训练会恢复；之后新增的训练会保留。",
-  "That doesn't look like a backup. Paste the whole text you copied.": "这看起来不是备份。请粘贴你复制的完整文字。",
+  "Copied {kb} KB. If pasting doesn't work, press and hold in the box, choose Select all, then Copy.": "已复制 {kb} KB。如果粘贴不成功，请在框内长按，选择“全选”，再点“复制”。",
+  "Your phone didn't allow copying. Press and hold in the box, choose Select all, then Copy.": "手机不允许自动复制。请在框内长按，选择“全选”，再点“复制”。",
+  "Only part of the backup was pasted. Copy it again and paste the whole text.": "只粘贴了备份的一部分。请重新复制，并粘贴完整的文字。",
+  "Nothing was pasted.": "没有粘贴任何内容。",
+  "That doesn't look like a backup. It starts with: {start}": "这看起来不是备份。它的开头是：{start}",
   "That isn't a backup from this app.": "这不是本应用的备份。", "This backup is missing some data.": "这个备份缺少部分数据。",
   "Finish the workout in progress first": "请先结束正在进行的训练",
   // navigation and home

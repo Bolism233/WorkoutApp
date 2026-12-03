@@ -12,4 +12,6 @@
 - [x] Junk text is rejected with a plain message; restore refuses while a workout is in progress (tested)
 - [ ] Phone check
 
+**Format change (2026-12-03):** a phone test failed with "That doesn't look like a backup" after Copy then Paste. Copy may not have reached the clipboard in the Claude app frame, or the paste was changed (cut short, curly quotes, line breaks). Backups are now `WKBK1:` + base64 of the JSON + `:` + an 8-character checksum, so quotes and line breaks cannot damage them and a cut-off paste is detected ("Only part of the backup was pasted"). Restore ignores whitespace and any text around the backup, and still accepts the old raw-JSON format. "Copy backup" now always shows the text in a box to select and copy by hand, and says whether the automatic copy worked.
+
 Spec: `.scratch/workout-app-v1/spec.md`

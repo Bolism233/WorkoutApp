@@ -57,17 +57,86 @@ function newId(now: number): string {
   return `${now.toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function parseBackup(text: string) {
-  let data: any;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error("That doesn't look like a backup. Paste the whole text you copied.");
+/** An error whose English text doubles as the translation key; the UI shows t(key, params). */
+export class BackupError extends Error {
+  key: string;
+  params: Record<string, string | number>;
+  constructor(key: string, params: Record<string, string | number> = {}) {
+    super(key.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`)));
+    this.name = "BackupError";
+    this.key = key;
+    this.params = params;
   }
-  if (!data || data.app !== "workout-app") throw new Error("That isn't a backup from this app.");
+}
+
+const BACKUP_PREFIX = "WKBK1:";
+
+function fnv1a(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function fromBase64(b64: string): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+const PARTIAL = "Only part of the backup was pasted. Copy it again and paste the whole text.";
+
+function notABackup(text: string): BackupError {
+  const t = text.trim();
+  return new BackupError("That doesn't look like a backup. It starts with: {start}", { start: t.length > 30 ? t.slice(0, 30) + "…" : t });
+}
+
+function readBackupData(text: string): any {
+  if (!text.trim()) throw new BackupError("Nothing was pasted.");
+  const squeezed = text.replace(/[\s\u00a0\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, "");
+  const at = squeezed.indexOf(BACKUP_PREFIX);
+  if (at >= 0) {
+    const m = /^([A-Za-z0-9+/=]*):([0-9a-f]{8})/.exec(squeezed.slice(at + BACKUP_PREFIX.length));
+    const body = m?.[1] ?? "";
+    if (!m || fnv1a(body) !== m[2]) throw new BackupError(PARTIAL);
+    try {
+      return JSON.parse(fromBase64(body));
+    } catch {
+      throw notABackup(text);
+    }
+  }
+  // Older backups: plain JSON text.
+  const first = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  if (first < 0 || last < first) throw notABackup(text);
+  const raw = text.slice(first, last + 1).replace(/[\r\n]/g, "");
+  try {
+    return JSON.parse(raw);
+  } catch {
+    try {
+      return JSON.parse(raw.replace(/[\u201c\u201d\u201e\u2033]/g, '"'));
+    } catch {
+      throw notABackup(text);
+    }
+  }
+}
+
+function parseBackup(text: string) {
+  const data: any = readBackupData(text);
+  if (!data || data.app !== "workout-app") throw new BackupError("That isn't a backup from this app.");
   const s = data.state;
   if (!s || !Array.isArray(s.workouts) || !Array.isArray(s.routines) || !s.exercises || typeof s.exercises !== "object" || Array.isArray(s.exercises) || !s.equipment || !s.settings) {
-    throw new Error("This backup is missing some data.");
+    throw new BackupError("This backup is missing some data.");
   }
   return {
     workouts: (s.workouts as Workout[]).filter((w) => !w.deleted).length,
@@ -533,7 +602,9 @@ export function createEngine(store: Store, clock: Clock) {
 
     /** The whole state as text the user can keep somewhere safe. */
     exportBackup(): string {
-      return JSON.stringify({ app: "workout-app", backupVersion: 1, exportedAt: clock.now(), state });
+      const json = JSON.stringify({ app: "workout-app", backupVersion: 1, exportedAt: clock.now(), state });
+      const b64 = toBase64(json);
+      return `${BACKUP_PREFIX}${b64}:${fnv1a(b64)}`;
     },
 
     /** Check pasted backup text and say what is in it, without changing anything. */

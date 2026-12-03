@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Engine } from "../engine/engine";
+import { BackupError, type Engine } from "../engine/engine";
 import { ladderFor, stepIndex } from "../engine/ladder";
 import { MUSCLES, type Exercise, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { HowTo } from "./howto";
@@ -557,8 +557,7 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
 
 /** Copy the whole app's data as text, or paste a copied backup to bring it back. No files, no pop-ups: the artifact sandbox blocks both. */
 function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ text: string; copied: boolean } | null>(null);
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -568,36 +567,35 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
     setDone(false);
     try {
       await navigator.clipboard.writeText(backup);
-      setManual(null);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setShown({ text: backup, copied: true });
     } catch {
-      setManual(backup);
+      setShown({ text: backup, copied: false });
     }
   };
+  const fail = (e: unknown) => setError(e instanceof BackupError ? t(e.key, e.params) : e instanceof Error ? t(e.message) : String(e));
   const check = () => {
     setDone(false);
     try {
       setConfirm(engine.readBackup(pasted));
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      fail(e);
     }
   };
   return (
     <div class="card stack">
       <span class="label">{t("Backup")}</span>
       <p class="sub">{t("Copy a backup and keep it somewhere safe, like a note or an email to yourself.")}</p>
-      <button class="btn" onClick={copy}>{copied ? t("Copied") : t("Copy backup")}</button>
-      {manual !== null && (
+      <button class="btn" onClick={copy}>{t("Copy backup")}</button>
+      {shown && (
         <>
-          <p class="sub">{t("Select the text and copy it")}</p>
-          <textarea class="input" readOnly value={manual} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
+          <p class="sub" role="status">{shown.copied ? t("Copied {kb} KB. If pasting doesn't work, press and hold in the box, choose Select all, then Copy.", { kb: Math.max(0.1, Math.round(shown.text.length / 100) / 10) }) : t("Your phone didn't allow copying. Press and hold in the box, choose Select all, then Copy.")}</p>
+          <textarea class="input" readOnly value={shown.text} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
         </>
       )}
       <span class="label" style={{ marginTop: 8 }}>{t("Restore from backup")}</span>
       <textarea class="input" value={pasted} placeholder={t("Paste your backup here")} onInput={(e) => { setPasted((e.target as HTMLTextAreaElement).value); setError(""); }} />
-      {error && <p class="sub" role="alert" style={{ color: "var(--bad)" }}>{t(error)}</p>}
+      {error && <p class="sub" role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
       {done && <p class="sub" role="status">{t("Backup restored")}</p>}
       <button class="btn" disabled={!pasted.trim()} onClick={check}>{t("Restore")}</button>
       {confirm && (
@@ -610,7 +608,7 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
               setPasted("");
               setDone(true);
             } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
+              fail(e);
             }
           }}>{t("Restore")}</SheetAction>
           <SheetAction class="btn big" act={() => {}}>{t("Cancel")}</SheetAction>

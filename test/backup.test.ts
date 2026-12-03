@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { mergeStates } from "../src/engine/sync";
-import { createEngine } from "../src/engine/engine";
+import { BackupError, createEngine } from "../src/engine/engine";
 import { fakeClock, HOUR, logAll, memoryStore, setup } from "./helpers";
 
 function session(engine: ReturnType<typeof setup>["engine"], clock: ReturnType<typeof setup>["clock"], routineId: string, load: number) {
@@ -92,5 +92,85 @@ describe("backup and restore", () => {
     const text = engine.exportBackup();
     engine.startWorkout("A");
     expect(() => engine.restoreBackup(text)).toThrow("Finish the workout in progress first");
+  });
+
+  describe("pasted text that got mangled", () => {
+    const wrap = (text: string, n: number, sep: string) => text.match(new RegExp(`.{1,${n}}`, "gs"))!.join(sep);
+    const fixture = () => {
+      const { engine, clock } = setup();
+      session(engine, clock, "A", 50);
+      return { engine, clock, text: engine.exportBackup() };
+    };
+    const msg = (f: () => unknown) => { try { f(); } catch (e) { return (e as Error).message; } return ""; };
+
+    test("new format starts with WKBK1 and has a checksum", () => {
+      expect(fixture().text).toMatch(/^WKBK1:[A-Za-z0-9+/=]+:[0-9a-f]{8}$/);
+    });
+
+    test("line breaks and spaces every 50 characters, with text around it, still restore", () => {
+      const { clock, engine, text } = fixture();
+      for (const sep of ["\n", " ", "\r\n\t", "\u00a0\u200b"]) {
+        const fresh = createEngine(memoryStore().store, clock);
+        fresh.restoreBackup(`Here is my backup:\n${wrap(text, 50, sep)}\n\nThanks!`);
+        expect(fresh.history()).toEqual(engine.history());
+      }
+    });
+
+    test("non-ASCII names survive", () => {
+      const { engine, clock } = setup();
+      engine.renameRoutine("C", "引体向上 · Pull 💪");
+      const fresh = createEngine(memoryStore().store, clock);
+      fresh.restoreBackup(engine.exportBackup());
+      expect(fresh.routines().find((r) => r.id === "C")!.name).toBe("引体向上 · Pull 💪");
+    });
+
+    test("a large state does not overflow the stack", () => {
+      const { engine, clock } = setup();
+      for (let i = 0; i < 150; i++) session(engine, clock, "A", 50);
+      const text = engine.exportBackup();
+      expect(text.length).toBeGreaterThan(100_000);
+      const fresh = createEngine(memoryStore().store, clock);
+      fresh.restoreBackup(text);
+      expect(fresh.history()).toHaveLength(engine.history().length);
+    });
+
+    test("truncated or corrupted text says only part was pasted", () => {
+      const { engine, text } = fixture();
+      const partial = "Only part of the backup was pasted. Copy it again and paste the whole text.";
+      expect(msg(() => engine.readBackup(text.slice(0, text.length / 2)))).toBe(partial);
+      expect(msg(() => engine.readBackup(text.slice(0, -1)))).toBe(partial);
+      expect(msg(() => engine.readBackup("WKBK1:"))).toBe(partial);
+      const i = 40;
+      const bad = text.slice(0, i) + (text[i] === "A" ? "B" : "A") + text.slice(i + 1);
+      expect(msg(() => engine.readBackup(bad))).toBe(partial);
+      expect(msg(() => engine.readBackup(text.slice(0, i) + "“" + text.slice(i + 1)))).toBe(partial);
+    });
+
+    test("old raw-JSON backups still restore", () => {
+      const { clock, engine } = fixture();
+      const raw = JSON.stringify({ app: "workout-app", backupVersion: 1, exportedAt: clock.now(), state: engine.snapshot() });
+      const cases = [
+        raw,
+        `see below\n${raw}\nbye`,
+        raw.slice(0, 200) + "\n" + raw.slice(200),
+        raw.replace(/"/g, (m, off: number) => (off % 2 ? "”" : "“")),
+      ];
+      for (const c of cases) {
+        const fresh = createEngine(memoryStore().store, clock);
+        fresh.restoreBackup(c);
+        expect(fresh.history()).toEqual(engine.history());
+      }
+    });
+
+    test("empty and junk give specific messages", () => {
+      const { engine } = fixture();
+      expect(msg(() => engine.readBackup("  \n "))).toBe("Nothing was pasted.");
+      expect(msg(() => engine.readBackup("hello this is not a backup at all, really"))).toBe("That doesn't look like a backup. It starts with: hello this is not a backup at …");
+      expect(msg(() => engine.readBackup("short"))).toBe("That doesn't look like a backup. It starts with: short");
+      try { engine.readBackup("short"); } catch (e) {
+        expect(e).toBeInstanceOf(BackupError);
+        expect((e as BackupError).params).toEqual({ start: "short" });
+      }
+    });
   });
 });
