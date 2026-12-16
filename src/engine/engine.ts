@@ -231,6 +231,15 @@ export function createEngine(store: Store, clock: Clock) {
       return w;
     },
 
+    /** Back out of a workout just started, before any set is logged, so another routine can be picked. Kept as a tombstone so it syncs. */
+    cancelWorkout() {
+      const w = requireCurrent();
+      if (w.sets.length) throw new Error("Sets are already logged; finish the workout instead");
+      w.deleted = true;
+      edited(w);
+      save();
+    },
+
     workoutView(): WorkoutView | null {
       const w = current();
       if (!w) return null;

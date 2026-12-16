@@ -53,7 +53,7 @@ const ZH: Record<string, string> = {
   "Next in your rotation": "下一个训练", "Start workout": "开始训练", "Do a different routine": "换一个训练计划",
   Recent: "最近", "Choose a routine": "选择训练计划", "{n} exercises": "{n} 个动作",
   // workout header and flow
-  Previous: "上一个", Finish: "结束", "Warm-up · {a} of {b}": "热身 · {a}/{b}", "Exercise {a} of {b}": "第 {a}/{b} 个动作",
+  Previous: "上一个", "Back to today": "返回今日", Finish: "结束", "Warm-up · {a} of {b}": "热身 · {a}/{b}", "Exercise {a} of {b}": "第 {a}/{b} 个动作",
   "{n} done": "已完成 {n}", "Next · ": "下一个 · ", "Last one": "最后一个", Upcoming: "接下来",
   "Today's workout": "今天的训练", "Warm-up": "热身", Done: "完成", Now: "当前", Superset: "超级组",
   "Tap any exercise to do it now. Skip or swap from the exercise's More button.": "点击任意动作即可现在做。跳过或替换请用动作里的“更多”。",

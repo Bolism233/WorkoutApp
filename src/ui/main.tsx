@@ -158,7 +158,7 @@ function App() {
   let page;
   const r = route === "workout" && !inWorkout && !summary ? "today" : route;
   if (summary) page = <SummaryScreen s={summary} onDone={() => { setSummary(null); go("today"); }} />;
-  else if (r === "workout") page = <WorkoutScreen engine={engine} run={run} rest={rest ? { left, total: rest.total, nudge, skip: closeRest } : null} onRest={startRest} onFinished={(s) => { setRest(null); setSummary(s); }} />;
+  else if (r === "workout") page = <WorkoutScreen engine={engine} run={run} rest={rest ? { left, total: rest.total, nudge, skip: closeRest } : null} onRest={startRest} onFinished={(s) => { setRest(null); setSummary(s); }} onCancel={() => go("today")} />;
   else if (r === "history") page = <History engine={engine} run={run} />;
   else if (r === "routines") page = <Routines engine={engine} run={run} />;
   else if (r === "setup") page = <Setup engine={engine} run={run} syncStatus={syncStatus} />;
