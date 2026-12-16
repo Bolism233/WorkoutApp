@@ -5,6 +5,7 @@ import * as edit from "../engine/routineEdit";
 import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
 import { ladderFor, stepIndex } from "../engine/ladder";
 import { MUSCLES, type Exercise, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
+import { ExercisePicker } from "./picker";
 import { HowTo } from "./howto";
 import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
@@ -162,11 +163,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
       {adding && <AddSetSheet engine={engine} run={run} workoutId={id} exerciseId={adding} onClose={() => setAdding(null)} />}
       {pickExercise && (
         <Sheet title={t("Add exercise")} onClose={() => setPickExercise(false)}>
-          {engine.exercises().map((e) => (
-            <SheetAction class="pick" key={e.id} act={() => setAdding(e.id)}>
-              {exName(e)}<small>{kindName(e.loadKind)}</small>
-            </SheetAction>
-          ))}
+          <ExercisePicker engine={engine} run={run} onPick={setAdding} />
         </Sheet>
       )}
       {confirmDelete && (
@@ -491,11 +488,7 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
       {sheet === "add" && (
         <Sheet title={t("Add exercise")} onClose={() => setSheet(null)}>
           <button class="pick" onClick={() => setSheet("new")}><span><Icon name="plus" /> {t("New exercise")}</span></button>
-          {engine.exercises().map((e) => (
-            <SheetAction class="pick" key={e.id} act={() => change((x) => edit.addExercise(x, e.id))}>
-              {exName(e)}<small>{kindName(e.loadKind)}</small>
-            </SheetAction>
-          ))}
+          <ExercisePicker engine={engine} run={run} onPick={(exId) => change((x) => edit.addExercise(x, exId))} />
         </Sheet>
       )}
       {sheet === "delete" && (

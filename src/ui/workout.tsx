@@ -3,6 +3,7 @@ import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engin
 import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
 import type { SetLog } from "../engine/types";
 import { MOVES, MoveFigure, warmupMove } from "./figure";
+import { ExercisePicker } from "./picker";
 import { HowTo } from "./howto";
 import { EASE, reducedMotion, tick, useEnter } from "./motion";
 import { BigLoad, Icon, Sheet, SheetAction, Stepper, fmtUnit, setText } from "./parts";
@@ -457,11 +458,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
       )}
       {more === "swap" && (
         <Sheet title={t("Swap for today")} onClose={() => setMore(null)}>
-          {engine.exercises().filter((o) => o.id !== ex.id).map((o) => (
-            <SheetAction class="pick" key={o.id} act={() => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, o.id))}>
-              {exName(o)}<small>{kindName(o.loadKind)}</small>
-            </SheetAction>
-          ))}
+          <ExercisePicker engine={engine} run={run} exclude={ex.id} onPick={(id) => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, id))} />
         </Sheet>
       )}
       {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}

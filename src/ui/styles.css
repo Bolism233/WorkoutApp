@@ -47,7 +47,7 @@ h1, h2, h3, p { margin: 0; }
 .btn[disabled] { opacity: .45; }
 .icon-btn { appearance: none; border: 1px solid var(--line2); background: var(--raised); border-radius: 10px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 120ms var(--ease); }
 .icon-btn:active { transform: scale(.97); }
-.icon-btn svg, .btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg, .btn svg, .pick svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* bottom tabs */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--deep) 92%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: var(--safe-b); z-index: 5; }
@@ -134,7 +134,7 @@ h1, h2, h3, p { margin: 0; }
 .scrim { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .scrim-bg { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
 .sheet { position: relative; }
-.sheet { width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + var(--safe-b)); display: grid; gap: 12px; will-change: transform; touch-action: pan-y; }
+.sheet { width: 100%; max-width: 560px; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + var(--safe-b)); display: grid; gap: 12px; align-content: start; will-change: transform; touch-action: pan-y; }
 /* 24px-tall hit area around the 36x4 bar; negative margins keep the layout the same as a bare bar. */
 .sheet .grab { position: relative; height: 24px; margin: -6px 0; touch-action: none; }
 .sheet .grab::after { content: ""; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line2); }
@@ -146,6 +146,10 @@ h1, h2, h3, p { margin: 0; }
 button.set { transition: transform 140ms var(--ease); }
 button.set:active { transform: scale(.98); }
 .pick small { color: var(--t3); font-size: 13px; }
+.pick-group { display: grid; gap: 8px; }
+.pick-group + .pick-group { margin-top: 12px; }
+.pick > span:has(svg) { display: inline-flex; align-items: center; gap: 8px; }
+.pick-group .label { padding: 0 2px; }
 
 /* forms */
 .field { display: grid; gap: 4px; }

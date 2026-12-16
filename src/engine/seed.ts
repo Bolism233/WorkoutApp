@@ -81,7 +81,7 @@ export function starterExercises(): Exercise[] {
   ];
 }
 
-/** Exercises that presets can add to the library when they need them. */
+/** Exercises that aren't in a new library: presets bring them in, and the exercise pickers offer them. */
 export function catalogExercises(): Exercise[] {
   const info: Record<string, Info> = {
     "cable-curl": { primary: ["biceps"], secondary: ["forearms"], cues: ["Face a low cable, elbows pinned to your sides", "Curl the handle up to your shoulders", "Lower all the way without swinging"] },
@@ -91,6 +91,16 @@ export function catalogExercises(): Exercise[] {
     "db-rdl": { primary: ["hamstrings", "glutes"], secondary: ["lower-back", "forearms"], cues: ["Dumbbells in front of your thighs, soft knees", "Push your hips back with a flat back until you feel your hamstrings", "Stand tall by driving your hips forward"] },
     "lateral-raise": { primary: ["side-delts"], secondary: ["traps"], cues: ["Dumbbells at your sides, slight bend in the elbows", "Raise out to the sides to shoulder height", "Lower slowly; don't shrug"] },
     "vest-walking-lunge": { primary: ["quads", "glutes"], secondary: ["hamstrings", "adductors", "calves"], cues: ["Long step forward, torso tall", "Drop the back knee toward the floor", "Push through the front foot into the next step"] },
+    "knee-push-up": { primary: ["chest"], secondary: ["triceps", "front-delts", "abs"], cues: ["Knees on the floor, hands just wider than your shoulders", "Keep one straight line from knees to head", "Lower your chest to a fist above the floor, then press up"] },
+    "incline-push-up": { primary: ["chest"], secondary: ["triceps", "front-delts", "abs"], cues: ["Hands on a sturdy bench or box, body in one straight line", "Lower your chest to the edge, elbows about 45° from your body", "The lower the surface, the harder it gets"] },
+    "wide-push-up": { primary: ["chest"], secondary: ["front-delts", "triceps", "abs"], cues: ["Hands about one and a half shoulder-widths apart", "Lower straight down, elbows pointing out and back", "Stop when your chest is a fist above the floor"] },
+    "diamond-push-up": { primary: ["triceps"], secondary: ["chest", "front-delts", "abs"], cues: ["Thumbs and index fingers touch under your chest in a diamond", "Keep your elbows close to your ribs as you lower", "Body stays in one line; press until your arms are straight"] },
+    "decline-push-up": { primary: ["chest", "front-delts"], secondary: ["triceps", "abs"], cues: ["Feet on a bench or box, hands on the floor under your shoulders", "Squeeze your glutes so your hips don't sag", "Lower until your head nearly touches the floor"] },
+    "pike-push-up": { primary: ["front-delts"], secondary: ["triceps", "side-delts", "traps"], cues: ["Hips high so your body makes an upside-down V", "Lower the top of your head toward a spot just in front of your hands", "Elbows travel back toward your knees, not out to the sides"] },
+    "deficit-push-up": { primary: ["chest"], secondary: ["front-delts", "triceps", "abs"], cues: ["Grip two dumbbells on the floor as handles", "Lower your chest below the level of your hands", "Press back up without letting your hips sag"] },
+    "archer-push-up": { primary: ["chest", "triceps"], secondary: ["front-delts", "abs", "obliques"], cues: ["Hands very wide, fingers turned slightly out", "Shift down toward one hand while the other arm stays straight", "Press back to the middle, then switch sides"] },
+    "band-push-up": { primary: ["chest"], secondary: ["triceps", "front-delts", "abs"], cues: ["Band across your upper back, one end pinned under each hand", "Do a normal push-up; the band pushes back hardest at the top", "Lock out fully against the band each rep"] },
+    "renegade-row": { primary: ["lats", "upper-back"], secondary: ["abs", "obliques", "biceps", "chest"], cues: ["High plank on two dumbbells, feet wide for balance", "Row one dumbbell to your hip without twisting your hips", "Set it down softly, then row the other side"] },
   };
   const defs: Omit<Exercise, "restSec" | "muscles" | "cues">[] = [
     { id: "cable-curl", name: "Cable curl", loadKind: "cable", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 20 },
@@ -100,6 +110,16 @@ export function catalogExercises(): Exercise[] {
     { id: "db-rdl", name: "Dumbbell Romanian deadlift", loadKind: "dumbbell", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 25, harder: "Single-leg Romanian deadlift" },
     { id: "lateral-raise", name: "Lateral raise", loadKind: "dumbbell", measure: "reps", min: 12, max: 15, sets: 3, role: "accessory", startLoad: 10 },
     { id: "vest-walking-lunge", name: "Vest walking lunge", loadKind: "vest", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 2 },
+    { id: "knee-push-up", name: "Knee push-up", loadKind: "bodyweight", measure: "reps", min: 8, max: 15, sets: 3, role: "accessory", startLoad: 0, harder: "Full push-up" },
+    { id: "incline-push-up", name: "Incline push-up", loadKind: "bodyweight", measure: "reps", min: 8, max: 15, sets: 3, role: "accessory", startLoad: 0, harder: "Use a lower surface" },
+    { id: "wide-push-up", name: "Wide push-up", loadKind: "vest", measure: "reps", min: 8, max: 15, sets: 3, role: "compound", startLoad: 0 },
+    { id: "diamond-push-up", name: "Diamond push-up", loadKind: "vest", measure: "reps", min: 6, max: 12, sets: 3, role: "accessory", startLoad: 0 },
+    { id: "decline-push-up", name: "Decline push-up", loadKind: "vest", measure: "reps", min: 6, max: 12, sets: 3, role: "compound", startLoad: 0 },
+    { id: "pike-push-up", name: "Pike push-up", loadKind: "bodyweight", measure: "reps", min: 6, max: 12, sets: 3, role: "compound", startLoad: 0, harder: "Feet up on a box" },
+    { id: "deficit-push-up", name: "Deficit push-up", loadKind: "vest", measure: "reps", min: 6, max: 12, sets: 3, role: "compound", startLoad: 0 },
+    { id: "archer-push-up", name: "Archer push-up", loadKind: "bodyweight", measure: "reps", min: 4, max: 8, sets: 3, role: "compound", startLoad: 0, harder: "Pause 2 s at the bottom of each side" },
+    { id: "band-push-up", name: "Band push-up", loadKind: "band", measure: "reps", min: 8, max: 15, sets: 3, role: "compound", startLoad: 0 },
+    { id: "renegade-row", name: "Renegade row", loadKind: "dumbbell", measure: "reps", min: 6, max: 10, sets: 3, role: "compound", startLoad: 20 },
   ];
   return defs.map((d) => {
     const i = info[d.id]!;
