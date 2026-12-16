@@ -201,6 +201,23 @@ export function createEngine(store: Store, clock: Clock) {
       return Object.values(state.exercises);
     },
 
+    /** Everything you can pick: your library, then built-in exercises you haven't used yet. */
+    exerciseChoices(): Exercise[] {
+      const extra = catalogExercises()
+        .filter((e) => !state.exercises[e.id])
+        .map((e) => ({ ...e, restSec: state.settings.restDefaults[e.role] }));
+      return [...Object.values(state.exercises), ...extra];
+    },
+
+    /** Bring a built-in exercise into the library so a routine or a swap can use it. Already there: no change. */
+    ensureExercise(id: string) {
+      if (state.exercises[id]) return;
+      const def = catalogExercises().find((e) => e.id === id);
+      if (!def) throw new Error(`No exercise ${id}`);
+      state.exercises[id] = { ...def, restSec: state.settings.restDefaults[def.role] };
+      save();
+    },
+
     equipment() {
       return state.equipment;
     },

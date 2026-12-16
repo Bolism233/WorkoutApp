@@ -28,6 +28,8 @@ interface Pose {
   upperReach?: number;
   /** how far the spine bows away from straight: positive rounds the back up (cat), negative dips it (cow) */
   curve?: number;
+  /** length factor for the torso when it points toward the viewer (a push-up seen head-on) */
+  torsoScale?: number;
 }
 interface Move {
   view: "side" | "front";
@@ -40,6 +42,12 @@ interface Move {
   /** band stretched between the two hands (pull-apart) */
   bandBetweenHands?: boolean;
   dumbbell?: boolean;
+  /** side view: also draw a dumbbell in the far hand (renegade row) */
+  dumbbellFar?: boolean;
+  /** band across the upper back, ends held under the hands (band push-up) */
+  bandOverBack?: boolean;
+  /** the legs point away from the viewer and are hidden behind the body (head-on views) */
+  hideLegs?: boolean;
   vest?: boolean;
   bench?: [number, number, number]; // x, width, height
   box?: [number, number, number];
@@ -97,6 +105,7 @@ function mix(a: Pose, b: Pose, t: number): Pose {
     reach: lerp(a.reach ?? 1, b.reach ?? 1, t),
     upperReach: lerp(a.upperReach ?? 1, b.upperReach ?? 1, t),
     curve: lerp(a.curve ?? 0, b.curve ?? 0, t),
+    torsoScale: lerp(a.torsoScale ?? 1, b.torsoScale ?? 1, t),
   };
 }
 
@@ -120,6 +129,29 @@ function pushUp(shoulderHeight: number): Pose {
   const torso = 90 + deg(lift);
   const hip = step(feet, torso, LEG);
   return { hip, torso, arm: to(146, G, -1), arm2: to(146, G, -1), leg: ang(torso - 180, torso - 180), leg2: ang(torso - 180, torso - 180) };
+}
+
+
+/**
+ * A push-up from any setup: feet (or knees) and hands planted, one straight line to the shoulders.
+ * `pivot` is the feet, or the knees for a knee push-up; `h` is how far the shoulders sit above the hands.
+ * The hands are placed under the shoulders at the top of the rep, shifted by `handDx`.
+ */
+function pushRep(o: { pivot: Pt; handY: number; top: number; bottom: number; handDx?: number; knees?: boolean }): { start: Pose; end: Pose } {
+  const len = (o.knees ? L.thigh : LEG) + L.torso - 3;
+  const shoulderAt = (h: number): Pt => {
+    const y = o.handY - h;
+    const dy = o.pivot[1] - y;
+    return [o.pivot[0] + Math.sqrt(len * len - dy * dy), y];
+  };
+  const handX = shoulderAt(o.top)[0] + (o.handDx ?? 0);
+  const pose = (h: number): Pose => {
+    const torso = dirOf(o.pivot, shoulderAt(h));
+    const hip = step(o.pivot, torso, o.knees ? L.thigh : LEG);
+    const leg = o.knees ? ang(torso - 180, -100) : ang(torso - 180, torso - 180);
+    return { hip, torso, arm: to(handX, o.handY, -1), arm2: to(handX, o.handY, -1), leg, leg2: leg };
+  };
+  return { start: pose(o.top), end: pose(o.bottom) };
 }
 
 const STAND_Y = G - LEG + 1;
@@ -354,6 +386,71 @@ export const MOVES: Record<string, Move> = {
     } satisfies Move;
   })(),
 
+  // --- push-up variations ---
+
+  // Knees on the floor, one straight line from knees to head; lower the chest, press up.
+  "knee-push-up": { view: "side", ...pushRep({ pivot: [62, G - 4], handY: G, top: ARM - 1, bottom: 14, knees: true }) },
+
+  // Hands on a bench or box, body straight; lower the chest to the edge.
+  "incline-push-up": (() => {
+    const r = pushRep({ pivot: [22, G], handY: G - 44, top: ARM - 1, bottom: 12 });
+    const hx = (r.start.arm as { to: Pt }).to[0];
+    return { view: "side", box: [hx - 24, 48, 44], ...r } satisfies Move;
+  })(),
+
+  // Head-on view: hands wide, elbows bend out to the sides as the body lowers straight down.
+  "wide-push-up": {
+    view: "front", hideLegs: true,
+    start: { hip: [130, G - 52], torso: 0, torsoScale: 0.3, arm: to(182, G, "up"), arm2: to(78, G, "up"), leg: ang(0, 0) },
+    end: { hip: [130, G - 33], torso: 0, torsoScale: 0.3, arm: to(182, G, "up"), arm2: to(78, G, "up"), leg: ang(0, 0) },
+  },
+
+  // Hands together under the chest; elbows stay tucked along the ribs.
+  "diamond-push-up": { view: "side", vest: true, ...pushRep({ pivot: [34, G], handY: G, top: ARM - 1, bottom: 18, handDx: -8 }) },
+
+  // Feet up on a box, hands on the floor; lower until the head nearly touches.
+  "decline-push-up": (() => {
+    const r = pushRep({ pivot: [44, G - 34], handY: G, top: ARM - 1, bottom: 18 });
+    return { view: "side", vest: true, box: [18, 40, 34], ...r } satisfies Move;
+  })(),
+
+  // Upside-down V: hips high, head travels down to just in front of the hands, elbows back.
+  "pike-push-up": (() => {
+    const feet: Pt = [62, G];
+    const hands: Pt = [146, G];
+    const legs = { leg: to(...feet, 1), leg2: to(...feet, 1) };
+    return {
+      view: "side",
+      start: { hip: [96, G - 66], torso: 74, arm: to(...hands, -1), arm2: to(...hands, -1), ...legs },
+      end: { hip: [104, G - 62], torso: 48, arm: to(...hands, -1), arm2: to(...hands, -1), ...legs },
+    } satisfies Move;
+  })(),
+
+  // Hands on two dumbbells as handles, so the chest can sink below the hands.
+  "deficit-push-up": { view: "side", vest: true, dumbbell: true, dumbbellFar: true, ...pushRep({ pivot: [34, G], handY: G - 7, top: ARM - 1, bottom: 4 }) },
+
+  // Head-on view: hands very wide; shift down over one hand while the other arm stays straight.
+  "archer-push-up": {
+    view: "front", hideLegs: true,
+    start: { hip: [130, G - 55], torso: 0, torsoScale: 0.3, arm: to(178, G, "up"), arm2: to(82, G, "up"), leg: ang(0, 0) },
+    end: { hip: [150, G - 33], torso: 0, torsoScale: 0.3, arm: to(178, G, "up"), arm2: to(82, G, "up"), leg: ang(0, 0) },
+  },
+
+  // A normal push-up with a band across the upper back, its ends pinned under the hands.
+  "band-push-up": { view: "side", bandOverBack: true, ...pushRep({ pivot: [34, G], handY: G, top: ARM - 1, bottom: 16 }) },
+
+  // High plank on two dumbbells; row one to the hip while the other arm holds you up.
+  "renegade-row": (() => {
+    const r = pushRep({ pivot: [34, G], handY: G - 7, top: ARM - 2, bottom: ARM - 2 });
+    const hand = (r.start.arm as { to: Pt }).to;
+    const hip = r.start.hip;
+    return {
+      view: "side", dumbbell: true, dumbbellFar: true,
+      start: { ...r.start, arm: to(hand[0], hand[1], -1) },
+      end: { ...r.start, arm: to(hip[0] + 22, hip[1] - 4, "up") },
+    } satisfies Move;
+  })(),
+
   // Hands under the shoulders, one straight line from heels to head; lower until the chest nearly touches.
   "vest-push-up": { view: "side", vest: true, start: pushUp(ARM - 1), end: pushUp(16) },
 
@@ -399,9 +496,10 @@ export const MOVES: Record<string, Move> = {
 /** Every joint position of a pose. */
 function skeleton(m: Move, p: Pose) {
   const front = m.view === "front";
-  const top = step(p.hip, p.torso, L.torso);
-  const headC = step(p.hip, p.torso, L.torso + L.head + 3);
-  const shY = step(p.hip, p.torso, L.torso - 3);
+  const tl = L.torso * (p.torsoScale ?? 1);
+  const top = step(p.hip, p.torso, tl);
+  const headC = step(p.hip, p.torso, tl + L.head + 3);
+  const shY = step(p.hip, p.torso, tl - 3);
   const sh: Pt[] = front ? [[shY[0] + 14, shY[1]], [shY[0] - 14, shY[1]]] : [shY, shY];
   const hp: Pt[] = front ? [[p.hip[0] + 7, p.hip[1]], [p.hip[0] - 7, p.hip[1]]] : [p.hip, p.hip];
   const ru = L.upper * (p.reach ?? 1) * (p.upperReach ?? 1);
@@ -418,9 +516,10 @@ function tightBox(m: Move): string {
   const pts: Pt[] = [];
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const k = skeleton(m, poseAt(m, t));
-    pts.push(k.top, [k.headC[0], k.headC[1] - L.head], k.a1.mid, k.a1.end, k.l1.end, ...k.sh, ...k.hp);
-    if (k.a2) pts.push(k.a2.end);
-    if (k.l2) pts.push(k.l2.end);
+    pts.push(k.top, [k.headC[0], k.headC[1] - L.head], k.a1.mid, k.a1.end, ...k.sh, ...k.hp);
+    if (!m.hideLegs) pts.push(k.l1.end);
+    if (k.a2) pts.push(k.a2.end, k.a2.mid);
+    if (k.l2 && !m.hideLegs) pts.push(k.l2.end);
   }
   if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
   if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
@@ -450,21 +549,27 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
   const seg = (a: Pt, b: Pt, w: number, key: string, cls = "seg") => <line key={key} class={cls} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke-width={w} />;
   const hands: Pt[] = front && a2 ? [a1.end, a2.end] : [a1.end];
   const showFar = !front && p.arm2;
+  const dbHands: Pt[] = m.dumbbellFar && a2 ? [a2.end, a1.end] : hands;
+  const hideLegs = m.hideLegs;
   return (
     <g class={ghost ? "ghost" : ""}>
       {m.anchor && !ghost && hands.map((h, i) => <line key={`c${i}`} class="cable" x1={m.anchor![0]} y1={m.anchor![1]} x2={h[0]} y2={h[1]} />)}
       {m.bandBetweenHands && a2 && !ghost && <line class="band" x1={a1.end[0]} y1={a1.end[1]} x2={a2.end[0]} y2={a2.end[1]} />}
-      {l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
+      {!hideLegs && l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
       {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
       {p.curve ? <Spine from={p.hip} to={top} curve={p.curve} /> : seg(p.hip, top, front ? 22 : 15, "torso")}
       {m.vest && seg(step(p.hip, p.torso, 18), step(p.hip, p.torso, 40), front ? 26 : 19, "vest", "vest")}
       <circle class="head" cx={headC[0]} cy={headC[1]} r={L.head} />
-      {seg(hp[0]!, l1.mid, 11, "t1")}
-      {seg(l1.mid, l1.end, 9, "s1")}
+      {!hideLegs && seg(hp[0]!, l1.mid, 11, "t1")}
+      {!hideLegs && seg(l1.mid, l1.end, 9, "s1")}
       {front && a2 && [seg(sh[1]!, a2.mid, 8, "u2"), seg(a2.mid, a2.end, 7, "f2")]}
       {seg(sh[0]!, a1.mid, 8, "u1")}
       {seg(a1.mid, a1.end, 7, "f1")}
-      {m.dumbbell && !ghost && hands.map((h, i) => (
+      {m.bandOverBack && !ghost && (() => {
+        const back = step(p.hip, p.torso, L.torso - 22);
+        return <path class="band" fill="none" d={`M${a1.end[0]} ${a1.end[1]} Q${a1.end[0] - 14} ${back[1] - 24} ${back[0]} ${back[1] - 7}`} />;
+      })()}
+      {m.dumbbell && !ghost && dbHands.map((h, i) => (
         <g key={`d${i}`} class="db"><rect x={h[0] - 9} y={h[1] - 2.5} width="18" height="5" rx="2" /><rect x={h[0] - 11} y={h[1] - 6} width="5" height="12" rx="1.5" /><rect x={h[0] + 6} y={h[1] - 6} width="5" height="12" rx="1.5" /></g>
       ))}
     </g>

@@ -28,6 +28,8 @@ export function setLang(s: Settings) {
 export const locale = () => (lang === "zh" ? "zh-CN" : "en-US");
 
 const ZH: Record<string, string> = {
+  "Search exercises": "搜索动作", "No exercise matches that. Try another word, or make a new exercise.": "没有找到这个动作。换个词试试，或者新建一个动作。",
+  Pull: "拉", Push: "推", Legs: "腿", "Core and carries": "核心与负重行走", Other: "其他",
   // history: adding sets afterwards, logging a past workout
   "Add set": "添加一组", "Warm-up set": "热身组", "No sets were logged yet. Add them below.": "还没有记录任何一组。可以在下面添加。",
   "Log a past workout": "补记一次训练", "For a workout you did but didn't log. You can add the sets next.": "补记一次做过但没有记录的训练。接下来可以添加每一组。",
@@ -146,7 +148,7 @@ const EX_ZH: Record<string, { name: string; cues: string[]; harder?: string }> =
   woodchop: { name: "龙门架伐木", cues: ["龙门架放在一侧高处，两脚比肩宽", "向斜下方拉到另一侧髋部", "髋部和胸口一起转动，手臂保持伸直"] },
   "farmer-carry": { name: "农夫行走", cues: ["双手提重哑铃放在身体两侧", "站直，肩膀下沉后收", "小步稳步走，不要让哑铃晃动"], harder: "单手提哑铃行走" },
   "vest-step-up": { name: "负重背心登阶", cues: ["整个脚掌踩在稳固的箱子或台阶上", "用上面的腿发力站上去，不要用下面的脚蹬", "慢慢走下来"] },
-  "vest-push-up": { name: "负重背心俯卧撑", cues: ["双手略宽于肩，身体保持一条直线", "下降到胸口离地约一拳", "手肘和身体约成 45°"], harder: "垫高双手的俯卧撑" },
+  "vest-push-up": { name: "负重背心俯卧撑", cues: ["双手略宽于肩，身体保持一条直线", "下降到胸口离地约一拳", "手肘和身体约成 45°"], harder: "哑铃深度俯卧撑" },
   "cable-chest-press": { name: "龙门架站姿推胸", cues: ["背对与胸同高的龙门架，前后脚站", "向前推到手臂伸直", "有控制地把手收回到胸前"] },
   "db-ohp": { name: "哑铃站姿推举", cues: ["哑铃放在肩上，肋骨收紧", "垂直向上推到手臂伸直", "不要靠拱腰来完成"], harder: "单臂推举，3 秒下放" },
   "straight-arm-pulldown": { name: "直臂下压", cues: ["高位龙门架，髋部微微前屈", "手臂几乎伸直", "把把手划弧线压到大腿前"] },
@@ -158,6 +160,16 @@ const EX_ZH: Record<string, { name: string; cues: string[]; harder?: string }> =
   "db-rdl": { name: "哑铃罗马尼亚硬拉", cues: ["哑铃在大腿前，膝盖微屈", "背部平直，臀部向后推到大腿后侧有拉伸感", "髋部向前顶，站直"], harder: "单腿罗马尼亚硬拉" },
   "lateral-raise": { name: "哑铃侧平举", cues: ["哑铃在身体两侧，手肘微弯", "向两侧抬到与肩同高", "慢慢放下，不要耸肩"] },
   "vest-walking-lunge": { name: "负重背心行走弓步", cues: ["向前迈一大步，上身挺直", "后膝盖往地面落", "用前脚发力迈出下一步"] },
+  "knee-push-up": { name: "跪姿俯卧撑", cues: ["膝盖着地，双手略宽于肩", "从膝盖到头保持一条直线", "胸口下降到离地约一拳，再推起"], harder: "标准俯卧撑" },
+  "incline-push-up": { name: "上斜俯卧撑", cues: ["双手撑在稳固的凳子或箱子上，身体一条直线", "胸口降到边缘，手肘和身体约成 45°", "支撑面越低越难"], harder: "换一个更低的支撑面" },
+  "wide-push-up": { name: "宽距俯卧撑", cues: ["双手距离约为肩宽的一倍半", "垂直下降，手肘朝外后方", "胸口离地约一拳时停住"] },
+  "diamond-push-up": { name: "钻石俯卧撑", cues: ["拇指和食指在胸口下方相碰，围成菱形", "下降时手肘贴近肋骨", "身体保持一条直线，推到手臂伸直"] },
+  "decline-push-up": { name: "下斜俯卧撑", cues: ["双脚放在凳子或箱子上，双手在肩膀正下方撑地", "夹紧臀部，不要塌腰", "下降到头快碰到地面"] },
+  "pike-push-up": { name: "屈体俯卧撑", cues: ["臀部抬高，身体成倒 V 字", "头顶朝双手前方一点的位置下降", "手肘向膝盖方向收，不要向两侧打开"], harder: "双脚放到箱子上" },
+  "deficit-push-up": { name: "哑铃深度俯卧撑", cues: ["握住地上的两只哑铃当把手", "胸口降到低于双手的位置", "推起时不要塌腰"] },
+  "archer-push-up": { name: "弓箭手俯卧撑", cues: ["双手撑得很宽，手指稍微朝外", "身体移向一侧手下降，另一侧手臂保持伸直", "推回中间，再换另一侧"], harder: "每侧底部停 2 秒" },
+  "band-push-up": { name: "弹力带俯卧撑", cues: ["弹力带绕过上背，两端分别压在双手下", "像普通俯卧撑一样做，越到顶端阻力越大", "每次都要推到手臂完全伸直"] },
+  "renegade-row": { name: "叛逆者划船", cues: ["双手撑在两只哑铃上做高位平板，双脚分开保持平衡", "把一只哑铃划到髋部，髋部不要转动", "轻轻放下，再换另一侧"] },
 };
 
 const DEFAULTS = [...starterExercises(), ...catalogExercises()];
