@@ -5,7 +5,8 @@ import { t as tr } from "./i18n";
 export type TopSpec = {
   w: number; // hands' distance from the midline, in shoulder half-widths
   fx: number; // hands ahead (+) or behind (-) the shoulders, toward the head
-  flare: number; // elbow angle at the bottom: 0 = tucked toward the feet, 90 = straight out sideways
+  elbow?: readonly [number, number]; // bottom: elbow sits this far outside, and toward the feet from, the hand
+  tuck?: number; // bottom: elbow instead sits this far back along the ribs from the shoulder (diamond)
   tl?: number; // torso length (shorter when the hips are piked up)
   ll?: number; // leg length
   knees?: boolean;
@@ -18,19 +19,19 @@ export type TopSpec = {
   straightFar?: boolean; // archer: the far arm stays straight
 };
 
-const base: TopSpec = { w: 1.2, fx: 0, flare: 45 };
+const base: TopSpec = { w: 1.45, fx: -18 };
 
 export const TOP: Record<string, TopSpec> = {
   "vest-push-up": { ...base, vest: true },
   "knee-push-up": { ...base, knees: true },
-  "incline-push-up": { ...base, flare: 45, box: "hands" },
+  "incline-push-up": { ...base, box: "hands" },
   "decline-push-up": { ...base, box: "feet" },
-  "wide-push-up": { ...base, w: 1.8, flare: 75 },
-  "diamond-push-up": { ...base, w: 0.62, fx: -12, flare: 15, diamond: true },
+  "wide-push-up": { ...base, w: 2.3, fx: -4 },
+  "diamond-push-up": { ...base, w: 0.3, tuck: 0.8, diamond: true },
   "deficit-push-up": { ...base, db: true },
-  "archer-push-up": { ...base, w: 2.05, flare: 60, shift: 0.25, straightFar: true },
+  "archer-push-up": { ...base, w: 2.9, fx: -4, shift: 0.25, straightFar: true },
   "band-push-up": { ...base, band: true },
-  "pike-push-up": { ...base, fx: 16, flare: 25, tl: 36, ll: 40 },
+  "pike-push-up": { ...base, w: 1.3, fx: 6, elbow: [8, 16], tl: 36, ll: 40 },
 };
 
 type Pt = readonly [number, number];
@@ -60,7 +61,7 @@ export function TopFigure({ id }: { id: string }) {
       {sp.box === "hands" && <rect class="prop" x={hx - 22} y={CY - sp.w * S - 14} width="44" height={sp.w * S * 2 + 28} rx="5" />}
       {sp.box === "feet" && <rect class="prop" x={sp.sx - sp.tl - sp.ll - 16} y={CY - 30} width="34" height="60" rx="5" />}
       {[-1, 1].map((side) => (
-        <line key={side} x1={sp.sx} x2={Math.max(hx + 20, sp.sx + 20)} y1={CY + side * S} y2={CY + side * S} stroke="var(--line2)" stroke-width="1.5" stroke-dasharray="3 4" />
+        <line key={side} x1={Math.min(sp.sx, hx - 8)} x2={Math.max(hx + 20, sp.sx + 20)} y1={CY + side * S} y2={CY + side * S} stroke="var(--line2)" stroke-width="1.5" stroke-dasharray="3 4" />
       ))}
       {sp.db && hands.map(([x, y]: Pt) => <g key={y} class="db"><rect x={x - 17} y={y - 9} width="34" height="18" rx="3" /></g>)}
       {sp.band && <path class="band" fill="none" d={`M${hx} ${hands[0][1]} Q${2 * (sp.sx - 36) - hx} ${CY} ${hx} ${hands[1][1]}`} />}
@@ -85,12 +86,10 @@ function Pose({ sp, t, hands, ghost }: { sp: Placed; t: number; hands: Pair; gho
     const sh = shoulders[i as 0 | 1];
     const hand = hands[i as 0 | 1];
     const straight = sp.straightFar && side < 0;
-    const flare = straight ? 0 : sp.flare;
-    const top: Pt = [sh[0] + 0.45 * (hand[0] - sh[0]), sh[1] + 0.45 * (hand[1] - sh[1])];
-    const a = (flare * Math.PI) / 180;
-    const bottom: Pt = straight ? top : [sh[0] - 0.9 * UPPER * Math.cos(a), sh[1] + side * 0.9 * UPPER * Math.sin(a)];
-    const tt = straight ? 0 : t;
-    const elbow: Pt = [top[0] + (bottom[0] - top[0]) * tt, top[1] + (bottom[1] - top[1]) * tt];
+    const top: Pt = [(sh[0] + hand[0]) / 2, (sh[1] + hand[1]) / 2];
+    const [out, back] = sp.elbow ?? [6, 2];
+    const bottom: Pt = straight ? top : sp.tuck ? [sh[0] - sp.tuck * UPPER, sh[1] + side * 5] : [hand[0] - back, hand[1] + side * out];
+    const elbow: Pt = [top[0] + (bottom[0] - top[0]) * t, top[1] + (bottom[1] - top[1]) * t];
     return { sh, elbow, hand };
   });
   return (
