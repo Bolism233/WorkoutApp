@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { catalogExercises } from "../src/engine/seed";
 import { MOVES } from "../src/ui/figure";
+import { TOP } from "../src/ui/topview";
 import { setup } from "./helpers";
 
 const PUSH_UPS = ["knee-push-up", "incline-push-up", "wide-push-up", "diamond-push-up", "decline-push-up", "pike-push-up", "deficit-push-up", "archer-push-up", "band-push-up"];
+
+test("every push-up variation has a from-above view", () => {
+  for (const id of [...PUSH_UPS, "vest-push-up"]) expect(TOP[id], id).toBeDefined();
+});
 
 describe("picking exercises", () => {
   test("the pickers offer the built-in push-up variations before you have used them", () => {

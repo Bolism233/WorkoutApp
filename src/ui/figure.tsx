@@ -626,14 +626,13 @@ export function MoveFrame({ id, t }: { id: string; t: number }) {
   );
 }
 
-/** Animated start → end of one rep; with reduced motion, the start pose is ghosted behind the end pose. */
-export function MoveFigure({ id, compact }: { id: string; compact?: boolean }) {
-  const m = MOVES[id];
+/** The rep clock shared by every animated figure: t runs 0 → 1 → 0 on a 3.2 s loop; `still` means reduced motion. */
+export function useRepPhase(key: string, enabled = true): { t: number; still: boolean } {
   const [t, setT] = useState(0);
   const raf = useRef(0);
   const still = reduceMotion();
   useEffect(() => {
-    if (!m || still) return;
+    if (!enabled || still) return;
     const t0 = performance.now();
     const tick = (now: number) => {
       // 3.2 s loop: hold start, move, hold end, move back
@@ -644,7 +643,14 @@ export function MoveFigure({ id, compact }: { id: string; compact?: boolean }) {
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-  }, [id]);
+  }, [key, enabled, still]);
+  return { t, still };
+}
+
+/** Animated start → end of one rep; with reduced motion, the start pose is ghosted behind the end pose. */
+export function MoveFigure({ id, compact }: { id: string; compact?: boolean }) {
+  const m = MOVES[id];
+  const { t, still } = useRepPhase(id, !!m);
   if (!m) return null;
   const p = still ? m.end : poseAt(m, t);
   return (
