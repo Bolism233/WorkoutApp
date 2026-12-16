@@ -68,7 +68,7 @@ function setupHint(e: ExerciseView, eng: Engine, load: number): string {
   }
 }
 
-export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engine: Engine; run: Run; rest: RestState | null; onRest: (sec: number) => void; onFinished: (s: Summary) => void }) {
+export function WorkoutScreen({ engine, run, rest, onRest, onFinished, onCancel }: { engine: Engine; run: Run; rest: RestState | null; onRest: (sec: number) => void; onFinished: (s: Summary) => void; onCancel: () => void }) {
   const v = engine.workoutView()!;
   const stages = stagesOf(v);
   const finishIdx = stages.length - 1;
@@ -159,7 +159,10 @@ export function WorkoutScreen({ engine, run, rest, onRest, onFinished }: { engin
     <>
       <div class="wo-head">
         <div class="row between">
-          <button class="icon-btn" aria-label={t("Previous")} disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>
+          {/* On the first step, before any set is logged, back returns to Today so another routine can be picked. */}
+          {idx === 0 && v.workout.sets.length === 0
+            ? <button class="icon-btn" aria-label={t("Back to today")} onClick={() => run(() => { engine.cancelWorkout(); onCancel(); })}><Icon name="back" /></button>
+            : <button class="icon-btn" aria-label={t("Previous")} disabled={idx === 0} onClick={() => go(idx - 1, "back")}><Icon name="back" /></button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <h1>{nameText(v.routine.name)}</h1>
             <span class="muted fig">{stage.kind === "warmup" ? t("Warm-up · {a} of {b}", { a: warmDone.length, b: v.warmup.length }) : `${stage.kind === "finish" ? t("Finish") : t("Exercise {a} of {b}", { a: exerciseNo, b: v.blocks.length })} · ${t("{n} done", { n: doneCount })}`}</span>

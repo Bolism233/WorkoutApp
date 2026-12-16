@@ -12,6 +12,7 @@ const out = await build({
   jsxImportSource: "preact",
   outdir: "dist",
   legalComments: "none",
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16) + "Z") },
 });
 const js = out.outputFiles.find((f) => f.path.endsWith(".js")).text;
 const css = out.outputFiles.find((f) => f.path.endsWith(".css")).text;
