@@ -11,6 +11,7 @@ import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
+import { buildLabel } from "./platform";
 import { bandName, exName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
 type Run = (fn: () => void) => void;
@@ -756,6 +757,7 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
         <span class="sub">{syncText[syncStatus] ?? syncStatus}</span>
       </div>
       <p class="muted" style={{ textAlign: "center" }}>{t("Weights in pounds. Add this page to your home screen from the browser menu.")}</p>
+      <p class="muted fig" style={{ textAlign: "center" }}>{t("Version {v}", { v: buildLabel() })}</p>
     </>
   );
 }

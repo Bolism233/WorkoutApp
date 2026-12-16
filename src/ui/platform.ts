@@ -1,5 +1,6 @@
 import type { Remote, RemoteData, Config } from "../engine/sync";
 import type { State, Store, Workout } from "../engine/types";
+import { locale } from "./i18n";
 
 function lsStore<T>(key: string) {
   return {
@@ -103,4 +104,12 @@ export function buzz() {
   } catch {
     /* no vibration motor or not allowed */
   }
+}
+
+/** Build time of the running app, formatted for display; "dev" when not built by build.mjs. */
+export function buildLabel(): string {
+  const stamp = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
+  const d = new Date(stamp);
+  if (Number.isNaN(d.getTime())) return stamp;
+  return d.toLocaleString(locale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }

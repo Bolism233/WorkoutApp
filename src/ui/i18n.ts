@@ -37,6 +37,7 @@ const ZH: Record<string, string> = {
   Backup: "备份", "Copy a backup and keep it somewhere safe, like a note or an email to yourself.": "复制备份，并存放在安全的地方，比如备忘录或发给自己的邮件。",
   "Copy backup": "复制备份", "Restore from backup": "从备份恢复",
   "Paste your backup here": "在这里粘贴备份", Restore: "恢复", "Backup restored": "备份已恢复", "Restore this backup?": "恢复这个备份？",
+  "Version {v}": "版本 {v}",
   "From {d} · {n} workouts, {r} routines": "来自 {d} · {n} 次训练，{r} 个训练计划",
   "Your routines, exercises and settings are replaced by the backup's. Workouts in the backup come back; workouts added since are kept.": "你的训练计划、动作和设置会被备份里的替换。备份里的训练会恢复；之后新增的训练会保留。",
   "Copied {kb} KB. If pasting says only part was pasted, press and hold in the box, choose Select all, then Copy.": "已复制 {kb} KB。如果粘贴时提示只粘贴了一部分，请在框内长按，选择“全选”，再点“复制”。",
