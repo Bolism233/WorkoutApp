@@ -28,6 +28,7 @@ export function setLang(s: Settings) {
 export const locale = () => (lang === "zh" ? "zh-CN" : "en-US");
 
 const ZH: Record<string, string> = {
+  "Search exercises": "搜索动作", "No exercise matches that. Try another word, or make a new exercise.": "没有找到这个动作。换个词试试，或者新建一个动作。",
   Pull: "拉", Push: "推", Legs: "腿", "Core and carries": "核心与负重行走", Other: "其他",
   // history: adding sets afterwards, logging a past workout
   "Add set": "添加一组", "Warm-up set": "热身组", "No sets were logged yet. Add them below.": "还没有记录任何一组。可以在下面添加。",
