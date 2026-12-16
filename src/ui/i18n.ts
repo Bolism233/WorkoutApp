@@ -183,6 +183,11 @@ export function exName(ex: Exercise): string {
   const zh = EX_ZH[ex.id];
   return zh && DEFAULT_EX_NAMES.get(ex.id) === ex.name ? zh.name : ex.name;
 }
+/** The name to store after editing: the stored (English) name if the person left the shown name alone, otherwise what they typed. */
+export function exNameToSave(ex: Exercise, typed: string): string {
+  const name = typed.trim();
+  return name === exName(ex) ? ex.name : name;
+}
 export function exCues(ex: Exercise): string[] {
   if (lang === "zh" && EX_ZH[ex.id] && DEFAULT_CUES.get(ex.id) === (ex.cues ?? []).join("|")) return EX_ZH[ex.id]!.cues;
   return ex.cues ?? [];
