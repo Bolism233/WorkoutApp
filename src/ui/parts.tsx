@@ -280,10 +280,11 @@ export function SheetAction({ act, class: cls, disabled, children }: { act: () =
 }
 
 export function Stepper({ label, value, onDown, onUp }: { label: string; value: string; onDown: () => void; onUp: () => void }) {
+  const num = /^(\+?)(\d+)$/.exec(value);
   return (
     <div class="stepper">
       <button aria-label={`− ${label}`} onClick={onDown}>−</button>
-      <div class="val"><b>{value}</b><span>{label}</span></div>
+      <div class="val"><b>{num ? <RollingNumber value={Number(num[2])} prefix={num[1]} /> : value}</b><span>{label}</span></div>
       <button aria-label={`+ ${label}`} onClick={onUp}>+</button>
     </div>
   );
