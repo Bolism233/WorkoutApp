@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createEngine, type Summary } from "../engine/engine";
 import { createSyncedStore } from "../engine/sync";
 import { guardLeave } from "./leave";
-import { Icon } from "./parts";
+import { Icon, Toaster } from "./parts";
 import { setLang, t as tr } from "./i18n";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
@@ -190,6 +190,7 @@ function App() {
           </div>
         </div>
       )}
+      <Toaster raised={!!rest && r !== "workout"} />
       <div class="tabs">
         <nav>
           {TABS.map(([k, n]) => (

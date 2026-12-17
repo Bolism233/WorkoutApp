@@ -355,7 +355,18 @@ export function createEngine(store: Store, clock: Clock) {
 
     deleteSet(setId: string) {
       const { w, i } = findSet(setId);
-      w.sets.splice(i, 1);
+      const [set] = w.sets.splice(i, 1);
+      edited(w);
+      save();
+      return { workoutId: w.id, set: set!, index: i };
+    },
+
+    /** Put back a set removed by deleteSet, in its old position. Does nothing if it is already back. */
+    restoreSet(d: { workoutId: string; set: SetLog; index: number }) {
+      const w = live().find((x) => x.id === d.workoutId);
+      if (!w) throw new Error(`No workout ${d.workoutId}`);
+      if (w.sets.some((s) => s.id === d.set.id)) return;
+      w.sets.splice(Math.min(d.index, w.sets.length), 0, structuredClone(d.set));
       edited(w);
       save();
     },

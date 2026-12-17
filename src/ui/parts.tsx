@@ -1,5 +1,5 @@
 import { createContext, type ComponentChildren } from "preact";
-import { useContext, useLayoutEffect, useRef } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { EASE, reducedMotion } from "./motion";
 import type { Equipment, Exercise, LoadValue } from "../engine/types";
 import { bandName, locale, t } from "./i18n";
@@ -253,4 +253,66 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 
 export function dateLabel(t: number): string {
   return new Date(t).toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** A small note at the bottom of the screen, such as "Set deleted · Undo". One at a time; a new one replaces the old. */
+export interface ToastSpec { text: string; action?: { label: string; run: () => void } }
+type ToastItem = ToastSpec & { id: number };
+let toastId = 0;
+let toastListener: ((item: ToastItem | null) => void) | null = null;
+export function showToast(spec: ToastSpec) {
+  toastListener?.({ ...spec, id: ++toastId });
+}
+
+export function Toaster({ raised }: { raised?: boolean }) {
+  const [item, setItem] = useState<ToastItem | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  const leaving = useRef<Animation | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const itemRef = useRef<ToastItem | null>(null);
+  itemRef.current = item;
+
+  const dismiss = (id: number) => {
+    clearTimeout(timer.current);
+    const node = el.current;
+    const done = () => setItem((cur) => (cur && cur.id === id ? null : cur));
+    if (!node || !("animate" in node)) return done();
+    const reduce = reducedMotion();
+    const a = node.animate(reduce ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(8px)" }], { duration: 180, easing: "ease-out", fill: "forwards" });
+    leaving.current = a;
+    a.onfinish = done;
+  };
+
+  useEffect(() => {
+    toastListener = (n) => {
+      leaving.current?.cancel();
+      leaving.current = null;
+      setItem(n);
+    };
+    return () => { toastListener = null; clearTimeout(timer.current); };
+  }, []);
+
+  useLayoutEffect(() => {
+    const node = el.current;
+    if (!item || !node) return;
+    if ("animate" in node) {
+      const reduce = reducedMotion();
+      node.animate(reduce ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: reduce ? 150 : 300, easing: EASE.out, fill: "backwards" });
+    }
+    clearTimeout(timer.current);
+    const id = item.id;
+    timer.current = window.setTimeout(() => dismiss(id), 5000);
+  }, [item?.id]);
+
+  if (!item) return null;
+  return (
+    <div class={`toast ${raised ? "raised" : ""}`}>
+      <div class="in" ref={el} role="status" aria-live="polite">
+        <span class="msg">{item.text}</span>
+        {item.action && (
+          <button class="act" onClick={() => { const a = item.action!; dismiss(item.id); a.run(); }}>{item.action.label}</button>
+        )}
+      </div>
+    </div>
+  );
 }
