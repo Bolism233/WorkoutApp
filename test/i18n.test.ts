@@ -120,3 +120,32 @@ describe("the built-in Push-up (formerly Vest push-up)", () => {
     expect(exNameToSave(old(), "俯卧撑")).toBe("Vest push-up");
   });
 });
+
+describe("built-in names ignore letter case and stray spaces", () => {
+  const vest = () => ({ ...starterExercises().find((e) => e.id === "vest-push-up")!, name: "push-up" });
+  it("shows the current spelling in English and 俯卧撑 in Chinese", () => {
+    for (const stored of ["push-up", "  PUSH-UP ", "vest  Push-up"]) {
+      const ex = { ...vest(), name: stored };
+      en();
+      expect(exName(ex)).toBe("Push-up");
+      expect(nameText(stored)).toBe("Push-up");
+      zh();
+      expect(exName(ex)).toBe("俯卧撑");
+      expect(nameText(stored)).toBe("俯卧撑");
+    }
+    en();
+  });
+  it("leaves a genuinely different name as typed", () => {
+    const ex = { ...vest(), name: "Push-up (slow)" };
+    en();
+    expect(exName(ex)).toBe("Push-up (slow)");
+    zh();
+    expect(exName(ex)).toBe("Push-up (slow)");
+    en();
+  });
+  it("keeps the stored name when the shown name is left alone", () => {
+    en();
+    expect(exNameToSave(vest(), " PUSH-up ")).toBe("push-up");
+    expect(exNameToSave(vest(), "Push-up slow")).toBe("Push-up slow");
+  });
+});

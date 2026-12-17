@@ -181,7 +181,12 @@ const DEFAULT_CUES = new Map(DEFAULTS.map((e) => [e.id, (e.cues ?? []).join("|")
 
 /** Names a built-in exercise used to have. Stored data is not rewritten, so these still count as "unchanged". */
 const OLD_DEFAULT_NAMES: Record<string, string[]> = { "vest-push-up": ["Vest push-up"] };
-const isDefaultName = (id: string, name: string) => DEFAULT_EX_NAMES.get(id) === name || (OLD_DEFAULT_NAMES[id] ?? []).includes(name);
+/** Names compare without caring about letter case or stray spaces. */
+const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const isDefaultName = (id: string, name: string) => {
+  const n = norm(name);
+  return norm(DEFAULT_EX_NAMES.get(id) ?? "\0") === n || (OLD_DEFAULT_NAMES[id] ?? []).some((o) => norm(o) === n);
+};
 
 /** The exercise's name in the current language, unless the person renamed it. */
 export function exName(ex: Exercise): string {
@@ -191,7 +196,7 @@ export function exName(ex: Exercise): string {
 /** The name to store after editing: the stored (English) name if the person left the shown name alone, otherwise what they typed. */
 export function exNameToSave(ex: Exercise, typed: string): string {
   const name = typed.trim();
-  return name === exName(ex) ? ex.name : name;
+  return norm(name) === norm(exName(ex)) || isDefaultName(ex.id, name) ? ex.name : name;
 }
 export function exCues(ex: Exercise): string[] {
   if (lang === "zh" && EX_ZH[ex.id] && DEFAULT_CUES.get(ex.id) === (ex.cues ?? []).join("|")) return EX_ZH[ex.id]!.cues;
@@ -250,7 +255,7 @@ const DEFAULT_ROUTINE_NAMES = new Map(starterRoutines().map((r) => [r.id, r.name
 /** A routine's name in the current language, unless the person renamed it. */
 export function routineName(r: Pick<Routine, "id" | "name">): string {
   if (lang !== "zh") return r.name;
-  if (DEFAULT_ROUTINE_NAMES.get(r.id) === r.name) return ROUTINE_ZH[r.name] ?? r.name;
+  if (norm(DEFAULT_ROUTINE_NAMES.get(r.id) ?? "\0") === norm(r.name)) return ROUTINE_ZH[DEFAULT_ROUTINE_NAMES.get(r.id)!] ?? r.name;
   for (const p of PRESETS) {
     const m = r.name.match(new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`));
     if (m) return `${PRESET_ZH[p.id]!.name}${m[1] ?? ""}`;
@@ -260,14 +265,17 @@ export function routineName(r: Pick<Routine, "id" | "name">): string {
 export const presetText = (id: string, en: { name: string; about: string }) => (lang === "zh" ? PRESET_ZH[id] ?? en : en);
 
 const EX_BY_NAME = new Map(
-  [...DEFAULT_EX_NAMES].filter(([id]) => EX_ZH[id]).flatMap(([id, n]) => [n, ...(OLD_DEFAULT_NAMES[id] ?? [])].map((x) => [x, EX_ZH[id]!.name] as const)),
+  [...DEFAULT_EX_NAMES].filter(([id]) => EX_ZH[id]).flatMap(([id, n]) => [n, ...(OLD_DEFAULT_NAMES[id] ?? [])].map((x) => [norm(x), EX_ZH[id]!.name] as const)),
 );
-const OLD_TO_CURRENT = new Map(Object.entries(OLD_DEFAULT_NAMES).flatMap(([id, olds]) => olds.map((o) => [o, DEFAULT_EX_NAMES.get(id)!] as const)));
+const OLD_TO_CURRENT = new Map(Object.entries(OLD_DEFAULT_NAMES).flatMap(([id, olds]) => olds.map((o) => [norm(o), DEFAULT_EX_NAMES.get(id)!] as const)));
+const ROUTINE_ZH_NORM = new Map(Object.entries(ROUTINE_ZH).map(([k, v]) => [norm(k), v] as const));
+const BUILTIN_EN = new Map([...DEFAULT_EX_NAMES.values(), ...Object.keys(ROUTINE_ZH)].map((n) => [norm(n), n] as const));
 /** Any stored name (exercise, routine or preset) in the current language, when it is one of the built-in names. */
 export function nameText(name: string): string {
-  if (lang !== "zh") return OLD_TO_CURRENT.get(name) ?? name;
-  if (EX_BY_NAME.has(name)) return EX_BY_NAME.get(name)!;
-  if (ROUTINE_ZH[name]) return ROUTINE_ZH[name]!;
+  const n = norm(name);
+  if (lang !== "zh") return OLD_TO_CURRENT.get(n) ?? BUILTIN_EN.get(n) ?? name;
+  if (EX_BY_NAME.has(n)) return EX_BY_NAME.get(n)!;
+  if (ROUTINE_ZH_NORM.has(n)) return ROUTINE_ZH_NORM.get(n)!;
   if (name === "Deleted routine") return "已删除的训练计划";
   for (const p of PRESETS) {
     const m = name.match(new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d+)?$`));
