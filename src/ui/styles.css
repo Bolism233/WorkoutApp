@@ -118,7 +118,7 @@ h1, h2, h3, p { margin: 0; }
 .stepper button:active { color: var(--t1); }
 .stepper .val { text-align: center; line-height: 1.1; }
 .stepper .val b { display: block; font-family: var(--fig); font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 500; }
-.stepper .val span { font-size: 12px; color: var(--t3); }
+.stepper .val > span { font-size: 12px; color: var(--t3); }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
 .actions .btn { flex: 1; }
 
