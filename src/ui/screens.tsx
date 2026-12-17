@@ -13,7 +13,7 @@ import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
 import { buildLabel } from "./platform";
-import { bandName, exName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
+import { bandName, exName, exNameToSave, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
 type Run = (fn: () => void) => void;
 
@@ -534,12 +534,12 @@ const KINDS: [LoadKind, string][] = [["cable", "Cable"], ["dumbbell", "Dumbbell"
 
 function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: Engine; run: Run; exercise?: Exercise; onClose: () => void; onCreated?: (id: string) => void }) {
   const eq = engine.equipment();
-  const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ?? { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
+  const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ? { ...exercise, name: exName(exercise) } : { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
   const ladder = ladderFor(f.loadKind, eq);
   const num = (k: "min" | "max" | "sets" | "restSec") => (e: Event) => setF({ ...f, [k]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) });
   const save = () =>
     run(() => {
-      if (exercise) engine.updateExercise(exercise.id, f);
+      if (exercise) engine.updateExercise(exercise.id, { ...f, name: exNameToSave(exercise, f.name) });
       else onCreated?.(engine.addExercise({ ...f, name: f.name.trim() }));
       onClose();
     });

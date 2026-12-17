@@ -125,6 +125,7 @@ const ZH: Record<string, string> = {
   "Weights in pounds. Add this page to your home screen from the browser menu.": "重量单位为磅。可以通过浏览器菜单把这个页面添加到主屏幕。",
   Language: "语言", "Graphite + orange": "石墨 + 橙", "Warm charcoal + clay": "暖炭 + 陶土", "Slate + sage": "石板 + 鼠尾草",
   // how-to
+  "Side": "侧面", "From above": "俯视", "View": "视角", "How the movement looks from above, start to finish": "俯视角度下动作从开始到结束的样子",
   "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
   Primary: "主要", "Also works": "辅助", Front: "正面", Back: "背面", "Body side": "身体正反面", Close: "关闭",
 };
@@ -181,6 +182,11 @@ export function exName(ex: Exercise): string {
   if (lang !== "zh") return ex.name;
   const zh = EX_ZH[ex.id];
   return zh && DEFAULT_EX_NAMES.get(ex.id) === ex.name ? zh.name : ex.name;
+}
+/** The name to store after editing: the stored (English) name if the person left the shown name alone, otherwise what they typed. */
+export function exNameToSave(ex: Exercise, typed: string): string {
+  const name = typed.trim();
+  return name === exName(ex) ? ex.name : name;
 }
 export function exCues(ex: Exercise): string[] {
   if (lang === "zh" && EX_ZH[ex.id] && DEFAULT_CUES.get(ex.id) === (ex.cues ?? []).join("|")) return EX_ZH[ex.id]!.cues;

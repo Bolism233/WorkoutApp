@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalogExercises, defaultSettings, PRESETS, starterExercises, starterRoutines } from "../src/engine/seed";
-import { exCues, exName, nameText, routineName, setLang, t, topHint, warmupStored, warmupText } from "../src/ui/i18n";
+import { exCues, exName, exNameToSave, nameText, routineName, setLang, t, topHint, warmupStored, warmupText } from "../src/ui/i18n";
 
 const zh = () => setLang({ ...defaultSettings(), language: "zh" });
 const en = () => setLang({ ...defaultSettings(), language: "en" });
@@ -67,5 +67,24 @@ describe("Simplified Chinese", () => {
     expect(t("Set {a} of {b}", { a: 2, b: 3 })).toBe("Set 2 of 3");
     expect(topHint(hang)).toBe("Top of your equipment: add 5 s per set, or try weighted hang with the vest");
     expect(exName(hang)).toBe("Dead hang");
+  });
+});
+
+describe("editing an exercise name", () => {
+  const ex = starterExercises()[0]!;
+  it("keeps the stored English name when the shown Chinese name is unchanged", () => {
+    zh();
+    expect(exName(ex)).not.toBe(ex.name);
+    expect(exNameToSave(ex, ` ${exName(ex)} `)).toBe(ex.name);
+  });
+  it("saves a changed name as typed", () => {
+    zh();
+    expect(exNameToSave(ex, "  My lift ")).toBe("My lift");
+    en();
+    expect(exNameToSave(ex, "  My lift ")).toBe("My lift");
+  });
+  it("is unaffected in English", () => {
+    en();
+    expect(exNameToSave(ex, ex.name)).toBe(ex.name);
   });
 });
