@@ -18,6 +18,7 @@ The app is built and in daily use. Everything below is the current state.
 
 - **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
 - Commit locally after each change. No pushing unless asked.
+- Merge Claude's own pull requests into `main` without asking (decided 2026-12-17). Pushing and publishing to the live app still need a yes first.
 - The code is on GitHub (private): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused); they ship Node 22, so install Node 26 with nvm outside the repo (e.g. `/opt/nvm`). For a headless-browser check there, use Playwright with `executablePath: '/opt/pw-browsers/chromium'`.
 - Implementation goes to Sonnet 5.5 subagents (Agent tool, `model: sonnet`), once the implementation details are settled. Settle the details first, then hand over a precise brief.
 - Explain in plain, non-technical terms, with no jargon or unexplained acronyms.
