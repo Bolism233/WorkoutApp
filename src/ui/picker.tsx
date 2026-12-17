@@ -17,10 +17,10 @@ const groupOf = (e: Exercise) => (e.muscles?.primary[0] ? GROUP_OF[e.muscles.pri
 /** Lowercase, no spaces or hyphens: "pushup", "push up" and "push-up" all match. */
 const norm = (s: string) => s.toLowerCase().replace(/[\s\-·]/g, "");
 
-/** What a search can match: the name in either language, the equipment, and the muscles it works. */
+/** What a search can match: the name in either language, the equipment, the muscles it works, and its group. */
 function haystack(e: Exercise): string {
   const muscles = [...(e.muscles?.primary ?? []), ...(e.muscles?.secondary ?? [])];
-  return norm([e.name, exName(e), e.loadKind, kindName(e.loadKind), ...muscles.map(muscleName)].join(" "));
+  return norm([e.name, exName(e), e.loadKind, kindName(e.loadKind), ...muscles.map(muscleName), groupOf(e), t(groupOf(e))].join(" "));
 }
 
 /**

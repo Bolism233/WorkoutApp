@@ -52,6 +52,7 @@ interface Move {
   bench?: [number, number, number]; // x, width, height
   box?: [number, number, number];
   bar?: number; // y of a hang bar
+  barX?: number; // side view: the bar is seen end-on, as a dot at this x
 }
 
 const G = 186; // ground line
@@ -494,16 +495,16 @@ export const MOVES: Record<string, Move> = {
 
   // Front view: overhand grip wider than the shoulders; pull until the chin clears the bar, elbows down and out.
   "pull-up": {
-    view: "front", bar: 18,
-    start: { hip: [130, 116], torso: 180, arm: to(160, 18, 1), arm2: to(100, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
-    end: { hip: [130, 76], torso: 180, arm: to(160, 18, 1), arm2: to(100, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
+    view: "front", bar: 24,
+    start: { hip: [130, 122], torso: 180, arm: to(160, 24, 1), arm2: to(100, 24, -1), leg: ang(8, -50), leg2: ang(-8, -46) },
+    end: { hip: [130, 71], torso: 180, arm: to(160, 24, 1), arm2: to(100, 24, -1), leg: ang(8, -50), leg2: ang(-8, -46) },
   },
 
-  // Front view: underhand grip at shoulder width; elbows stay close in front of the body (elbows foreshortened, tucked in).
+  // Side view (facing right): the bar is seen end-on. Full hang, then chest to the bar with the elbows down and in front.
   "chin-up": {
-    view: "front", bar: 18,
-    start: { hip: [130, 116], torso: 180, arm: to(142, 18, 1), arm2: to(118, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
-    end: { hip: [130, 76], torso: 180, arm: to(142, 18, 1), arm2: to(118, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36), reach: 0.58 },
+    view: "side", bar: 24, barX: 158,
+    start: { hip: [146, 122], torso: 180, arm: to(158, 24, 1), leg: ang(2, -35), leg2: ang(-2, -30) },
+    end: { hip: [140, 68], torso: 195, arm: to(158, 24, "down"), leg: ang(2, -35), leg2: ang(-2, -30) },
   },
 };
 
@@ -537,7 +538,7 @@ function tightBox(m: Move): string {
   }
   if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
   if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
-  if (m.bar !== undefined) pts.push([100, m.bar], [160, m.bar]);
+  if (m.bar !== undefined) pts.push(m.barX !== undefined ? [m.barX, m.bar] : [100, m.bar], m.barX !== undefined ? [m.barX, m.bar] : [160, m.bar]);
   pts.push([pts[0]![0], G + 4]);
   let x0 = Math.min(...pts.map((q) => q[0])) - 12, x1 = Math.max(...pts.map((q) => q[0])) + 12;
   let y0 = Math.min(...pts.map((q) => q[1])) - 10, y1 = G + 8;
@@ -600,8 +601,9 @@ function Scene({ m, children }: { m: Move; children: preact.ComponentChildren })
       {m.anchor && <circle class="pulley" cx={m.anchor[0]} cy={m.anchor[1]} r="4" />}
       {m.bench && <rect class="prop" x={m.bench[0]} y={G + 4 - m.bench[2]} width={m.bench[1]} height={m.bench[2]} rx="4" />}
       {m.box && <rect class="prop" x={m.box[0]} y={G + 4 - m.box[2]} width={m.box[1]} height={m.box[2]} rx="4" />}
-      {m.bar !== undefined && <line class="barx" x1="70" x2="190" y1={m.bar} y2={m.bar} />}
+      {m.bar !== undefined && m.barX === undefined && <line class="barx" x1="70" x2="190" y1={m.bar} y2={m.bar} />}
       {children}
+      {m.bar !== undefined && m.barX !== undefined && <circle class="barring" cx={m.barX} cy={m.bar} r="7" />}
     </>
   );
 }
