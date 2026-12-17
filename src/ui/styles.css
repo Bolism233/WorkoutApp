@@ -213,6 +213,7 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .move .tower { fill: var(--raised); }
 .move .pulley { fill: var(--t3); }
 .move .prop { fill: var(--raised); stroke: var(--line2); }
+.move .barring { fill: none; stroke: var(--t3); stroke-width: 3; }
 .move .barx { stroke: var(--t3); stroke-width: 5; stroke-linecap: round; }
 .move .seg { stroke: var(--t2); stroke-linecap: round; }
 .move .seg.far { stroke: var(--t3); opacity: .7; }

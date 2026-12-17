@@ -149,10 +149,12 @@ const EX_ZH: Record<string, { name: string; cues: string[]; harder?: string }> =
   woodchop: { name: "龙门架伐木", cues: ["龙门架放在一侧高处，两脚比肩宽", "向斜下方拉到另一侧髋部", "髋部和胸口一起转动，手臂保持伸直"] },
   "farmer-carry": { name: "农夫行走", cues: ["双手提重哑铃放在身体两侧", "站直，肩膀下沉后收", "小步稳步走，不要让哑铃晃动"], harder: "单手提哑铃行走" },
   "vest-step-up": { name: "负重背心登阶", cues: ["整个脚掌踩在稳固的箱子或台阶上", "用上面的腿发力站上去，不要用下面的脚蹬", "慢慢走下来"] },
-  "vest-push-up": { name: "负重背心俯卧撑", cues: ["双手略宽于肩，身体保持一条直线", "下降到胸口离地约一拳", "手肘和身体约成 45°"], harder: "哑铃深度俯卧撑" },
+  "vest-push-up": { name: "俯卧撑", cues: ["双手略宽于肩，身体保持一条直线", "下降到胸口离地约一拳", "手肘和身体约成 45°"], harder: "哑铃深度俯卧撑" },
   "cable-chest-press": { name: "龙门架站姿推胸", cues: ["背对与胸同高的龙门架，前后脚站", "向前推到手臂伸直", "有控制地把手收回到胸前"] },
   "db-ohp": { name: "哑铃站姿推举", cues: ["哑铃放在肩上，肋骨收紧", "垂直向上推到手臂伸直", "不要靠拱腰来完成"], harder: "单臂推举，3 秒下放" },
   "straight-arm-pulldown": { name: "直臂下压", cues: ["高位龙门架，髋部微微前屈", "手臂几乎伸直", "把把手划弧线压到大腿前"] },
+  "pull-up": { name: "引体向上", cues: ["正握，握距比肩略宽，从完全悬垂开始", "向上拉到下巴过杠，手肘往下压向肋骨", "有控制地降到手臂完全伸直，不要借力摆动"], harder: "3 秒慢速下放" },
+  "chin-up": { name: "反手引体向上", cues: ["反握，掌心朝向自己，与肩同宽", "把胸口拉向单杠，手肘贴近身体前方", "每次都降到完全悬垂"], harder: "顶端停 2 秒" },
   "dead-hang": { name: "悬挂", cues: ["与肩同宽握住单杠，双脚离地", "肩膀稍微往下沉，不要耸到耳朵", "平稳呼吸，坚持住"], harder: "穿负重背心悬挂" },
   "cable-curl": { name: "龙门架弯举", cues: ["面向低位龙门架，手肘贴紧身体两侧", "把把手弯举到肩前", "完全放下，不要摆动身体"] },
   "triceps-pushdown": { name: "绳索下压", cues: ["面向高位龙门架，手肘贴在身体两侧", "向下压到手臂伸直", "前臂回到水平，手肘保持不动"] },
@@ -177,11 +179,14 @@ const DEFAULTS = [...starterExercises(), ...catalogExercises()];
 const DEFAULT_EX_NAMES = new Map(DEFAULTS.map((e) => [e.id, e.name]));
 const DEFAULT_CUES = new Map(DEFAULTS.map((e) => [e.id, (e.cues ?? []).join("|")]));
 
+/** Names a built-in exercise used to have. Stored data is not rewritten, so these still count as "unchanged". */
+const OLD_DEFAULT_NAMES: Record<string, string[]> = { "vest-push-up": ["Vest push-up"] };
+const isDefaultName = (id: string, name: string) => DEFAULT_EX_NAMES.get(id) === name || (OLD_DEFAULT_NAMES[id] ?? []).includes(name);
+
 /** The exercise's name in the current language, unless the person renamed it. */
 export function exName(ex: Exercise): string {
-  if (lang !== "zh") return ex.name;
-  const zh = EX_ZH[ex.id];
-  return zh && DEFAULT_EX_NAMES.get(ex.id) === ex.name ? zh.name : ex.name;
+  if (!isDefaultName(ex.id, ex.name)) return ex.name;
+  return lang === "zh" ? EX_ZH[ex.id]?.name ?? DEFAULT_EX_NAMES.get(ex.id)! : DEFAULT_EX_NAMES.get(ex.id)!;
 }
 /** The name to store after editing: the stored (English) name if the person left the shown name alone, otherwise what they typed. */
 export function exNameToSave(ex: Exercise, typed: string): string {
@@ -254,10 +259,13 @@ export function routineName(r: Pick<Routine, "id" | "name">): string {
 }
 export const presetText = (id: string, en: { name: string; about: string }) => (lang === "zh" ? PRESET_ZH[id] ?? en : en);
 
-const EX_BY_NAME = new Map([...DEFAULT_EX_NAMES].filter(([id]) => EX_ZH[id]).map(([id, n]) => [n, EX_ZH[id]!.name]));
+const EX_BY_NAME = new Map(
+  [...DEFAULT_EX_NAMES].filter(([id]) => EX_ZH[id]).flatMap(([id, n]) => [n, ...(OLD_DEFAULT_NAMES[id] ?? [])].map((x) => [x, EX_ZH[id]!.name] as const)),
+);
+const OLD_TO_CURRENT = new Map(Object.entries(OLD_DEFAULT_NAMES).flatMap(([id, olds]) => olds.map((o) => [o, DEFAULT_EX_NAMES.get(id)!] as const)));
 /** Any stored name (exercise, routine or preset) in the current language, when it is one of the built-in names. */
 export function nameText(name: string): string {
-  if (lang !== "zh") return name;
+  if (lang !== "zh") return OLD_TO_CURRENT.get(name) ?? name;
   if (EX_BY_NAME.has(name)) return EX_BY_NAME.get(name)!;
   if (ROUTINE_ZH[name]) return ROUTINE_ZH[name]!;
   if (name === "Deleted routine") return "已删除的训练计划";

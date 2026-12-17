@@ -53,3 +53,21 @@ describe("picking exercises", () => {
     for (const e of catalogExercises()) expect(MOVES[e.id], e.id).toBeDefined();
   });
 });
+
+describe("pull-ups and chin-ups", () => {
+  test("both are offered, join the library with the compound rest, and can be logged", () => {
+    const { engine } = setup();
+    const ids = engine.exerciseChoices().map((e) => e.id);
+    expect(ids).toContain("pull-up");
+    expect(ids).toContain("chin-up");
+    engine.ensureExercise("pull-up");
+    expect(engine.exercise("pull-up").restSec).toBe(engine.settings().restDefaults.compound);
+    engine.startWorkout("C");
+    engine.swapExercise("vest-push-up", "pull-up");
+    const shown = () => engine.workoutView()!.blocks.flatMap((b) => b.exercises).find((e) => e.exercise.id === "pull-up");
+    expect(shown()).toBeDefined();
+    const { set } = engine.logSet("pull-up", { load: 0, amount: 6 });
+    expect(set.load).toBe(0);
+    expect(shown()!.logged).toHaveLength(1);
+  });
+});
