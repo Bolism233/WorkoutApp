@@ -10,7 +10,7 @@ import { HowTo } from "./howto";
 import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
-import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText } from "./parts";
+import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText, showToast } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
 import { buildLabel } from "./platform";
 import { bandName, exName, exNameToSave, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
@@ -202,7 +202,10 @@ export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Ru
       <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
       <SetFields engine={engine} exerciseId={ex.id} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
       <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>{t("Save")}</SheetAction>
-      <SheetAction class="btn big danger" act={() => run(() => engine.deleteSet(set.id))}>{t("Delete set")}</SheetAction>
+      <SheetAction class="btn big danger" act={() => run(() => {
+        const d = engine.deleteSet(set.id);
+        showToast({ text: t("Set deleted"), action: { label: t("Undo"), run: () => run(() => engine.restoreSet(d)) } });
+      })}>{t("Delete set")}</SheetAction>
     </Sheet>
   );
 }

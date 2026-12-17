@@ -119,6 +119,10 @@ h1, h2, h3, p { margin: 0; }
 .actions .btn { flex: 1; }
 
 /* rest bar */
+.toast { position: fixed; left: 0; right: 0; bottom: calc(64px + var(--safe-b) + 8px); z-index: 7; padding: 0 12px; pointer-events: none; }
+.toast.raised { bottom: calc(64px + var(--safe-b) + 8px + 84px); }
+.toast .in { pointer-events: auto; max-width: 536px; margin: 0 auto; background: var(--deep); border: 1px solid var(--line2); border-radius: 14px; padding: 0 6px 0 16px; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--t1); font-size: 15px; }
+.toast .act { min-height: 44px; min-width: 44px; padding: 0 12px; background: none; border: 0; color: var(--acc); font: inherit; font-weight: 600; }
 .rest { position: fixed; left: 0; right: 0; bottom: calc(64px + var(--safe-b)); z-index: 6; padding: 0 12px; pointer-events: none; }
 .rest .in { pointer-events: auto; max-width: 536px; margin: 0 auto; background: var(--deep); border: 1px solid var(--line2); border-radius: 18px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; }
 .ring { width: 52px; height: 52px; flex: none; }

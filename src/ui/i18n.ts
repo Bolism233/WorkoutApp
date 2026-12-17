@@ -92,7 +92,7 @@ const ZH: Record<string, string> = {
   "Finished workouts show up here.": "完成的训练会显示在这里。", "Progress by exercise": "各动作进度",
   Incomplete: "未完成", "{d} · {m} min · {s} sets": "{d} · {m} 分钟 · {s} 组", "No sets were logged.": "没有记录任何组。",
   Progress: "进度", Edit: "编辑", swap: "替换", "Edit set": "编辑这一组", "{name}. Targets recalculate after you save.": "{name}。保存后会重新计算目标。",
-  Save: "保存", "Delete set": "删除这一组", "Best working set per workout, in {unit}. Warm-ups left out.": "每次训练的最好一组，单位：{unit}。不含热身组。",
+  Save: "保存", "Set deleted": "已删除这一组", "Delete set": "删除这一组", "Best working set per workout, in {unit}. Warm-ups left out.": "每次训练的最好一组，单位：{unit}。不含热身组。",
   "No working sets yet.": "还没有正式组。", "Every workout": "每次训练", incomplete: "未完成",
   lb: "磅", band: "弹力带", seconds: "秒", reps: "次", s: "秒", "lb each": "磅 每只", "lb vest": "磅 背心", "No vest": "不穿背心", Skip: "跳过",
   // routines
