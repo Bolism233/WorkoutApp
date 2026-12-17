@@ -491,6 +491,20 @@ export const MOVES: Record<string, Move> = {
     start: { hip: [130, 112], torso: 180, arm: to(144, 6, 1), arm2: to(116, 6, -1), leg: ang(8, -20), leg2: ang(-8, -16) },
     end: { hip: [130, 108], torso: 180, arm: to(144, 6, 1), arm2: to(116, 6, -1), leg: ang(8, -20), leg2: ang(-8, -16) },
   },
+
+  // Front view: overhand grip wider than the shoulders; pull until the chin clears the bar, elbows down and out.
+  "pull-up": {
+    view: "front", bar: 18,
+    start: { hip: [130, 116], torso: 180, arm: to(160, 18, 1), arm2: to(100, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
+    end: { hip: [130, 76], torso: 180, arm: to(160, 18, 1), arm2: to(100, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
+  },
+
+  // Front view: underhand grip at shoulder width; elbows stay close in front of the body (elbows foreshortened, tucked in).
+  "chin-up": {
+    view: "front", bar: 18,
+    start: { hip: [130, 116], torso: 180, arm: to(142, 18, 1), arm2: to(118, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36) },
+    end: { hip: [130, 76], torso: 180, arm: to(142, 18, 1), arm2: to(118, 18, -1), leg: ang(8, -40), leg2: ang(-8, -36), reach: 0.58 },
+  },
 };
 
 /** Every joint position of a pose. */
