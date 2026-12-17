@@ -83,6 +83,10 @@ h1, h2, h3, p { margin: 0; }
 .ex-card h3 { font-size: 18px; font-weight: 500; line-height: 1.25; }
 .target { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 12px; }
 .big { font-family: var(--fig); font-variant-numeric: tabular-nums; font-size: clamp(52px, 17vw, 68px); line-height: .9; font-weight: 600; letter-spacing: -.01em; }
+.roll, .roll-cells { display: inline; }
+.rc { position: relative; display: inline-block; clip-path: inset(-.04em -.1em); }
+.rc-n { display: inline-block; }
+.rc-old { position: absolute; left: 0; top: 0; }
 .big small { font-size: 22px; color: var(--t2); font-weight: 500; margin-left: 4px; }
 .big.word { font-size: clamp(30px, 8.5vw, 40px); line-height: 1; }
 .big.word small { display: block; margin: 6px 0 0; font-size: 15px; }

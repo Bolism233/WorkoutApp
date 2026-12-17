@@ -388,7 +388,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
 
       <div class="target">
         <div>
-          <BigLoad ex={ex} eq={eq} load={load} />
+          <BigLoad key={ex.id} ex={ex} eq={eq} load={load} />
           <div class="aim">
             {inRamp ? <>{t("Light set · ")}<b class="fig">{amount}{unit || ` ${t("reps")}`}</b>{t(" to warm up")}</> : <>{t("Target")} <b class="fig">{tg.sets} × {tg.amount}{unit}</b> · {t("range")} {ex.min}–{ex.max}{unit}</>}
           </div>

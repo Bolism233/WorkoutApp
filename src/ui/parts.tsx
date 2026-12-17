@@ -23,19 +23,79 @@ export function setText(ex: Exercise, eq: Equipment, load: LoadValue, amount: nu
   }
 }
 
+const ROLL_MS = 320;
+
+/**
+ * A number that rolls like an odometer when it changes: only the characters that changed slide
+ * (up when the value went up, down when it went down). Cells are keyed from the right, so digits
+ * stay aligned. First render never animates; reduced motion gives a short fade instead.
+ */
+export function RollingNumber({ value, prefix = "" }: { value: number; prefix?: string }) {
+  const text = String(value);
+  const root = useRef<HTMLSpanElement>(null);
+  const prev = useRef({ text, value });
+  useLayoutEffect(() => {
+    const before = prev.current;
+    prev.current = { text, value };
+    if (before.text === text || !root.current) return;
+    const dir = value >= before.value ? 1 : -1;
+    const reduce = reducedMotion();
+    const cells = root.current.querySelectorAll<HTMLElement>(".rc");
+    cells.forEach((cell) => {
+      const fromRight = Number(cell.dataset.i);
+      const now = text[text.length - 1 - fromRight] ?? "";
+      const old = before.text[before.text.length - 1 - fromRight] ?? "";
+      if (now === old) return;
+      // Interrupt: drop whatever this cell was still doing, so a quick second tap starts clean.
+      cell.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      cell.querySelectorAll(".rc-old").forEach((n) => n.remove());
+      const fresh = cell.firstElementChild as HTMLElement | null;
+      if (!fresh || !("animate" in fresh)) return;
+      if (reduce) {
+        fresh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: EASE.out });
+        return;
+      }
+      fresh.animate(
+        [{ opacity: 0, transform: `translateY(${dir * 100}%)` }, { opacity: 1, transform: "translateY(0)" }],
+        { duration: ROLL_MS, easing: EASE.out },
+      );
+      if (old) {
+        const ghost = document.createElement("span");
+        ghost.className = "rc-old";
+        ghost.textContent = old;
+        cell.appendChild(ghost);
+        ghost.animate(
+          [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: `translateY(${-dir * 100}%)` }],
+          { duration: ROLL_MS, easing: EASE.out, fill: "forwards" },
+        ).onfinish = () => ghost.remove();
+      }
+    });
+  }, [text]);
+  const cells = [...text].map((ch, i) => {
+    const fromRight = text.length - 1 - i;
+    return <span key={fromRight} class="rc" data-i={fromRight}><span class="rc-n">{ch}</span></span>;
+  });
+  return (
+    <span class="roll" role="img" aria-label={`${prefix}${text}`} ref={root}>
+      {prefix && <span aria-hidden="true">{prefix}</span>}
+      <span aria-hidden="true" class="roll-cells">{cells}</span>
+    </span>
+  );
+}
+
 /** The headline load: a number for weights, a word for bands. */
 export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: LoadValue }) {
   switch (ex.loadKind) {
     case "cable":
-      return <div class="big">{load}<small>{t("lb")}</small></div>;
+      return <div class="big"><RollingNumber value={load} /><small>{t("lb")}</small></div>;
     case "dumbbell":
-      return <div class="big">{load}<small>{t("lb each")}</small></div>;
+      return <div class="big"><RollingNumber value={load} /><small>{t("lb each")}</small></div>;
     case "band": {
       const b = eq.bands[load];
       return <div class="big word">{bandName(b?.name ?? "Band")}<small>{b ? `${b.minLb}–${b.maxLb} ${t("lb")}` : ""}</small></div>;
     }
     case "vest":
-      return load ? <div class="big">+{load * eq.vest.barLb}<small>{t("lb vest")}</small></div> : <div class="big word">{t("No vest")}</div>;
+      return load ? <div class="big"><RollingNumber prefix="+" value={load * eq.vest.barLb} /><small>{t("lb vest")}</small></div> : <div class="big word">{t("No vest")}</div>;
     case "bodyweight":
       return <div class="big word">{t("Bodyweight")}</div>;
   }
