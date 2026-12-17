@@ -6,7 +6,7 @@ Personal phone-first workout tracker (OnePlus 13, Android). Home training: plate
 
 The app is built and in daily use. Everything below is the current state.
 
-- **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Slug `de4ba7f6-3923-4f9b-a8ad-3ec7cccafc74`, shared `public`, single file `index.html`; its data lives in the artifact's owner-only database, which a republish keeps. Claude Code (desktop app) publishes it directly with the claude-artifacts tools: `publish_files` with `dist/index.html` as `index.html`, `shared_live: "public"`, `artifact_title: "Workout App"`. Ask the user before each publish: it updates the live app.
+- **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Slug `de4ba7f6-3923-4f9b-a8ad-3ec7cccafc74`, shared `public`, single file `index.html`; its data lives in the artifact's owner-only database, which a republish keeps. Claude Code (desktop app) publishes it directly with the claude-artifacts tools: `publish_files` with `dist/index.html` as `index.html`, `shared_live: "public"`, `artifact_title: "Workout App"`. Publishing updates the live app: follow the release rule under "Rules from the user". Before publishing, check with `get_artifact` that the live version is still the one last published, so nobody else's publish is overwritten.
 - **State of `main` (2026-12-03):** last commit "Shrink backups: WKBK2 compressed format with length, report cut-off size". All 122 tests pass. Published to the live app.
 - **Added 2026-12-03 (tickets 15–17):** add sets to a past workout and log a past workout (History); backup and restore (Setup); delete a workout (History).
 - **Backup format:** `WKBK2:<length>:<base64 of deflate-raw JSON>:<checksum>`, codec in `src/engine/backup.ts`. Restore still accepts WKBK1 and raw JSON. The Claude Android app cut off long copies from the "Copy backup" button; WKBK2 shrinks the text about 3×. Whether it now fits is unconfirmed: if a paste is still cut off, the error says "Only X of Y characters", which gives the limit.
@@ -17,8 +17,8 @@ The app is built and in daily use. Everything below is the current state.
 ## Rules from the user
 
 - **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
-- Commit locally after each change. No pushing unless asked.
-- Merge Claude's own pull requests into `main` without asking (decided 2026-12-17). Pushing and publishing to the live app still need a yes first.
+- Commit locally after each change.
+- **Release without asking (decided 2026-12-17):** when a change is done, `npm run check` passes and it looks right in a browser check, push it, open a pull request, merge it into `main`, and publish it to the live app, all without asking. Then tell the user it is live and to refresh. Anything that fails the check, or looks wrong, is fixed first or reported, not released.
 - The code is on GitHub (private): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused); they ship Node 22, so install Node 26 with nvm outside the repo (e.g. `/opt/nvm`). For a headless-browser check there, use Playwright with `executablePath: '/opt/pw-browsers/chromium'`.
 - Implementation goes to Sonnet 5.5 subagents (Agent tool, `model: sonnet`), once the implementation details are settled. Settle the details first, then hand over a precise brief.
 - Explain in plain, non-technical terms, with no jargon or unexplained acronyms.
