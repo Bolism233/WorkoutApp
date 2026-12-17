@@ -73,7 +73,7 @@ export function starterExercises(): Exercise[] {
     ex({ id: "farmer-carry", name: "Farmer carry", loadKind: "dumbbell", measure: "time", min: 30, max: 45, sets: 3, role: "hold", startLoad: 35, harder: "Single-arm suitcase carry" }),
     ex({ id: "vest-step-up", name: "Vest step-up", loadKind: "vest", measure: "reps", min: 8, max: 12, sets: 3, role: "accessory", startLoad: 2 }),
     // C · Push + Back Accessory
-    ex({ id: "vest-push-up", name: "Vest push-up", loadKind: "vest", measure: "reps", min: 8, max: 15, sets: 3, role: "compound", startLoad: 0, harder: "Deficit push-up" }),
+    ex({ id: "vest-push-up", name: "Push-up", loadKind: "vest", measure: "reps", min: 8, max: 15, sets: 3, role: "compound", startLoad: 0, harder: "Deficit push-up" }),
     ex({ id: "cable-chest-press", name: "Cable chest press", loadKind: "cable", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 40 }),
     ex({ id: "db-ohp", name: "Dumbbell overhead press", loadKind: "dumbbell", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 20, harder: "Single-arm press with 3 s lowering" }),
     ex({ id: "straight-arm-pulldown", name: "Straight-arm pulldown", loadKind: "cable", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 30 }),

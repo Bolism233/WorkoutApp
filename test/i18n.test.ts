@@ -88,3 +88,35 @@ describe("editing an exercise name", () => {
     expect(exNameToSave(ex, ex.name)).toBe(ex.name);
   });
 });
+
+describe("the built-in Push-up (formerly Vest push-up)", () => {
+  const fresh = () => starterExercises().find((e) => e.id === "vest-push-up")!;
+  const old = () => ({ ...fresh(), name: "Vest push-up" });
+  it("is called Push-up in a fresh seed", () => {
+    en();
+    expect(fresh().name).toBe("Push-up");
+    expect(exName(fresh())).toBe("Push-up");
+  });
+  it("shows a stored old name as Push-up in English and 俯卧撑 in Chinese", () => {
+    en();
+    expect(exName(old())).toBe("Push-up");
+    expect(nameText("Vest push-up")).toBe("Push-up");
+    zh();
+    expect(exName(old())).toBe("俯卧撑");
+    expect(exName(fresh())).toBe("俯卧撑");
+    expect(nameText("Vest push-up")).toBe("俯卧撑");
+  });
+  it("shows a name the person typed as typed", () => {
+    for (const set of [en, zh]) {
+      set();
+      expect(exName({ ...fresh(), name: "My push-up" })).toBe("My push-up");
+    }
+  });
+  it("keeps the stored name when editing without changing it", () => {
+    en();
+    expect(exNameToSave(old(), "Push-up")).toBe("Vest push-up");
+    expect(exNameToSave(old(), "Wide push-up")).toBe("Wide push-up");
+    zh();
+    expect(exNameToSave(old(), "俯卧撑")).toBe("Vest push-up");
+  });
+});
