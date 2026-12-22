@@ -1,8 +1,9 @@
+import { DEFAULT_GEAR, canDo, gearOf } from "./gear";
 import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
-import type { Block, Clock, Exercise, LoadValue, Muscle, Routine, SetLog, Settings, State, Store, Workout } from "./types";
+import { GEAR, type Block, type Clock, type Exercise, type Gear, type GearNeed, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
 
@@ -161,6 +162,22 @@ export function createEngine(store: Store, clock: Clock) {
     return r.blocks.find((b) => b.exerciseIds.some((id) => id === exerciseId || w.swaps[id] === exerciseId));
   }
 
+  const place = (): Place => state.settings.place ?? "home";
+
+  /** What a place has, in GEAR order. Reading never writes the default into the settings. */
+  function gearAt(p: Place = place()): Gear[] {
+    const have = state.settings.gear?.[p] ?? DEFAULT_GEAR[p];
+    return (Object.keys(GEAR) as Gear[]).filter((g) => have.includes(g));
+  }
+
+  /** Everything you can pick: your library, then built-in exercises you haven't used yet. */
+  function exerciseChoices(): Exercise[] {
+    const extra = catalogExercises()
+      .filter((e) => !state.exercises[e.id])
+      .map((e) => ({ ...e, restSec: state.settings.restDefaults[e.role] }));
+    return [...Object.values(state.exercises), ...extra];
+  }
+
   function minutes(w: Workout): number {
     return Math.round(((w.endedAt ?? w.lastActivityAt) - w.startedAt) / 60000);
   }
@@ -201,12 +218,33 @@ export function createEngine(store: Store, clock: Clock) {
       return Object.values(state.exercises);
     },
 
-    /** Everything you can pick: your library, then built-in exercises you haven't used yet. */
-    exerciseChoices(): Exercise[] {
-      const extra = catalogExercises()
-        .filter((e) => !state.exercises[e.id])
-        .map((e) => ({ ...e, restSec: state.settings.restDefaults[e.role] }));
-      return [...Object.values(state.exercises), ...extra];
+    exerciseChoices,
+
+    place,
+    gearAt,
+
+    setPlace(p: Place) {
+      // tapping the place you are already at must not stamp the settings as newer
+      if (p === place()) return;
+      state.settings = { ...state.settings, place: p };
+      save();
+    },
+
+    toggleGear(p: Place, gear: Gear) {
+      const have = gearAt(p);
+      const next = have.includes(gear) ? have.filter((g) => g !== gear) : [...have, gear];
+      state.settings = { ...state.settings, gear: { ...state.settings.gear, [p]: next } };
+      save();
+    },
+
+    /** exerciseChoices() with what each one needs; the ones you can do at the current place come first. */
+    pickList(): { exercise: Exercise; need: GearNeed; ready: boolean }[] {
+      const have = gearAt();
+      const all = exerciseChoices().map((exercise) => {
+        const need = gearOf(exercise);
+        return { exercise, need, ready: canDo(need, have) };
+      });
+      return [...all.filter((x) => x.ready), ...all.filter((x) => !x.ready)];
     },
 
     /** Bring a built-in exercise into the library so a routine or a swap can use it. Already there: no change. */
@@ -616,7 +654,11 @@ export function createEngine(store: Store, clock: Clock) {
       }
       const { workouts: _w, ...config } = structuredClone(b);
       const workouts = [...byId.values()].sort((x, y) => x.startedAt - y.startedAt);
+      // a backup made before places existed must not wipe the ones set on this phone
+      const { place: myPlace, gear: myGear } = state.settings;
       state = { ...config, workouts };
+      if (!state.settings.place && myPlace) state.settings.place = myPlace;
+      if (!state.settings.gear && myGear) state.settings.gear = structuredClone(myGear);
       fillStarterInfo();
       save();
     },

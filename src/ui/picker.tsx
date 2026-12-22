@@ -1,7 +1,8 @@
 import { useState } from "preact/hooks";
 import type { Engine } from "../engine/engine";
-import type { Exercise, Muscle } from "../engine/types";
-import { exName, kindName, muscleName, t } from "./i18n";
+import { GEAR, type Exercise, type GearNeed, type Muscle } from "../engine/types";
+import { GearTags, PlaceSwitch } from "./gear";
+import { exName, gearName, kindName, muscleName, t } from "./i18n";
 import { SheetAction } from "./parts";
 
 /** Which list an exercise sits in, from the first muscle it mainly works. */
@@ -18,32 +19,40 @@ const groupOf = (e: Exercise) => (e.muscles?.primary[0] ? GROUP_OF[e.muscles.pri
 const norm = (s: string) => s.toLowerCase().replace(/[\s\-·]/g, "");
 
 /** What a search can match: the name in either language, the equipment, the muscles it works, and its group. */
-function haystack(e: Exercise): string {
+function haystack(e: Exercise, need: GearNeed): string {
   const muscles = [...(e.muscles?.primary ?? []), ...(e.muscles?.secondary ?? [])];
-  return norm([e.name, exName(e), e.loadKind, kindName(e.loadKind), ...muscles.map(muscleName), groupOf(e), t(groupOf(e))].join(" "));
+  return norm([e.name, exName(e), e.loadKind, kindName(e.loadKind), ...need.items.flatMap((g) => [GEAR[g], gearName(g)]), ...muscles.map(muscleName), groupOf(e), t(groupOf(e))].join(" "));
 }
 
 /**
  * Every exercise you can pick, your own and the built-in ones, sorted into Pull, Push, Legs, and Core.
+ * The ones that need equipment the current place lacks come last, in one group of their own.
  * Picking a built-in one you haven't used adds it to your library first.
  */
 export function ExercisePicker({ engine, run, exclude, onPick }: { engine: Engine; run: (fn: () => void) => void; exclude?: string; onPick: (id: string) => void }) {
   const [q, setQ] = useState("");
   const words = q.split(/\s+/).map(norm).filter(Boolean);
-  const all = engine.exerciseChoices().filter((e) => e.id !== exclude && words.every((w) => haystack(e).includes(w)));
+  const all = engine.pickList().filter(({ exercise: e, need }) => e.id !== exclude && words.every((w) => haystack(e, need).includes(w)));
+  const have = engine.gearAt();
+  const inOrder = (ready: boolean) => ORDER.flatMap((g) => all.filter((x) => x.ready === ready && groupOf(x.exercise) === g));
+  const groups = [
+    ...ORDER.map((g) => ({ key: g, title: t(g), items: all.filter((x) => x.ready && groupOf(x.exercise) === g) })),
+    { key: "short", title: t(engine.place() === "home" ? "Needs equipment you don't have at home" : "Needs equipment you don't have at the gym"), items: inOrder(false) },
+  ];
   return (
     <>
+      <PlaceSwitch engine={engine} run={run} />
       <input class="input search" type="search" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} placeholder={t("Search exercises")} aria-label={t("Search exercises")} enterkeyhint="search" autocomplete="off" />
       {all.length === 0 && <p class="muted">{t("No exercise matches that. Try another word, or make a new exercise.")}</p>}
-      {ORDER.map((g) => {
-        const items = all.filter((e) => groupOf(e) === g);
+      {groups.map(({ key, title, items }) => {
         if (!items.length) return null;
         return (
-          <div class="pick-group" key={g}>
-            <span class="label">{t(g)}</span>
-            {items.map((e) => (
-              <SheetAction class="pick" key={e.id} act={() => { run(() => engine.ensureExercise(e.id)); onPick(e.id); }}>
-                {exName(e)}<small>{kindName(e.loadKind)}</small>
+          <div class="pick-group" key={key}>
+            <span class="label">{title}</span>
+            {items.map(({ exercise: e, need, ready }) => (
+              <SheetAction class={`pick ex ${ready ? "" : "short"}`} key={e.id} act={() => { run(() => engine.ensureExercise(e.id)); onPick(e.id); }}>
+                <span>{exName(e)}</span>
+                <GearTags need={need} have={have} />
               </SheetAction>
             ))}
           </div>

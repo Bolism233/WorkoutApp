@@ -4,8 +4,10 @@ import type { Engine } from "../engine/engine";
 import * as edit from "../engine/routineEdit";
 import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
 import { ladderFor, stepIndex } from "../engine/ladder";
-import { MUSCLES, type Exercise, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
+import { gearOf } from "../engine/gear";
+import { GEAR, MUSCLES, type Exercise, type Gear, type GearNeed, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
 import { ExercisePicker } from "./picker";
+import { GearTags, PlaceSwitch } from "./gear";
 import { HowTo } from "./howto";
 import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
@@ -13,7 +15,7 @@ import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText, showToast } from "./parts";
 import { PRESETS, safeAccent } from "./theme";
 import { buildLabel } from "./platform";
-import { bandName, exName, exNameToSave, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
+import { bandName, exName, exNameToSave, gearName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
 type Run = (fn: () => void) => void;
 
@@ -453,6 +455,7 @@ function RoutineEditor({ engine, run, id, onBack }: { engine: Engine; run: Run; 
                   <button class="howto-btn" onClick={() => setSheet({ howto: exId })}>{t("How to")}</button>
                   <button class="btn ghost sm" onClick={() => change((x) => edit.removeExercise(x, exId))}>{t("Remove")}</button>
                 </div>
+                <GearTags need={gearOf(ex)} have={engine.gearAt()} />
               </div>
             );
           })}
@@ -539,6 +542,12 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
   const eq = engine.equipment();
   const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ? { ...exercise, name: exName(exercise) } : { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
   const ladder = ladderFor(f.loadKind, eq);
+  // until a chip is tapped f.gear stays unset, so the equipment follows the weight type
+  const need = gearOf({ ...f, id: exercise?.id ?? "" });
+  const toggleNeed = (g: Gear) => {
+    const items = (Object.keys(GEAR) as Gear[]).filter((x) => need.items.includes(x) !== (x === g));
+    setF({ ...f, gear: { items, match: items.length > 1 ? need.match : "all" } });
+  };
   const num = (k: "min" | "max" | "sets" | "restSec") => (e: Event) => setF({ ...f, [k]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) });
   const save = () =>
     run(() => {
@@ -551,8 +560,8 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
     <Sheet title={exercise ? t("Edit exercise") : t("New exercise")} onClose={onClose}>
       <label class="field"><span>{t("Name")}</span><input class="input" value={f.name} onInput={(e) => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label>
       <div class="grid2">
-        <label class="field"><span>{t("Equipment")}</span>
-          <select class="input" value={f.loadKind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value as LoadKind; setF({ ...f, loadKind: k, startLoad: ladderFor(k, eq)[0]!.value }); }}>
+        <label class="field"><span>{t("Weight type")}</span>
+          <select class="input" value={f.loadKind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value as LoadKind; setF({ ...f, loadKind: k, startLoad: ladderFor(k, eq)[0]!.value, gear: undefined }); }}>
             {KINDS.map(([k, n]) => <option value={k} key={k}>{t(n)}</option>)}
           </select>
         </label>
@@ -561,6 +570,21 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
             <option value="reps">{t("Reps")}</option><option value="time">{t("Seconds")}</option>
           </select>
         </label>
+      </div>
+      <div class="field">
+        <span>{t("Equipment it needs")}</span>
+        <div class="mchips gear" role="group" aria-label={t("Equipment it needs")}>
+          {(Object.keys(GEAR) as Gear[]).map((g) => (
+            <button key={g} type="button" class={`mchip ${need.items.includes(g) ? "p" : ""}`} aria-pressed={need.items.includes(g)} onClick={() => toggleNeed(g)}>{gearName(g)}</button>
+          ))}
+        </div>
+        {need.items.length > 1 && (
+          <div class="seg" role="radiogroup" aria-label={t("Equipment it needs")}>
+            {([["all", "All needed"], ["any", "Any one is enough"]] as [GearNeed["match"], string][]).map(([m, n]) => (
+              <button key={m} type="button" role="radio" aria-checked={need.match === m} class={`seg-opt ${need.match === m ? "on" : ""}`} onClick={() => setF({ ...f, gear: { items: need.items, match: m } })}>{t(n)}</button>
+            ))}
+          </div>
+        )}
       </div>
       <div class="grid3">
         <label class="field"><span>{t("Sets")}</span><input class="input" type="number" inputmode="numeric" value={f.sets} onInput={num("sets")} /></label>
@@ -686,6 +710,8 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
   const s = engine.settings();
   const eq = engine.equipment();
   const set = (p: Partial<Settings>) => run(() => engine.updateSettings(p));
+  const place = engine.place();
+  const have = engine.gearAt(place);
   const card = PRESETS[s.theme].card;
   const shownAccent = s.accent ? safeAccent(s.accent, card) : PRESETS[s.theme].acc;
   const syncText: Record<string, string> = { synced: t("Saved online"), pending: t("Connecting…"), offline: t("Offline · saved on this phone, will sync later"), local: t("Saved on this phone only (open in Claude while signed in to sync)") };
@@ -700,6 +726,17 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
             <button key={k} role="radio" aria-checked={getLang() === k} class={`seg-opt ${getLang() === k ? "on" : ""}`} onClick={() => set({ language: k })}>{n}</button>
           ))}
         </div>
+      </div>
+
+      <div class="card stack">
+        <span class="label">{t("Where you train")}</span>
+        <PlaceSwitch engine={engine} run={run} />
+        <div class="mchips gear" role="group" aria-label={t("Where you train")}>
+          {(Object.keys(GEAR) as Gear[]).map((g) => (
+            <button key={g} type="button" class={`mchip ${have.includes(g) ? "p" : ""}`} aria-pressed={have.includes(g)} onClick={() => run(() => engine.toggleGear(place, g))}>{gearName(g)}</button>
+          ))}
+        </div>
+        <p class="muted">{t("Tap what you have here. A sturdy box or step counts as a bench.")}</p>
       </div>
 
       <div class="card stack">

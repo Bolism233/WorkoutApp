@@ -24,6 +24,25 @@ export const MUSCLES = {
 } as const;
 export type Muscle = keyof typeof MUSCLES;
 
+/** Equipment a place can have, in the order it is always listed. A sturdy box or step counts as a bench. */
+export const GEAR = {
+  cable: "Cable",
+  row: "Row machine",
+  bench: "Bench",
+  dumbbell: "Dumbbells",
+  band: "Bands",
+  vest: "Vest",
+  bar: "Pull-up bar",
+} as const;
+export type Gear = keyof typeof GEAR;
+export type Place = "home" | "gym";
+
+/** What an exercise needs: every item ("all"), or at least one of them ("any"). No items: nothing. */
+export interface GearNeed {
+  items: Gear[];
+  match: "all" | "any";
+}
+
 /** A load value in the ladder's own unit: lb for cable and dumbbell, band index, vest bar count, 0 for bodyweight. */
 export type LoadValue = number;
 
@@ -58,6 +77,8 @@ export interface Exercise {
   muscles?: { primary: Muscle[]; secondary: Muscle[] };
   /** two or three short form cues */
   cues?: string[];
+  /** unset follows the built-in table or the load kind; see gearOf */
+  gear?: GearNeed;
 }
 
 /** One block of a routine: a single exercise, or a superset of 2–3. */
@@ -111,6 +132,10 @@ export interface Settings {
   restDefaults: Record<Role, number>;
   /** Unset follows the device language. */
   language?: "en" | "zh";
+  /** where you are now; unset means home */
+  place?: Place;
+  /** what each place has; an unset place has the default list */
+  gear?: Partial<Record<Place, Gear[]>>;
 }
 
 export interface State {
