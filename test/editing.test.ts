@@ -123,6 +123,38 @@ describe("routine presets", () => {
     for (const p of engine.routinePresets()) expect(() => engine.addRoutineFromPreset(p.id)).not.toThrow();
   });
 
+  const ARM_WARMUP = ["Arm circles × 10 each way", "Band pull-aparts × 15", "Light band curls × 15", "Light band pushdowns × 15"];
+
+  test.each([
+    ["arms", "Arms", [["db-curl", "cable-triceps-extension"], ["hammer-curl", "triceps-pushdown"], ["cable-curl", "diamond-push-up"], ["farmer-carry"]]],
+    ["quick-arms", "Quick arms", [["cable-curl", "triceps-pushdown"], ["hammer-curl", "diamond-push-up"]]],
+    ["arms-shoulders", "Arms and shoulders", [["db-ohp"], ["lateral-raise", "face-pull"], ["db-curl", "triceps-pushdown"], ["hammer-curl", "cable-triceps-extension"]]],
+  ])("the %s preset adds its supersets and warm-up at the end, and twice gives distinct names", (preset, name, blocks) => {
+    const { engine } = setup();
+    const id = engine.addRoutineFromPreset(preset);
+    const r = engine.routines().at(-1)!;
+    expect([r.id, r.name]).toEqual([id, name]);
+    expect(r.blocks.map((b) => b.exerciseIds)).toEqual(blocks);
+    expect(r.warmup).toEqual(ARM_WARMUP);
+    for (const ex of blocks.flat()) expect(engine.exercise(ex).id).toBe(ex);
+    engine.addRoutineFromPreset(preset);
+    expect(engine.routines().slice(-2).map((x) => x.name)).toEqual([name, `${name} 2`]);
+  });
+
+  test("arm presets bring in the catalog exercises a fresh library lacks", () => {
+    const { engine } = setup();
+    const added = ["db-curl", "hammer-curl", "cable-triceps-extension", "diamond-push-up"];
+    const library = () => engine.exercises().map((e) => e.id);
+    for (const id of added) expect(library()).not.toContain(id);
+    engine.addRoutineFromPreset("arms");
+    for (const id of added) expect(library()).toContain(id);
+  });
+
+  test("the arm presets are listed after Pull, leaving the original six in order", () => {
+    const { engine } = setup();
+    expect(engine.routinePresets().map((p) => p.id)).toEqual(["full-body", "upper", "lower", "push", "pull", "arms", "quick-arms", "arms-shoulders", "core-carry"]);
+  });
+
   test("a preset routine can be edited like any other", () => {
     const { engine } = setup();
     const id = engine.addRoutineFromPreset("core-carry");

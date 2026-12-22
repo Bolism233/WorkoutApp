@@ -409,9 +409,9 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
           <p class="sub">{t("Start from a preset and adjust it, or build your own.")}</p>
           {engine.routinePresets().map((p) => (
             <SheetAction key={p.id} class="preset" act={() => run(() => setOpen(engine.addRoutineFromPreset(p.id)))}>
-              <span class="preset-top"><b>{presetText(p.id, p).name}</b><small>{t("{n} exercises", { n: p.blocks.length })}</small></span>
+              <span class="preset-top"><b>{presetText(p.id, p).name}</b><small>{t("{n} exercises", { n: p.blocks.flat().length })}</small></span>
               <span class="preset-about">{presetText(p.id, p).about}</span>
-              <span class="preset-list">{p.names.map(nameText).join(" · ")}</span>
+              <span class="preset-list">{p.names.map((n) => n.split(" + ").map(nameText).join(" + ")).join(" · ")}</span>
             </SheetAction>
           ))}
           <div class="preset blank">

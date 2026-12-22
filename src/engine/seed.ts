@@ -191,6 +191,7 @@ export interface Preset {
 }
 
 const UPPER_WARMUP = ["Arm circles × 10 each way", "Band pull-aparts × 15", "Band shoulder dislocates × 10", "Scap push-ups × 10"];
+const ARM_WARMUP = ["Arm circles × 10 each way", "Band pull-aparts × 15", "Light band curls × 15", "Light band pushdowns × 15"];
 const LOWER_WARMUP = ["Bodyweight squats × 10", "Hip hinges × 10", "Walking lunges × 8 each leg", "Band glute bridges × 12"];
 
 /** Ready-made routines built from your equipment, to adjust after adding. */
@@ -200,6 +201,9 @@ export const PRESETS: Preset[] = [
   { id: "lower", name: "Lower body", about: "Squat, hinge and single-leg work with your vest and dumbbells", blocks: [["goblet-squat"], ["db-rdl"], ["vest-walking-lunge"], ["pull-through"], ["vest-step-up"]], warmup: LOWER_WARMUP },
   { id: "push", name: "Push", about: "Chest, shoulders and triceps", blocks: [["cable-chest-press"], ["db-ohp"], ["vest-push-up"], ["lateral-raise", "triceps-pushdown"]], warmup: UPPER_WARMUP },
   { id: "pull", name: "Pull", about: "Back and biceps, heavy rows first", blocks: [["lat-pulldown"], ["cable-row"], ["db-row"], ["face-pull", "cable-curl"]], warmup: ["Band pull-aparts × 15", "Band shoulder dislocates × 10", "Cat-cow × 8", "Light face pulls × 12"] },
+  { id: "arms", name: "Arms", about: "Biceps and triceps in pairs, then a grip finisher", blocks: [["db-curl", "cable-triceps-extension"], ["hammer-curl", "triceps-pushdown"], ["cable-curl", "diamond-push-up"], ["farmer-carry"]], warmup: ARM_WARMUP },
+  { id: "quick-arms", name: "Quick arms", about: "Two pairs, about 15 minutes. Add after another session or do on its own", blocks: [["cable-curl", "triceps-pushdown"], ["hammer-curl", "diamond-push-up"]], warmup: ARM_WARMUP },
+  { id: "arms-shoulders", name: "Arms and shoulders", about: "A shoulder press and raises first, then biceps and triceps in pairs", blocks: [["db-ohp"], ["lateral-raise", "face-pull"], ["db-curl", "triceps-pushdown"], ["hammer-curl", "cable-triceps-extension"]], warmup: ARM_WARMUP },
   { id: "core-carry", name: "Core and carries", about: "Short session: rotation, bracing, grip", blocks: [["woodchop"], ["plank"], ["farmer-carry"], ["dead-hang"]], warmup: ["Cat-cow × 8", "Hip hinges × 10", "Arm circles × 10 each way", "Band glute bridges × 12"] },
 ];
 

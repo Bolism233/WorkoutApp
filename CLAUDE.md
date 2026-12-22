@@ -16,7 +16,8 @@ The app is built and in daily use. Everything below is the current state.
 - **Added 2026-12-22 (ticket 21):** the gym has its own dumbbell range and cable stack, and cable and dumbbell targets and progress are kept separately for home and the gym.
 - **Added 2026-12-22 (ticket 22):** sixteen common gym movements (bench, dumbbell, cable and row machine), offered in the pickers, not added to the library until picked.
 - **Added 2026-12-22 (ticket 23):** five barbell lifts and four leg machine exercises, with two new weight types (barbell shows the plates for each side; each leg machine has its own range).
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23. Ticket 01's design was approved 2026-12-02.
+- **Added 2026-12-22 (ticket 24):** three arm presets (Arms, Quick arms, Arms and shoulders) in New routine.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23, 24. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
@@ -48,7 +49,7 @@ The app is built and in daily use. Everything below is the current state.
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–23 in `.scratch/workout-app-v1/issues/`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–24 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 
