@@ -1,9 +1,15 @@
 import { catalogExercises, starterExercises } from "./seed";
-import type { Exercise, Gear, GearNeed, LoadKind, Place } from "./types";
+import type { Equipment, Exercise, Gear, GearNeed, LoadKind, Place } from "./types";
 
 export const DEFAULT_GEAR: Record<Place, Gear[]> = {
   home: ["cable", "bench", "dumbbell", "band", "vest", "bar"],
   gym: ["cable", "row", "bench", "dumbbell", "bar"],
+};
+
+/** The gym's weights until they are changed in Setup. */
+export const DEFAULT_GYM_WEIGHTS: Required<Pick<Equipment, "dumbbell" | "cableStack">> = {
+  dumbbell: { min: 5, max: 100, step: 5 },
+  cableStack: { max: 200, step: 10 },
 };
 
 const all = (...items: Gear[]): GearNeed => ({ items, match: "all" });

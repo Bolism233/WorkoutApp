@@ -58,6 +58,8 @@ export interface Equipment {
   dumbbell: { min: number; max: number; step: number };
   vest: { barLb: number; bars: number };
   bands: Band[];
+  /** a machine that loads in even steps, as at the gym; when set the cable uses it instead of the plates */
+  cableStack?: { max: number; step: number };
 }
 
 export interface Exercise {
@@ -122,6 +124,8 @@ export interface Workout {
   skipped: string[];
   /** original exercise id → replacement exercise id, for today only */
   swaps: Record<string, string>;
+  /** where it was done; unset means home */
+  place?: Place;
 }
 
 export interface Settings {
@@ -136,6 +140,8 @@ export interface Settings {
   place?: Place;
   /** what each place has; an unset place has the default list */
   gear?: Partial<Record<Place, Gear[]>>;
+  /** the gym's dumbbells and cable stack; unset parts have the defaults. Home's are in State.equipment */
+  gymWeights?: { dumbbell?: Equipment["dumbbell"]; cableStack?: Equipment["cableStack"] };
 }
 
 export interface State {

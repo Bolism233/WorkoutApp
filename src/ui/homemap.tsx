@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { Engine } from "../engine/engine";
 import type { Muscle } from "../engine/types";
@@ -10,7 +11,7 @@ const sideLoad = (load: Next["muscleLoad"], side: Side) =>
   [...SIDE_MUSCLES[side]].reduce((sum, m) => sum + (load[m] ?? 0), 0);
 
 /** The "Next in your rotation" exercise list with a body diagram beside it. Tap a muscle or an exercise to link them. */
-export function NextMap({ next, onStart, onOther }: { next: Next; onStart: () => void; onOther: () => void }) {
+export function NextMap({ next, onStart, onOther, beforeStart }: { next: Next; onStart: () => void; onOther: () => void; beforeStart?: ComponentChildren }) {
   const [muscle, setMuscle] = useState<Muscle | null>(null);
   const [exId, setExId] = useState<string | null>(null);
   const [userSide, setUserSide] = useState<Side | null>(null);
@@ -88,6 +89,7 @@ export function NextMap({ next, onStart, onOther }: { next: Next; onStart: () =>
           <p class="nm-cap" aria-live="polite">{caption}</p>
         </div>
       </div>
+      {beforeStart}
       <button class="btn primary big" onClick={onStart}>{t("Start workout")}</button>
       <button class="btn ghost" style={{ width: "100%", marginTop: 4 }} onClick={onOther}>{t("Do a different routine")}</button>
     </div>

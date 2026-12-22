@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
-import { ladderFor, platesFor, stepIndex } from "../engine/ladder";
+import { ladderFor, platesFor, stepDown, stepUp } from "../engine/ladder";
 import type { SetLog } from "../engine/types";
 import { MOVES, MoveFigure, warmupMove } from "./figure";
+import { PlaceSwitch } from "./gear";
 import { ExercisePicker } from "./picker";
 import { HowTo } from "./howto";
 import { EASE, reducedMotion, tick, useEnter } from "./motion";
@@ -55,6 +56,7 @@ function setupHint(e: ExerciseView, eng: Engine, load: number): string {
   const eq = eng.equipment();
   switch (e.exercise.loadKind) {
     case "cable": {
+      if (eq.cableStack) return t("Set the stack to {n} lb", { n: load });
       const p = platesFor(load, eq);
       return p ? t("Load {p}", { p: p.join(" + ") }) : t("Load {n} lb", { n: load });
     }
@@ -344,13 +346,12 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
   const [more, setMore] = useState<null | "menu" | "swap" | "howto">(null);
   const [edit, setEdit] = useState<SetLog | null>(null);
   // reset the entry to the plan whenever the step changes
-  const stepKey = `${ex.id}:${done.length}:${ramp.length}`;
+  const stepKey = `${engine.place()}:${ex.id}:${done.length}:${ramp.length}`;
   useLayoutEffect(() => {
     setLoad(plan.load);
     setAmount(plan.amount);
   }, [stepKey]);
   const inc = ex.measure === "time" ? 5 : 1;
-  const idx = stepIndex(ladder, load);
   const unit = fmtUnit(ex);
   const finished = view.done;
   const rampTotal = view.rampUp.length;
@@ -393,7 +394,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
             {inRamp ? <>{t("Light set · ")}<b class="fig">{amount}{unit || ` ${t("reps")}`}</b>{t(" to warm up")}</> : <>{t("Target")} <b class="fig">{tg.sets} × {tg.amount}{unit}</b> · {t("range")} {ex.min}–{ex.max}{unit}</>}
           </div>
           {tg.movedUp && done.length === 0 && !inRamp && <div class="up">{t("Up a step since last time")}</div>}
-          {ex.loadKind === "cable" && <div class="muted fig" style={{ marginTop: 4 }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
+          {ex.loadKind === "cable" && !eq.cableStack && <div class="muted fig" style={{ marginTop: 4 }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
         </div>
         {MOVES[ex.id] && (
           <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`${t("How to")} · ${exName(ex)}`}>
@@ -402,6 +403,9 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
         )}
       </div>
       {tg.top && !inRamp && <div class="hint">{topHint(ex)}</div>}
+      {view.firstHere && !finished && view.logged.length === 0 && (
+        <div class="last">{t(engine.place() === "gym" ? "First time with this at the gym. Tap Adjust to find your weight." : "First time with this at home. Tap Adjust to find your weight.")}</div>
+      )}
       {view.last && <div class="last fig">{t("Last time")} · {view.last.amounts.map((a) => setText(ex, eq, view.last!.load, a)).join(", ")}</div>}
 
       <div class="dots" aria-label={t("Sets")}>
@@ -423,7 +427,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
       {adjust && !finished && (
         <div class="adjust">
           {ladder.length > 1 ? (
-            <Stepper label={t(ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "Vest" : "lb")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+            <Stepper label={t(ex.loadKind === "band" ? "band" : ex.loadKind === "vest" ? "Vest" : "lb")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(stepDown(ladder, load).value)} onUp={() => setLoad(stepUp(ladder, load).value)} />
           ) : <div />}
           <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
         </div>
@@ -454,6 +458,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
           <SheetAction class="pick" act={() => run(() => { engine.skipExercise(view.swappedFrom ?? ex.id); onLogged(ex.id, load); })}>
             {t("Skip today")}<small>{t("Won't count against progress")}</small>
           </SheetAction>
+          <PlaceSwitch label={t("Where you train")} value={engine.place()} onChange={(p) => run(() => engine.setPlace(p))} />
         </Sheet>
       )}
       {more === "swap" && (
@@ -461,7 +466,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
           <ExercisePicker engine={engine} run={run} exclude={ex.id} onPick={(id) => run(() => engine.swapExercise(view.swappedFrom ?? ex.id, id))} />
         </Sheet>
       )}
-      {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
+      {edit && <EditSet engine={engine} run={run} set={edit} place={engine.place()} onClose={() => setEdit(null)} />}
     </div>
   );
 }
