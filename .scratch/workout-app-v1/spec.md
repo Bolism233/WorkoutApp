@@ -16,7 +16,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 
 - **Exercise**: a movement with a load kind, a rep range (or a time target for holds/carries), a rest time and an optional warm-up role.
 - **Load kind**: how an exercise's resistance is measured. One of: *cable* (lb loaded on the plate stack), *dumbbell* (lb per hand), *band* (a band level), *vest* (vest bars, 4 lb each), *bodyweight* (no load). Vest and bodyweight exercises may also be reps-only or timed.
-- **Equipment profile**: the user's actual gear. Cable plates 4 × 10, 4 × 15 and 4 × 25 lb (200 lb total). Dumbbells adjustable up to 35 lb each. Vest: 10 bars × 4 lb (0–40 lb). Bands, light to heavy: Red (15–35 lb), Black (25–65 lb), Purple (35–85 lb), Green (50–125 lb).
+- **Equipment profile**: the user's actual gear. Cable plates 4 × 10, 4 × 15 and 4 × 25 lb (200 lb total). Dumbbells adjustable up to 35 lb each. Vest: 10 bars × 4 lb (0–40 lb). Bands, light to heavy: Red (15–35 lb), Black (25–65 lb), Purple (35–85 lb), Green (50–125 lb). This is the home gear. The gym has its own dumbbell range and cable stack (defaults: dumbbells 5–100 lb by 5, stack up to 200 lb by 10, no plates), changed in Setup. Bands and vest are the same in both places.
 - **Routine**: a named, ordered list of exercises and supersets, e.g. "A · Back & Pull".
 - **Rotation**: the ordered cycle of routines. The **next workout** is the routine after the last one finished.
 - **Superset**: 2–3 exercises done back to back. Rest starts only after the last one in the group.
@@ -30,7 +30,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Warm-up checklist**: a short, unlogged general warm-up shown at the start of a workout, specific to the routine.
 - **Theme preset**: a named set of 4 color roles (background neutral, raised surface, text, accent) plus a muted "target hit" green.
 - **Gear**: a piece of equipment a place can have: cable, row machine, bench, dumbbells, bands, vest, pull-up bar. A sturdy box or step counts as a bench. An exercise needs all of its gear, or any one of it.
-- **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one.
+- **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one. Every workout records where it was done (none recorded means Home). Cable targets count only workouts at the same place; dumbbell targets too, carrying on from the other place when there are none here; bands, vest and bodyweight count every workout.
 
 ## User Stories
 

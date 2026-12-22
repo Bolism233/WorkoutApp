@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Engine } from "../engine/engine";
-import { GEAR, type Exercise, type GearNeed, type Muscle } from "../engine/types";
+import { GEAR, type Exercise, type GearNeed, type Muscle, type Place } from "../engine/types";
 import { GearTags, PlaceSwitch } from "./gear";
 import { exName, gearName, kindName, muscleName, t } from "./i18n";
 import { SheetAction } from "./parts";
@@ -28,20 +28,21 @@ function haystack(e: Exercise, need: GearNeed): string {
  * Every exercise you can pick, your own and the built-in ones, sorted into Pull, Push, Legs, and Core.
  * The ones that need equipment the current place lacks come last, in one group of their own.
  * Picking a built-in one you haven't used adds it to your library first.
+ * The place is where you are now, unless `place` and `onPlace` give another one (a past workout's).
  */
-export function ExercisePicker({ engine, run, exclude, onPick }: { engine: Engine; run: (fn: () => void) => void; exclude?: string; onPick: (id: string) => void }) {
+export function ExercisePicker({ engine, run, exclude, onPick, place = engine.place(), onPlace = (p) => run(() => engine.setPlace(p)) }: { engine: Engine; run: (fn: () => void) => void; exclude?: string; onPick: (id: string) => void; place?: Place; onPlace?: (p: Place) => void }) {
   const [q, setQ] = useState("");
   const words = q.split(/\s+/).map(norm).filter(Boolean);
-  const all = engine.pickList().filter(({ exercise: e, need }) => e.id !== exclude && words.every((w) => haystack(e, need).includes(w)));
-  const have = engine.gearAt();
+  const all = engine.pickList(place).filter(({ exercise: e, need }) => e.id !== exclude && words.every((w) => haystack(e, need).includes(w)));
+  const have = engine.gearAt(place);
   const inOrder = (ready: boolean) => ORDER.flatMap((g) => all.filter((x) => x.ready === ready && groupOf(x.exercise) === g));
   const groups = [
     ...ORDER.map((g) => ({ key: g, title: t(g), items: all.filter((x) => x.ready && groupOf(x.exercise) === g) })),
-    { key: "short", title: t(engine.place() === "home" ? "Needs equipment you don't have at home" : "Needs equipment you don't have at the gym"), items: inOrder(false) },
+    { key: "short", title: t(place === "home" ? "Needs equipment you don't have at home" : "Needs equipment you don't have at the gym"), items: inOrder(false) },
   ];
   return (
     <>
-      <PlaceSwitch engine={engine} run={run} />
+      <PlaceSwitch value={place} onChange={onPlace} />
       <input class="input search" type="search" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} placeholder={t("Search exercises")} aria-label={t("Search exercises")} enterkeyhint="search" autocomplete="off" />
       {all.length === 0 && <p class="muted">{t("No exercise matches that. Try another word, or make a new exercise.")}</p>}
       {groups.map(({ key, title, items }) => {

@@ -1,9 +1,9 @@
-import { DEFAULT_GEAR, canDo, gearOf } from "./gear";
+import { DEFAULT_GEAR, DEFAULT_GYM_WEIGHTS, canDo, gearOf } from "./gear";
 import { ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
-import { GEAR, type Block, type Clock, type Exercise, type Gear, type GearNeed, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
+import { GEAR, type Block, type Clock, type Equipment, type Exercise, type Gear, type GearNeed, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
 
@@ -17,6 +17,8 @@ export interface ExerciseView {
   logged: SetLog[];
   rampUp: { load: LoadValue; loadLabel: string; amount: number }[];
   done: boolean;
+  /** a cable exercise never done at this place, only at the other one */
+  firstHere: boolean;
 }
 
 export interface WorkoutView {
@@ -40,6 +42,7 @@ export interface HistoryItem {
   minutes: number;
   status: Workout["status"];
   workingSets: number;
+  place: Place;
 }
 
 export interface ProgressPoint {
@@ -162,7 +165,72 @@ export function createEngine(store: Store, clock: Clock) {
     return r.blocks.find((b) => b.exerciseIds.some((id) => id === exerciseId || w.swaps[id] === exerciseId));
   }
 
-  const place = (): Place => state.settings.place ?? "home";
+  const placeOfWorkout = (w: Workout): Place => w.place ?? "home";
+  const settingPlace = (): Place => state.settings.place ?? "home";
+  /** A workout in progress says where you are; otherwise the setting does. */
+  const place = (): Place => {
+    const w = current();
+    return w ? placeOfWorkout(w) : settingPlace();
+  };
+
+  function setPlace(p: Place) {
+    const w = current();
+    let changed = false;
+    // only what actually differs is written, so tapping where you already are doesn't stamp anything as newer
+    if (settingPlace() !== p) {
+      state.settings = { ...state.settings, place: p };
+      changed = true;
+    }
+    if (w && placeOfWorkout(w) !== p) {
+      w.place = p;
+      touch(w);
+      changed = true;
+    }
+    if (changed) save();
+  }
+
+  // the same object is handed out until something in it changes, so screens can cache what they work out from it
+  let gymCache: { home: Equipment; weights: Settings["gymWeights"]; gym: Equipment } | null = null;
+  function equipment(p: Place = place()): Equipment {
+    const home = state.equipment;
+    if (p === "home") return home;
+    const weights = state.settings.gymWeights;
+    if (gymCache?.home !== home || gymCache.weights !== weights) {
+      gymCache = { home, weights, gym: { ...home, ...DEFAULT_GYM_WEIGHTS, ...weights } };
+    }
+    return gymCache.gym;
+  }
+
+  /**
+   * The past workouts that count toward an exercise's targets at a place. A cable only counts the same place
+   * (machines differ). A dumbbell weighs the same anywhere, so with nothing here it carries on from the other place.
+   */
+  function pastAt(ex: Exercise, p: Place, past: Workout[]): Workout[] {
+    if (ex.loadKind !== "cable" && ex.loadKind !== "dumbbell") return past;
+    const here = past.filter((w) => placeOfWorkout(w) === p);
+    if (ex.loadKind === "cable") return here;
+    return lastTime(ex, equipment(p), here) ? here : past;
+  }
+
+  function progress(exerciseId: string, p?: Place): ProgressPoint[] {
+    const ex = exercise(exerciseId);
+    const eq = equipment(p ?? "home");
+    return live()
+      .filter((w) => w.status !== "in-progress" && (!p || placeOfWorkout(w) === p))
+      .sort((a, b) => a.startedAt - b.startedAt)
+      .flatMap((w) => {
+        const sets = workingSets(w.sets, exerciseId);
+        if (!sets.length) return [];
+        const top = sets.reduce((m, s) => (s.load > m.load || (s.load === m.load && s.amount > m.amount) ? s : m));
+        const y =
+          ex.loadKind === "cable" || ex.loadKind === "dumbbell" ? top.load
+          : ex.loadKind === "vest" ? top.load * eq.vest.barLb
+          : ex.loadKind === "band" ? top.load
+          : top.amount;
+        return [{ at: w.startedAt, load: top.load, loadLabel: labelFor(ex, eq, top.load), best: top.amount, y }];
+      })
+      .map((q, _i, all) => (all.every((r) => r.load === all[0]!.load) && ex.loadKind !== "bodyweight" ? { ...q, y: q.best, byAmount: true } : q));
+  }
 
   /** What a place has, in GEAR order. Reading never writes the default into the settings. */
   function gearAt(p: Place = place()): Gear[] {
@@ -223,10 +291,21 @@ export function createEngine(store: Store, clock: Clock) {
     place,
     gearAt,
 
-    setPlace(p: Place) {
-      // tapping the place you are already at must not stamp the settings as newer
-      if (p === place()) return;
-      state.settings = { ...state.settings, place: p };
+    setPlace,
+
+    placeOf(workoutId: string): Place {
+      const w = live().find((x) => x.id === workoutId);
+      return w ? placeOfWorkout(w) : "home";
+    },
+
+    /** Correct where a workout was done. For the one in progress this also changes where you are now. */
+    setWorkoutPlace(workoutId: string, p: Place) {
+      const w = live().find((x) => x.id === workoutId);
+      if (!w) throw new Error(`No workout ${workoutId}`);
+      if (w.status === "in-progress") return setPlace(p);
+      if (placeOfWorkout(w) === p) return;
+      w.place = p;
+      edited(w);
       save();
     },
 
@@ -237,9 +316,9 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
-    /** exerciseChoices() with what each one needs; the ones you can do at the current place come first. */
-    pickList(): { exercise: Exercise; need: GearNeed; ready: boolean }[] {
-      const have = gearAt();
+    /** exerciseChoices() with what each one needs; the ones you can do at the place come first. */
+    pickList(p: Place = place()): { exercise: Exercise; need: GearNeed; ready: boolean }[] {
+      const have = gearAt(p);
       const all = exerciseChoices().map((exercise) => {
         const need = gearOf(exercise);
         return { exercise, need, ready: canDo(need, have) };
@@ -256,9 +335,7 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
-    equipment() {
-      return state.equipment;
-    },
+    equipment,
 
     settings(): Settings {
       return state.settings;
@@ -280,7 +357,7 @@ export function createEngine(store: Store, clock: Clock) {
       if (current()) throw new Error("A workout is already in progress");
       const r = routine(routineId ?? nextRoutine().id);
       const now = clock.now();
-      const w: Workout = { id: newId(now), routineId: r.id, startedAt: now, lastActivityAt: now, status: "in-progress", sets: [], skipped: [], swaps: {} };
+      const w: Workout = { id: newId(now), routineId: r.id, startedAt: now, lastActivityAt: now, status: "in-progress", sets: [], skipped: [], swaps: {}, place: place() };
       state.workouts.push(w);
       save();
       return w;
@@ -300,17 +377,22 @@ export function createEngine(store: Store, clock: Clock) {
       if (!w) return null;
       const r = routine(w.routineId);
       const past = pastFor(w);
+      const p = placeOfWorkout(w);
+      const eq = equipment(p);
+      const elsewhere = past.filter((x) => placeOfWorkout(x) !== p);
       let rampDone = !state.settings.rampUpSets;
       const blocks = r.blocks.map((b) => ({
         superset: b.exerciseIds.length > 1,
         exercises: b.exerciseIds.map((origId): ExerciseView => {
           const swapId = w.swaps[origId];
           const ex = exercise(swapId ?? origId);
-          const target = targetFor(ex, state.equipment, past);
+          const counted = pastAt(ex, p, past);
+          const target = targetFor(ex, eq, counted);
+          const last = lastTime(ex, eq, counted);
           const skipped = w.skipped.includes(origId);
           let rampUp: ExerciseView["rampUp"] = [];
-          if (!rampDone && !skipped && ladderFor(ex.loadKind, state.equipment).length > 1) {
-            rampUp = rampUpFor(ex, state.equipment, target);
+          if (!rampDone && !skipped && ladderFor(ex.loadKind, eq).length > 1) {
+            rampUp = rampUpFor(ex, eq, target);
             // an exercise at the bottom of its ladder (e.g. a vest push-up with no bars) has nothing to ramp up to
             rampDone = rampUp.length > 0;
           }
@@ -321,10 +403,11 @@ export function createEngine(store: Store, clock: Clock) {
             swappedFrom: swapId ? origId : null,
             skipped,
             target,
-            last: lastTime(ex, state.equipment, past),
+            last,
             logged,
             rampUp,
             done: skipped || working >= target.sets,
+            firstHere: ex.loadKind === "cable" && !last && !!lastTime(ex, eq, elsewhere),
           };
         }),
       }));
@@ -379,13 +462,13 @@ export function createEngine(store: Store, clock: Clock) {
     },
 
     /** Record a workout that happened earlier and wasn't logged. It starts empty; add sets with addSet. */
-    logPastWorkout(routineId: string, startedAt: number, minutes: number): string {
+    logPastWorkout(routineId: string, startedAt: number, minutes: number, at: Place = place()): string {
       const now = clock.now();
       if (startedAt > now) throw new Error("That time is in the future");
       if (!(minutes >= 0)) throw new Error("The duration can't be negative");
       routine(routineId);
       const endedAt = startedAt + minutes * 60000;
-      const w: Workout = { id: newId(now), routineId, startedAt, lastActivityAt: endedAt, endedAt, status: "finished", sets: [], skipped: [], swaps: {}, updatedAt: now };
+      const w: Workout = { id: newId(now), routineId, startedAt, lastActivityAt: endedAt, endedAt, status: "finished", sets: [], skipped: [], swaps: {}, place: at, updatedAt: now };
       insertSorted(w);
       save();
       return w.id;
@@ -454,7 +537,8 @@ export function createEngine(store: Store, clock: Clock) {
       const r = routine(w.routineId);
       const ids = [...new Set(w.sets.filter((s) => !s.warmup && !s.swappedFor).map((s) => s.exerciseId))];
       const after = live();
-      const movedUp = ids.filter((id) => targetFor(exercise(id), state.equipment, after).movedUp).map((id) => exercise(id).name);
+      const p = placeOfWorkout(w);
+      const movedUp = ids.filter((id) => targetFor(exercise(id), equipment(p), pastAt(exercise(id), p, after)).movedUp).map((id) => exercise(id).name);
       return { routineName: r.name, workingSets: w.sets.filter((s) => !s.warmup).length, minutes: minutes(w), movedUp };
     },
 
@@ -469,6 +553,7 @@ export function createEngine(store: Store, clock: Clock) {
           minutes: minutes(w),
           status: w.status,
           workingSets: w.sets.filter((s) => !s.warmup).length,
+          place: placeOfWorkout(w),
         }));
     },
 
@@ -478,33 +563,24 @@ export function createEngine(store: Store, clock: Clock) {
 
     exercise,
 
-    targetFor(exerciseId: string): Target {
-      const w = current();
-      return targetFor(exercise(exerciseId), state.equipment, pastFor(w ?? undefined));
+    targetFor(exerciseId: string, p: Place = place()): Target {
+      const ex = exercise(exerciseId);
+      return targetFor(ex, equipment(p), pastAt(ex, p, pastFor(current() ?? undefined)));
     },
 
     labelFor(exerciseId: string, load: LoadValue) {
       return labelFor(exercise(exerciseId), state.equipment, load);
     },
 
-    progress(exerciseId: string): ProgressPoint[] {
-      const ex = exercise(exerciseId);
-      const eq = state.equipment;
-      return live()
-        .filter((w) => w.status !== "in-progress")
-        .sort((a, b) => a.startedAt - b.startedAt)
-        .flatMap((w) => {
-          const sets = workingSets(w.sets, exerciseId);
-          if (!sets.length) return [];
-          const top = sets.reduce((m, s) => (s.load > m.load || (s.load === m.load && s.amount > m.amount) ? s : m));
-          const y =
-            ex.loadKind === "cable" || ex.loadKind === "dumbbell" ? top.load
-            : ex.loadKind === "vest" ? top.load * eq.vest.barLb
-            : ex.loadKind === "band" ? top.load
-            : top.amount;
-          return [{ at: w.startedAt, load: top.load, loadLabel: labelFor(ex, eq, top.load), best: top.amount, y }];
-        })
-        .map((p, _i, all) => (all.every((q) => q.load === all[0]!.load) && ex.loadKind !== "bodyweight" ? { ...p, y: p.best, byAmount: true } : p));
+    /** One point per finished workout that did the exercise; with a place, only the workouts done there. */
+    progress,
+
+    /** Both places when a cable or dumbbell exercise has progress in each, so the chart can offer a switch; else none. */
+    progressPlaces(exerciseId: string): Place[] {
+      const kind = exercise(exerciseId).loadKind;
+      if (kind !== "cable" && kind !== "dumbbell") return [];
+      const places: Place[] = ["home", "gym"];
+      return places.every((p) => progress(exerciseId, p).length) ? places : [];
     },
 
     // --- routine and exercise editing ---
@@ -621,8 +697,14 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
-    updateEquipment(patch: Partial<State["equipment"]>) {
-      state.equipment = { ...state.equipment, ...patch };
+    /** The gym only has its own dumbbells and cable stack; everything else is the same gear as at home. */
+    updateEquipment(patch: Partial<State["equipment"]>, p: Place = "home") {
+      if (p === "home") state.equipment = { ...state.equipment, ...patch };
+      else {
+        const { dumbbell, cableStack } = patch;
+        if (!dumbbell && !cableStack) return;
+        state.settings = { ...state.settings, gymWeights: { ...state.settings.gymWeights, ...(dumbbell && { dumbbell }), ...(cableStack && { cableStack }) } };
+      }
       save();
     },
 
@@ -655,10 +737,11 @@ export function createEngine(store: Store, clock: Clock) {
       const { workouts: _w, ...config } = structuredClone(b);
       const workouts = [...byId.values()].sort((x, y) => x.startedAt - y.startedAt);
       // a backup made before places existed must not wipe the ones set on this phone
-      const { place: myPlace, gear: myGear } = state.settings;
+      const { place: myPlace, gear: myGear, gymWeights: myWeights } = state.settings;
       state = { ...config, workouts };
       if (!state.settings.place && myPlace) state.settings.place = myPlace;
       if (!state.settings.gear && myGear) state.settings.gear = structuredClone(myGear);
+      if (!state.settings.gymWeights && myWeights) state.settings.gymWeights = structuredClone(myWeights);
       fillStarterInfo();
       save();
     },

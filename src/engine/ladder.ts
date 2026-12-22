@@ -27,12 +27,17 @@ function cableCombos(eq: Equipment): Map<number, number[]> {
 }
 
 export function platesFor(lb: number, eq: Equipment): number[] | null {
-  return cableCombos(eq).get(lb) ?? null;
+  return eq.cableStack ? null : (cableCombos(eq).get(lb) ?? null);
 }
 
 export function ladderFor(kind: LoadKind, eq: Equipment): LadderStep[] {
   switch (kind) {
     case "cable":
+      if (eq.cableStack) {
+        const out: LadderStep[] = [];
+        for (let v = eq.cableStack.step; v <= eq.cableStack.max; v += eq.cableStack.step) out.push({ value: v, label: `${v} lb` });
+        return out;
+      }
       return [...cableCombos(eq).keys()].sort((a, b) => a - b).map((v) => ({ value: v, label: `${v} lb` }));
     case "dumbbell": {
       const out: LadderStep[] = [];
@@ -65,4 +70,14 @@ export function roundDown(ladder: LadderStep[], value: number): LadderStep {
   let pick = ladder[0]!;
   for (const s of ladder) if (s.value <= value) pick = s;
   return pick;
+}
+
+/** The next step strictly above a value, so a load that isn't on the ladder still moves the right way. Stops at the top. */
+export function stepUp(ladder: LadderStep[], value: LoadValue): LadderStep {
+  return ladder.find((s) => s.value > value) ?? ladder.at(-1)!;
+}
+
+/** The next step strictly below a value. Stops at the bottom. */
+export function stepDown(ladder: LadderStep[], value: LoadValue): LadderStep {
+  return [...ladder].reverse().find((s) => s.value < value) ?? ladder[0]!;
 }

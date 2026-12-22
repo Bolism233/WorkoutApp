@@ -1,6 +1,5 @@
 import { Fragment } from "preact";
-import type { Engine } from "../engine/engine";
-import type { Gear, GearNeed } from "../engine/types";
+import type { Gear, GearNeed, Place } from "../engine/types";
 import { gearName, t } from "./i18n";
 
 /** What an exercise needs: lit when the current place has it, dark and dashed when it doesn't. */
@@ -24,13 +23,14 @@ export function GearTags({ need, have }: { need: GearNeed; have: Gear[] }) {
   );
 }
 
-export function PlaceSwitch({ engine, run }: { engine: Engine; run: (fn: () => void) => void }) {
-  const place = engine.place();
-  return (
-    <div class="seg" role="radiogroup" aria-label={t("Where you train")}>
+/** Home or Gym. `label` shows a small heading above the switch. */
+export function PlaceSwitch({ value, onChange, label }: { value: Place; onChange: (p: Place) => void; label?: string }) {
+  const seg = (
+    <div class="seg" role="radiogroup" aria-label={label ?? t("Where you train")}>
       {(["home", "gym"] as const).map((p) => (
-        <button key={p} type="button" role="radio" aria-checked={place === p} class={`seg-opt ${place === p ? "on" : ""}`} onClick={() => run(() => engine.setPlace(p))}>{t(p === "home" ? "Home" : "Gym")}</button>
+        <button key={p} type="button" role="radio" aria-checked={value === p} class={`seg-opt ${value === p ? "on" : ""}`} onClick={() => onChange(p)}>{t(p === "home" ? "Home" : "Gym")}</button>
       ))}
     </div>
   );
+  return label ? <div class="stack"><span class="label">{label}</span>{seg}</div> : seg;
 }

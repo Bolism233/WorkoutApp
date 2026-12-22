@@ -3,9 +3,9 @@ import { BackupError, decodeBackup, encodeBackup } from "../engine/backup";
 import type { Engine } from "../engine/engine";
 import * as edit from "../engine/routineEdit";
 import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
-import { ladderFor, stepIndex } from "../engine/ladder";
+import { ladderFor, stepDown, stepUp } from "../engine/ladder";
 import { gearOf } from "../engine/gear";
-import { GEAR, MUSCLES, type Exercise, type Gear, type GearNeed, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog } from "../engine/types";
+import { GEAR, MUSCLES, type Exercise, type Gear, type GearNeed, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog, type Place } from "../engine/types";
 import { ExercisePicker } from "./picker";
 import { GearTags, PlaceSwitch } from "./gear";
 import { HowTo } from "./howto";
@@ -25,6 +25,11 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
   const h = engine.home();
   const [pickOther, setPickOther] = useState(false);
   const recent = engine.history().slice(0, 3);
+  const placeSwitch = (
+    <div style={{ margin: "8px 0" }}>
+      <PlaceSwitch value={engine.place()} onChange={(p) => run(() => engine.setPlace(p))} />
+    </div>
+  );
   return (
     <>
       <div class="head"><h1>{new Date().toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" })}</h1></div>
@@ -33,13 +38,14 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
           <span class="label">{t("In progress")}</span>
           <div class="next"><h2>{nameText(h.inProgress.routineName)}</h2></div>
           <p class="sub" style={{ marginBottom: 16 }}>{t("{n} sets logged so far", { n: h.inProgress.setsLogged })}</p>
+          {placeSwitch}
           <button class="btn primary big" onClick={() => go("workout")}>{t("Resume workout")}</button>
         </div>
       ) : (
         <div class="card next">
           <span class="label">{t("Next in your rotation")}</span>
           <h2>{nameText(h.next.name)}</h2>
-          <NextMap next={h.next} onStart={() => run(() => { engine.startWorkout(); go("workout"); })} onOther={() => setPickOther(true)} />
+          <NextMap next={h.next} beforeStart={placeSwitch} onStart={() => run(() => { engine.startWorkout(); go("workout"); })} onOther={() => setPickOther(true)} />
         </div>
       )}
       {recent.length > 0 && (
@@ -103,7 +109,7 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
           <span>
             <span class="nm">{nameText(w.routineName)}</span>
             <br />
-            <span class="muted fig">{t("{d} · {m} min · {s} sets", { d: dateLabel(w.startedAt), m: w.minutes, s: w.workingSets })}</span>
+            <span class="muted fig">{t("{d} · {m} min · {s} sets", { d: dateLabel(w.startedAt), m: w.minutes, s: w.workingSets })}{w.place === "gym" ? ` · ${t("Gym")}` : ""}</span>
           </span>
           {w.status === "incomplete" && <span class="tag">{t("Incomplete")}</span>}
         </button>
@@ -120,7 +126,9 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
   const [pickExercise, setPickExercise] = useState(false);
   const ref = useEnter<HTMLDivElement>(id, { y: 8, duration: 240 });
   if (!w) return null;
-  const eq = engine.equipment();
+  const place = engine.placeOf(id);
+  const setPlace = (p: Place) => run(() => engine.setWorkoutPlace(id, p));
+  const eq = engine.equipment(place);
   const logged = [...new Set(w.sets.map((s) => s.exerciseId))];
   // the routine's exercises with nothing logged yet, so a workout logged afterwards can be filled in
   const planned = (engine.routines().find((r) => r.id === w.routineId)?.blocks ?? [])
@@ -136,6 +144,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
         <h1 style={{ flex: 1 }}>{nameText(engine.routines().find((r) => r.id === w.routineId)?.name ?? t("Workout"))}</h1>
       </div>
       <p class="sub fig">{dateLabel(w.startedAt)}{w.status === "incomplete" ? ` · ${t("incomplete")}` : ""}</p>
+      <PlaceSwitch value={place} onChange={setPlace} />
       {ids.length === 0 && <div class="card empty">{t("No sets were logged.")}</div>}
       {logged.length === 0 && ids.length > 0 && <div class="card empty">{t("No sets were logged yet. Add them below.")}</div>}
       {ids.map((exId) => {
@@ -161,11 +170,11 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
       })}
       <button class="btn" onClick={() => setPickExercise(true)}><Icon name="plus" /> {t("Add exercise")}</button>
       <button class="btn ghost danger" style={{ marginTop: 16 }} onClick={() => setConfirmDelete(true)}>{t("Delete workout")}</button>
-      {edit && <EditSet engine={engine} run={run} set={edit} onClose={() => setEdit(null)} />}
+      {edit && <EditSet engine={engine} run={run} set={edit} place={place} onClose={() => setEdit(null)} />}
       {adding && <AddSetSheet engine={engine} run={run} workoutId={id} exerciseId={adding} onClose={() => setAdding(null)} />}
       {pickExercise && (
         <Sheet title={t("Add exercise")} onClose={() => setPickExercise(false)}>
-          <ExercisePicker engine={engine} run={run} onPick={setAdding} />
+          <ExercisePicker engine={engine} run={run} onPick={setAdding} place={place} onPlace={setPlace} />
         </Sheet>
       )}
       {confirmDelete && (
@@ -180,29 +189,28 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
 }
 
 /** Load and reps/seconds steppers, shared by editing a set and adding one. */
-function SetFields({ engine, exerciseId, load, amount, setLoad, setAmount }: { engine: Engine; exerciseId: string; load: number; amount: number; setLoad: (v: number) => void; setAmount: (v: number) => void }) {
+function SetFields({ engine, exerciseId, place, load, amount, setLoad, setAmount }: { engine: Engine; exerciseId: string; place: Place; load: number; amount: number; setLoad: (v: number) => void; setAmount: (v: number) => void }) {
   const ex = engine.exercise(exerciseId);
-  const ladder = ladderFor(ex.loadKind, engine.equipment());
-  const idx = stepIndex(ladder, load);
+  const ladder = ladderFor(ex.loadKind, engine.equipment(place));
   const inc = ex.measure === "time" ? 5 : 1;
   return (
     <div class="grid2">
       {ladder.length > 1 ? (
-        <Stepper label={t("Load")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(ladder[Math.max(0, idx - 1)]!.value)} onUp={() => setLoad(ladder[Math.min(ladder.length - 1, idx + 1)]!.value)} />
+        <Stepper label={t("Load")} value={loadLabel(engine.labelFor(ex.id, load)).replace(/ (lb|磅)$/, "")} onDown={() => setLoad(stepDown(ladder, load).value)} onUp={() => setLoad(stepUp(ladder, load).value)} />
       ) : <div />}
       <Stepper label={t(ex.measure === "time" ? "seconds" : "reps")} value={String(amount)} onDown={() => setAmount(Math.max(0, amount - inc))} onUp={() => setAmount(amount + inc)} />
     </div>
   );
 }
 
-export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Run; set: SetLog; onClose: () => void }) {
+export function EditSet({ engine, run, set, place, onClose }: { engine: Engine; run: Run; set: SetLog; place: Place; onClose: () => void }) {
   const ex = engine.exercise(set.exerciseId);
   const [load, setLoad] = useState(set.load);
   const [amount, setAmount] = useState(set.amount);
   return (
     <Sheet title={t("Edit set")} onClose={onClose}>
       <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
-      <SetFields engine={engine} exerciseId={ex.id} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
+      <SetFields engine={engine} exerciseId={ex.id} place={place} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
       <SheetAction class="btn primary big" act={() => run(() => engine.editSet(set.id, { load, amount }))}>{t("Save")}</SheetAction>
       <SheetAction class="btn big danger" act={() => run(() => {
         const d = engine.deleteSet(set.id);
@@ -216,14 +224,15 @@ export function EditSet({ engine, run, set, onClose }: { engine: Engine; run: Ru
 function AddSetSheet({ engine, run, workoutId, exerciseId, onClose }: { engine: Engine; run: Run; workoutId: string; exerciseId: string; onClose: () => void }) {
   const ex = engine.exercise(exerciseId);
   const from = engine.workout(workoutId)?.sets.filter((x) => x.exerciseId === exerciseId).at(-1);
-  const target = engine.targetFor(exerciseId);
+  const place = engine.placeOf(workoutId);
+  const target = engine.targetFor(exerciseId, place);
   const [load, setLoad] = useState(from?.load ?? target.load);
   const [amount, setAmount] = useState(from?.amount ?? target.amount);
   const [warmup, setWarmup] = useState(false);
   return (
     <Sheet title={t("Add set")} onClose={onClose}>
       <p class="sub">{t("{name}. Targets recalculate after you save.", { name: exName(ex) })}</p>
-      <SetFields engine={engine} exerciseId={exerciseId} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
+      <SetFields engine={engine} exerciseId={exerciseId} place={place} load={load} amount={amount} setLoad={setLoad} setAmount={setAmount} />
       <label class="toggle"><span>{t("Warm-up set")}</span><input type="checkbox" checked={warmup} onChange={() => setWarmup(!warmup)} /></label>
       <SheetAction class="btn primary big" act={() => run(() => engine.addSet(workoutId, exerciseId, { load, amount, warmup }))}>{t("Save")}</SheetAction>
     </Sheet>
@@ -242,6 +251,7 @@ function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run:
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("18:00");
   const [mins, setMins] = useState(45);
+  const [place, setPlace] = useState(engine.place());
   const [problem, setProblem] = useState("");
   // local time: the date and time fields are what the person sees on the wall clock
   const startedAt = () => {
@@ -254,7 +264,7 @@ function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run:
     if (!date || !time || Number.isNaN(at)) return setProblem(t("Pick a date and a start time."));
     if (at > Date.now()) return setProblem(t("That time hasn't happened yet. Pick today or an earlier day."));
     let id = "";
-    run(() => { id = engine.logPastWorkout(routineId, at, mins); });
+    run(() => { id = engine.logPastWorkout(routineId, at, mins, place); });
     onClose();
     onLogged(id);
   };
@@ -268,6 +278,7 @@ function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run:
           </button>
         ))}
       </div>
+      <PlaceSwitch label={t("Where you train")} value={place} onChange={setPlace} />
       <div class="grid2">
         <label class="stack"><span class="label">{t("Date")}</span><input class="input" type="date" value={date} max={today} onInput={(e) => { setDate((e.target as HTMLInputElement).value); setProblem(""); }} /></label>
         <label class="stack"><span class="label">{t("Start time")}</span><input class="input" type="time" value={time} onInput={(e) => { setTime((e.target as HTMLInputElement).value); setProblem(""); }} /></label>
@@ -282,7 +293,9 @@ function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run:
 function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exerciseId: string; onBack: () => void }) {
   const ex = engine.exercise(exerciseId);
   const eq = engine.equipment();
-  const pts = engine.progress(exerciseId);
+  const places = engine.progressPlaces(exerciseId);
+  const [place, setPlace] = useState(engine.place());
+  const pts = engine.progress(exerciseId, places.length ? place : undefined);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 320, h: 220 });
   const [hover, setHover] = useState<number | null>(null);
@@ -321,6 +334,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
         <h1 style={{ flex: 1 }}>{exName(ex)}</h1>
       </div>
       <p class="sub">{t("Best working set per workout, in {unit}. Warm-ups left out.", { unit: t(yName) })}</p>
+      {places.length > 0 && <PlaceSwitch value={place} onChange={(p) => { setPlace(p); setHover(null); }} />}
       <div class="card">
         {pts.length === 0 ? (
           <p class="empty">{t("No working sets yet.")}</p>
@@ -542,6 +556,10 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
   const eq = engine.equipment();
   const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ? { ...exercise, name: exName(exercise) } : { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
   const ladder = ladderFor(f.loadKind, eq);
+  // a starting load picked for the other place may not be a step here; list it anyway so the box never shows another one
+  const starts = ladder.some((x) => x.value === f.startLoad)
+    ? ladder
+    : [...ladder, { value: f.startLoad, label: f.loadKind === "vest" ? `+${f.startLoad * eq.vest.barLb} lb` : `${f.startLoad} lb` }].sort((a, b) => a.value - b.value);
   // until a chip is tapped f.gear stays unset, so the equipment follows the weight type
   const need = gearOf({ ...f, id: exercise?.id ?? "" });
   const toggleNeed = (g: Gear) => {
@@ -619,7 +637,7 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
       {ladder.length > 1 && (
         <label class="field"><span>{t("Starting load (used until you log it)")}</span>
           <select class="input" value={String(f.startLoad)} onChange={(e) => setF({ ...f, startLoad: Number((e.target as HTMLSelectElement).value) })}>
-            {ladder.map((s) => <option value={String(s.value)} key={s.value}>{loadLabel(s.label)}</option>)}
+            {starts.map((s) => <option value={String(s.value)} key={s.value}>{loadLabel(s.label)}</option>)}
           </select>
         </label>
       )}
@@ -706,9 +724,44 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
   );
 }
 
+function StepperRow({ name, unit, value, onDown, onUp }: { name: string; unit: string; value: number; onDown: () => void; onUp: () => void }) {
+  return (
+    <div class="row between">
+      <span>{name}</span>
+      <div style={{ width: "144px", flex: "none" }}><Stepper label={unit} value={String(value)} onDown={onDown} onUp={onUp} /></div>
+    </div>
+  );
+}
+
+/** The weights at one place. Home loads plates on the cable and has the vest; the gym has a cable stack. */
+function WeightsCard({ engine, run, place }: { engine: Engine; run: Run; place: Place }) {
+  const eq = engine.equipment(place);
+  const update = (patch: Parameters<Engine["updateEquipment"]>[0]) => run(() => engine.updateEquipment(patch, place));
+  const { dumbbell: db, cableStack: stack, vest } = eq;
+  return (
+    <div class="card stack">
+      <span class="label">{t(place === "home" ? "Weights at home" : "Weights at the gym")}</span>
+      <StepperRow name={t("Dumbbells up to")} unit={t("lb")} value={db.max} onDown={() => update({ dumbbell: { ...db, max: Math.max(db.min, db.max - db.step) } })} onUp={() => update({ dumbbell: { ...db, max: db.max + db.step } })} />
+      <StepperRow name={t("Dumbbell steps")} unit={t("lb")} value={db.step} onDown={() => update({ dumbbell: { ...db, step: Math.max(2.5, db.step - 2.5) } })} onUp={() => update({ dumbbell: { ...db, step: db.step + 2.5 } })} />
+      {stack ? (
+        <>
+          <StepperRow name={t("Cable stack up to")} unit={t("lb")} value={stack.max} onDown={() => update({ cableStack: { ...stack, max: Math.max(stack.step, stack.max - 10) } })} onUp={() => update({ cableStack: { ...stack, max: stack.max + 10 } })} />
+          {/* a step bigger than the whole stack would leave nothing to pick */}
+          <StepperRow name={t("Cable stack steps")} unit={t("lb")} value={stack.step} onDown={() => update({ cableStack: { ...stack, step: Math.max(2.5, stack.step - 2.5) } })} onUp={() => update({ cableStack: { ...stack, step: Math.min(stack.max, stack.step + 2.5) } })} />
+        </>
+      ) : (
+        <>
+          <StepperRow name={t("Vest bars ({n} lb each)", { n: vest.barLb })} unit={t("bars")} value={vest.bars} onDown={() => update({ vest: { ...vest, bars: Math.max(1, vest.bars - 1) } })} onUp={() => update({ vest: { ...vest, bars: vest.bars + 1 } })} />
+          <p class="muted fig">{t("Cable plates: {p} lb · Bands: {b}", { p: eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", "), b: eq.bands.map((b) => bandName(b.name)).join(", ") })}</p>
+        </>
+      )}
+      <p class="muted">{t("Cable and dumbbell targets are kept separately for home and the gym.")}</p>
+    </div>
+  );
+}
+
 export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; syncStatus: string }) {
   const s = engine.settings();
-  const eq = engine.equipment();
   const set = (p: Partial<Settings>) => run(() => engine.updateSettings(p));
   const place = engine.place();
   const have = engine.gearAt(place);
@@ -730,7 +783,7 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
 
       <div class="card stack">
         <span class="label">{t("Where you train")}</span>
-        <PlaceSwitch engine={engine} run={run} />
+        <PlaceSwitch value={place} onChange={(p) => run(() => engine.setPlace(p))} />
         <div class="mchips gear" role="group" aria-label={t("Where you train")}>
           {(Object.keys(GEAR) as Gear[]).map((g) => (
             <button key={g} type="button" class={`mchip ${have.includes(g) ? "p" : ""}`} aria-pressed={have.includes(g)} onClick={() => run(() => engine.toggleGear(place, g))}>{gearName(g)}</button>
@@ -738,6 +791,8 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
         </div>
         <p class="muted">{t("Tap what you have here. A sturdy box or step counts as a bench.")}</p>
       </div>
+
+      <WeightsCard engine={engine} run={run} place={place} />
 
       <div class="card stack">
         <span class="label">{t("Theme")}</span>
@@ -766,21 +821,8 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
       <div class="card stack">
         <span class="label">{t("Default rest for new exercises")}</span>
         {([["compound", "Compound"], ["accessory", "Accessory"], ["hold", "Holds and carries"]] as [Role, string][]).map(([k, n]) => (
-          <div class="row between" key={k}>
-            <span>{t(n)}</span>
-            <div style={{ width: 170 }}>
-              <Stepper label={t("seconds")} value={String(s.restDefaults[k])} onDown={() => set({ restDefaults: { ...s.restDefaults, [k]: Math.max(15, s.restDefaults[k] - 15) } })} onUp={() => set({ restDefaults: { ...s.restDefaults, [k]: s.restDefaults[k] + 15 } })} />
-            </div>
-          </div>
+          <StepperRow key={k} name={t(n)} unit={t("seconds")} value={s.restDefaults[k]} onDown={() => set({ restDefaults: { ...s.restDefaults, [k]: Math.max(15, s.restDefaults[k] - 15) } })} onUp={() => set({ restDefaults: { ...s.restDefaults, [k]: s.restDefaults[k] + 15 } })} />
         ))}
-      </div>
-
-      <div class="card stack">
-        <span class="label">{t("Equipment")}</span>
-        <div class="row between"><span>{t("Dumbbells up to")}</span><div style={{ width: 170 }}><Stepper label={t("lb")} value={String(eq.dumbbell.max)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: Math.max(eq.dumbbell.min, eq.dumbbell.max - eq.dumbbell.step) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, max: eq.dumbbell.max + eq.dumbbell.step } }))} /></div></div>
-        <div class="row between"><span>{t("Dumbbell steps")}</span><div style={{ width: 170 }}><Stepper label={t("lb")} value={String(eq.dumbbell.step)} onDown={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: Math.max(2.5, eq.dumbbell.step - 2.5) } }))} onUp={() => run(() => engine.updateEquipment({ dumbbell: { ...eq.dumbbell, step: eq.dumbbell.step + 2.5 } }))} /></div></div>
-        <div class="row between"><span>{t("Vest bars ({n} lb each)", { n: eq.vest.barLb })}</span><div style={{ width: 170 }}><Stepper label={t("bars")} value={String(eq.vest.bars)} onDown={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: Math.max(1, eq.vest.bars - 1) } }))} onUp={() => run(() => engine.updateEquipment({ vest: { ...eq.vest, bars: eq.vest.bars + 1 } }))} /></div></div>
-        <p class="muted fig">{t("Cable plates: {p} lb · Bands: {b}", { p: eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", "), b: eq.bands.map((b) => bandName(b.name)).join(", ") })}</p>
       </div>
 
       <BackupCard engine={engine} run={run} />
