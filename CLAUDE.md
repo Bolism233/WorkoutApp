@@ -12,7 +12,8 @@ The app is built and in daily use. Everything below is the current state.
 - **Backup format:** `WKBK2:<length>:<base64 of deflate-raw JSON>:<checksum>`, codec in `src/engine/backup.ts`. Restore still accepts WKBK1 and raw JSON. The Claude Android app cut off long copies from the "Copy backup" button; WKBK2 shrinks the text about 3×. Whether it now fits is unconfirmed: if a paste is still cut off, the error says "Only X of Y characters", which gives the limit.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
 - **Decided (2026-12-02):** How-to demo links stay as a YouTube search. No hand-picked videos. (Embedding is impossible anyway: the artifact sandbox blocks iframes.)
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17. Ticket 01's design was approved 2026-12-02.
+- **Added 2026-12-22 (ticket 20):** Home or Gym, the equipment each has (Setup), and equipment labels on exercises; the picker lists what you can do here first.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
@@ -36,15 +37,15 @@ The app is built and in daily use. Everything below is the current state.
 
 - Stack: TypeScript, Preact, Vitest, esbuild (`build.mjs`).
 - `src/engine/` is pure logic behind one seam, `createEngine(store, clock)`. Tests in `test/` drive the engine with an in-memory store. Test behavior through the engine, not internals.
-  - `types.ts` domain types and the muscle list; `seed.ts` starter exercises, catalog, routine presets, A/B/C routines; `ladder.ts` load steps per equipment (cable plate sums, bands, vest bars, dumbbells); `progression.ts` double progression; `sync.ts` local-first storage merged last-write-wins with the artifact database.
-- `src/ui/`: `main.tsx` (app shell, hash routes today/workout/history/routines/setup, rest timer), `workout.tsx` (stage-by-stage flow: warm-up → each exercise or superset → finish, full-screen rest), `screens.tsx` (Home, History + progress chart, Routines + editor + presets, Setup), `figure.tsx` (stick-figure movement animations, IK), `musclemap.tsx`, `howto.tsx`, `motion.ts` (WAAPI motion, reduced-motion fallbacks), `theme.ts`, `i18n.ts` (English / Simplified Chinese).
+  - `types.ts` domain types and the muscle list; `seed.ts` starter exercises, catalog, routine presets, A/B/C routines; `ladder.ts` load steps per equipment (cable plate sums, bands, vest bars, dumbbells); `progression.ts` double progression; `gear.ts` what each exercise needs and each place's default equipment; `sync.ts` local-first storage merged last-write-wins with the artifact database.
+- `src/ui/`: `main.tsx` (app shell, hash routes today/workout/history/routines/setup, rest timer), `workout.tsx` (stage-by-stage flow: warm-up → each exercise or superset → finish, full-screen rest), `screens.tsx` (Home, History + progress chart, Routines + editor + presets, Setup), `gear.tsx` (equipment labels, Home/Gym switch), `figure.tsx` (stick-figure movement animations, IK), `musclemap.tsx`, `howto.tsx`, `motion.ts` (WAAPI motion, reduced-motion fallbacks), `theme.ts`, `i18n.ts` (English / Simplified Chinese).
 - **i18n rule:** UI text is written in English and wrapped in `t("...")`; add the Chinese in the `ZH` table in `i18n.ts`. Built-in exercise/routine/preset/warm-up names translate only while unchanged; anything the user typed shows as typed. Stored data stays in English keys.
 
 ## Agent skills
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–17 in `.scratch/workout-app-v1/issues/`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–20 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 

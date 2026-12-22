@@ -160,6 +160,20 @@ button.set:active { transform: scale(.98); }
 .pick > span:has(svg) { display: inline-flex; align-items: center; gap: 8px; }
 .pick-group .label { padding: 0 2px; }
 
+/* equipment labels: lit (accent, solid) when this place has it, dark (dashed) when it doesn't */
+.pick.ex { flex-wrap: wrap; gap: 4px 8px; }
+.pick.ex.short { color: var(--t2); }
+.pick.ex > .gear-tags { justify-content: flex-end; margin-left: auto; }
+.gear-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.card.tight > .gear-tags { margin-top: 4px; }
+.gear-tag { position: relative; font-size: 12px; line-height: 16px; padding: 0 6px; border: 1px dashed var(--line2); border-radius: 6px; color: var(--t3); white-space: nowrap; }
+.gear-tag.on { border-style: solid; border-color: color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent); color: color-mix(in srgb, var(--acc) 75%, var(--t1)); }
+.gear-note { font-size: 12px; line-height: 16px; color: var(--t3); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mchips.gear { gap: 8px; }
+.mchips.gear .mchip { min-height: 44px; padding: 0 12px; }
+.mchips.gear + .seg { margin-top: 4px; }
+
 /* forms */
 .field { display: grid; gap: 4px; }
 .field > span { font-size: 13px; color: var(--t3); }

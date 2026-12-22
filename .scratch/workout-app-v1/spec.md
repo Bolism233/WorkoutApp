@@ -29,6 +29,8 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Ramp-up sets**: warm-up sets suggested before the first heavy exercise of a workout (about 50% × 8, then about 75% × 4, rounded onto the load ladder).
 - **Warm-up checklist**: a short, unlogged general warm-up shown at the start of a workout, specific to the routine.
 - **Theme preset**: a named set of 4 color roles (background neutral, raised surface, text, accent) plus a muted "target hit" green.
+- **Gear**: a piece of equipment a place can have: cable, row machine, bench, dumbbells, bands, vest, pull-up bar. A sturdy box or step counts as a bench. An exercise needs all of its gear, or any one of it.
+- **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one.
 
 ## User Stories
 

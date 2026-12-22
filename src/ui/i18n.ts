@@ -1,5 +1,5 @@
-import type { Exercise, LoadKind, Muscle, Routine, Settings } from "../engine/types";
-import { MUSCLES } from "../engine/types";
+import type { Exercise, Gear, LoadKind, Muscle, Routine, Settings } from "../engine/types";
+import { GEAR, MUSCLES } from "../engine/types";
 import { PRESETS, catalogExercises, starterExercises, starterRoutines } from "../engine/seed";
 
 /**
@@ -124,6 +124,12 @@ const ZH: Record<string, string> = {
   "Saved on this phone only (open in Claude while signed in to sync)": "只保存在这部手机上（登录 Claude 后打开即可同步）",
   "Weights in pounds. Add this page to your home screen from the browser menu.": "重量单位为磅。可以通过浏览器菜单把这个页面添加到主屏幕。",
   Language: "语言", "Graphite + orange": "石墨 + 橙", "Warm charcoal + clay": "暖炭 + 陶土", "Slate + sage": "石板 + 鼠尾草",
+  // places and equipment
+  "Where you train": "训练地点", Home: "家", Gym: "健身房",
+  "Tap what you have here. A sturdy box or step counts as a bench.": "点选这里有的器械。稳固的箱子或台阶也算训练凳。",
+  "Needs equipment you don't have at home": "需要家里没有的器械", "Needs equipment you don't have at the gym": "需要健身房没有的器械",
+  or: "或", "{g}, you have this": "{g}，这里有", "{g}, not here": "{g}，这里没有",
+  "Equipment it needs": "需要的器械", "All needed": "全部都要", "Any one is enough": "有一个就行", "Weight type": "重量类型",
   // how-to
   "Side": "侧面", "From above": "俯视", "View": "视角", "How the movement looks from above, start to finish": "俯视角度下动作从开始到结束的样子",
   "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
@@ -228,6 +234,9 @@ export function loadLabel(label: string): string {
 
 const KIND_ZH: Record<LoadKind, string> = { cable: "龙门架", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bodyweight: "自重" };
 export const kindName = (k: LoadKind) => (lang === "zh" ? KIND_ZH[k] : k);
+
+const GEAR_ZH: Record<Gear, string> = { cable: "龙门架", row: "划船机", bench: "训练凳", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bar: "单杠" };
+export const gearName = (g: Gear) => (lang === "zh" ? GEAR_ZH[g] : GEAR[g]);
 
 // ---- warm-ups, routines, presets ----
 
