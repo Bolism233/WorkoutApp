@@ -62,9 +62,9 @@ describe("the pick list", () => {
     expect([...ready, ...short].sort()).toEqual([...choices].sort());
   });
 
-  test("every starter and built-in exercise can be done at home as it comes", () => {
+  test("every starter and built-in exercise can be done at home as it comes, except the machine row", () => {
     const { engine } = setup();
-    expect(engine.pickList().filter((x) => !x.ready).map((x) => x.exercise.id)).toEqual([]);
+    expect(engine.pickList().filter((x) => !x.ready).map((x) => x.exercise.id)).toEqual(["machine-row"]);
   });
 
   test("any one is enough for the cable row; the vest step-up needs both", () => {

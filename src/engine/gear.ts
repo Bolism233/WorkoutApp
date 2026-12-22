@@ -30,6 +30,14 @@ const BUILTIN: Record<string, GearNeed> = {
   "archer-push-up": all(),
   plank: all(),
   "deficit-push-up": all("dumbbell"),
+  "machine-row": all("row"),
+  "chest-supported-row": all("dumbbell", "bench"),
+  "db-pullover": all("dumbbell", "bench"),
+  "db-bench-press": all("dumbbell", "bench"),
+  "incline-db-press": all("dumbbell", "bench"),
+  "seated-db-press": all("dumbbell", "bench"),
+  "bulgarian-split-squat": all("dumbbell", "bench"),
+  "db-hip-thrust": all("dumbbell", "bench"),
 };
 
 const BUILTIN_KIND = new Map([...starterExercises(), ...catalogExercises()].map((e) => [e.id, e.loadKind]));

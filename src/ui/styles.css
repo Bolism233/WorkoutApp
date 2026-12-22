@@ -235,6 +235,7 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .move .tower { fill: var(--raised); }
 .move .pulley { fill: var(--t3); }
 .move .prop { fill: var(--raised); stroke: var(--line2); }
+.move .prop.pad { stroke: var(--t3); stroke-opacity: .55; }
 .move .barring { fill: none; stroke: var(--t3); stroke-width: 3; }
 .move .barx { stroke: var(--t3); stroke-width: 5; stroke-linecap: round; }
 .move .seg { stroke: var(--t2); stroke-linecap: round; }
@@ -243,7 +244,10 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .move .vest { stroke: var(--plate-hi); stroke-linecap: round; }
 .move .cable { stroke: var(--acc); stroke-width: 1.5; }
 .move .band { stroke: var(--acc); stroke-width: 3; stroke-linecap: round; }
-.move .db rect { fill: var(--t3); }
+.move .db rect, .move .db circle { fill: var(--t3); }
+.move .db .hub { fill: var(--card); }
+.move .grip { fill: var(--t3); stroke: var(--card); stroke-width: 1.5; }
+.move .edge { stroke: var(--card); stroke-linecap: round; }
 .move .ghost .seg, .move .ghost .head, .move .ghost .vest { opacity: .25; }
 .cues { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--t1); }
 .cues li::marker { color: var(--t3); font-family: var(--fig); }
