@@ -130,7 +130,11 @@ const ZH: Record<string, string> = {
   "Needs equipment you don't have at home": "需要家里没有的器械", "Needs equipment you don't have at the gym": "需要健身房没有的器械",
   "Weights at home": "家里的重量", "Weights at the gym": "健身房的重量",
   "Cable stack up to": "龙门架最大重量", "Cable stack steps": "龙门架每档重量",
-  "Cable and dumbbell targets are kept separately for home and the gym.": "龙门架和哑铃的目标按家和健身房分开记录。",
+  "Cable, dumbbell, barbell and machine targets are kept separately for home and the gym.": "龙门架、哑铃、杠铃和固定器械的目标按家和健身房分开记录。",
+  "with the bar": "含杠铃杆", "Empty bar": "空杠", "{p} each side": "每边 {p}", "Load {p} on each side": "每边装 {p}", "Set the machine to {n} lb": "器械重量调到 {n} 磅",
+  Barbell: "杠铃", Machine: "固定器械", "Leg machines": "腿部器械", "Bar weight": "杠铃杆重量", "Barbell up to": "杠铃最大重量", "Barbell steps": "杠铃每档重量",
+  "Leg press up to": "腿举机最大重量", "Leg press steps": "腿举机每档重量", "Leg extension up to": "腿屈伸机最大重量", "Leg extension steps": "腿屈伸机每档重量",
+  "Leg curl up to": "腿弯举机最大重量", "Leg curl steps": "腿弯举机每档重量",
   "Set the stack to {n} lb": "插销插到 {n} 磅",
   "First time with this at the gym. Tap Adjust to find your weight.": "第一次在健身房做这个动作。点“调整”找到合适的重量。",
   "First time with this at home. Tap Adjust to find your weight.": "第一次在家做这个动作。点“调整”找到合适的重量。",
@@ -201,6 +205,15 @@ const EX_ZH: Record<string, { name: string; cues: string[]; harder?: string }> =
   "db-hip-thrust": { name: "哑铃臀推", cues: ["上背靠在训练凳边缘，双脚踩实，双手扶住髋部上的哑铃", "向上顶髋，直到身体放平、小腿垂直地面", "收下巴、收肋骨，顶端不要拱下背部"], harder: "单腿臀推" },
   "pallof-press": { name: "帕洛夫推", cues: ["侧对与胸同高的龙门架站好，双手把把手握在胸前", "向正前方推直，停一秒，再收回", "对抗拉力不要转身，髋部和肩膀始终朝前"] },
   "cable-crunch": { name: "跪姿绳索卷腹", cues: ["面向高位龙门架跪好，双手把绳索固定在头两侧", "让肋骨向髋部卷，背部弓起", "髋部保持不动，不要向后坐，也不要用手臂拉"] },
+  "barbell-bench-press": { name: "杠铃卧推", cues: ["把深蹲架的保护杠调到略低于胸口，或请人保护", "肩胛骨收紧贴住凳面，双脚踩稳，手腕在手肘正上方", "下放到下胸，手肘约张开 45°，再推回肩膀上方"], harder: "胸口停 1 秒" },
+  "barbell-squat": { name: "杠铃颈后深蹲", cues: ["保护杠调到略低于最低点；杠铃放在上背部，不要压在脖子上", "收紧腹部，臀部向两脚之间坐下去，膝盖对准脚尖", "整个脚掌发力站起，胸和臀一起上升"], harder: "底部停 2 秒" },
+  "barbell-deadlift": { name: "杠铃硬拉", cues: ["杠铃在脚掌中部正上方，臀部后移，双手握在腿外侧", "杠铃离地前先把背挺平、收紧核心", "双脚蹬地，杠铃贴近双腿；站直即可，不要后仰"], harder: "3 秒慢速下放" },
+  "barbell-row": { name: "俯身杠铃划船", cues: ["膝盖微弯，臀部后移，背部挺平，上身明显前倾", "手肘向后拉，把杠铃拉向下肋", "身体保持不动，不要猛地抬身借力"], harder: "顶端停 2 秒" },
+  "barbell-ohp": { name: "杠铃推举", cues: ["杠铃放在上胸，握距略宽于肩，手肘稍微在前", "夹紧臀部，垂直向上推，头向后让开杠铃", "推到肩膀正上方结束，不要拱下背部"], harder: "3 秒慢速下放" },
+  "leg-press": { name: "腿举", cues: ["背部和臀部贴紧靠垫，双脚在踏板上约与肩同宽", "下放到膝盖约 90°，臀部不要离开靠垫", "整个脚掌发力蹬出，膝盖快伸直时停住，不要锁死"], harder: "3 秒慢速下放" },
+  "leg-extension": { name: "腿屈伸", cues: ["膝盖对准器械转轴，脚踝垫放在脚背上方", "平稳伸直双腿，顶端夹紧股四头肌", "慢慢放下，不要踢着借力，臀部不要抬起"], harder: "顶端停 2 秒" },
+  "leg-curl": { name: "坐姿腿弯举", cues: ["膝盖对准转轴，大腿垫压紧，脚踝垫放在小腿后侧", "脚跟向下向后勾，做到舒适的最大幅度", "慢慢放回，臀部和背部始终贴住座椅"], harder: "3 秒慢速下放" },
+  "leg-press-calf-raise": { name: "腿举机提踵", cues: ["前脚掌踩在踏板下沿，保险挡块保持扣上", "膝盖接近伸直但不锁死，用脚尖把踏板蹬出去", "让脚跟缓慢回落，直到小腿有拉伸感，不要弹震"], harder: "底部停 2 秒" },
 };
 
 const DEFAULTS = [...starterExercises(), ...catalogExercises()];
@@ -254,10 +267,10 @@ export function loadLabel(label: string): string {
   return label.replace(/ lb$/, " 磅");
 }
 
-const KIND_ZH: Record<LoadKind, string> = { cable: "龙门架", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bodyweight: "自重" };
+const KIND_ZH: Record<LoadKind, string> = { cable: "龙门架", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bodyweight: "自重", barbell: "杠铃", machine: "固定器械" };
 export const kindName = (k: LoadKind) => (lang === "zh" ? KIND_ZH[k] : k);
 
-const GEAR_ZH: Record<Gear, string> = { cable: "龙门架", row: "划船机", bench: "训练凳", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bar: "单杠" };
+const GEAR_ZH: Record<Gear, string> = { cable: "龙门架", row: "划船机", bench: "训练凳", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bar: "单杠", barbell: "杠铃", rack: "深蹲架", legpress: "腿举机", legext: "腿屈伸机", legcurl: "腿弯举机" };
 export const gearName = (g: Gear) => (lang === "zh" ? GEAR_ZH[g] : GEAR[g]);
 
 // ---- warm-ups, routines, presets ----

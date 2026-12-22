@@ -1,11 +1,16 @@
 import { DEFAULT_GEAR, DEFAULT_GYM_WEIGHTS, canDo, gearOf } from "./gear";
-import { ladderFor } from "./ladder";
+import { DEFAULT_BARBELL, DEFAULT_MACHINES, ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
-import { GEAR, type Block, type Clock, type Equipment, type Exercise, type Gear, type GearNeed, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
+import { GEAR, type Block, type Clock, type Equipment, type Exercise, type Gear, type GearNeed, type LoadKind, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
 
 export const AUTO_CLOSE_MS = 12 * 3600_000;
+
+/** Weights that differ from place to place, so targets and progress are kept for each. */
+const PER_PLACE: LoadKind[] = ["cable", "dumbbell", "barbell", "machine"];
+/** Of those, where the same number on another place's equipment isn't the same effort. */
+const MACHINES: LoadKind[] = ["cable", "machine"];
 
 export interface ExerciseView {
   exercise: Exercise;
@@ -17,7 +22,7 @@ export interface ExerciseView {
   logged: SetLog[];
   rampUp: { load: LoadValue; loadLabel: string; amount: number }[];
   done: boolean;
-  /** a cable exercise never done at this place, only at the other one */
+  /** a cable or machine exercise never done at this place, only at the other one */
   firstHere: boolean;
 }
 
@@ -196,19 +201,21 @@ export function createEngine(store: Store, clock: Clock) {
     if (p === "home") return home;
     const weights = state.settings.gymWeights;
     if (gymCache?.home !== home || gymCache.weights !== weights) {
-      gymCache = { home, weights, gym: { ...home, ...DEFAULT_GYM_WEIGHTS, ...weights } };
+      // the barbell and machines are set even when the gym has none saved, so home's don't show through
+      gymCache = { home, weights, gym: { ...home, ...DEFAULT_GYM_WEIGHTS, barbell: DEFAULT_BARBELL, ...weights, machines: { ...DEFAULT_MACHINES, ...weights?.machines } } };
     }
     return gymCache.gym;
   }
 
   /**
-   * The past workouts that count toward an exercise's targets at a place. A cable only counts the same place
-   * (machines differ). A dumbbell weighs the same anywhere, so with nothing here it carries on from the other place.
+   * The past workouts that count toward an exercise's targets at a place. A cable or a machine only counts the
+   * same place (machines differ). A dumbbell or a barbell weighs the same anywhere, so with nothing here it
+   * carries on from the other place.
    */
   function pastAt(ex: Exercise, p: Place, past: Workout[]): Workout[] {
-    if (ex.loadKind !== "cable" && ex.loadKind !== "dumbbell") return past;
+    if (!PER_PLACE.includes(ex.loadKind)) return past;
     const here = past.filter((w) => placeOfWorkout(w) === p);
-    if (ex.loadKind === "cable") return here;
+    if (MACHINES.includes(ex.loadKind)) return here;
     return lastTime(ex, equipment(p), here) ? here : past;
   }
 
@@ -223,7 +230,7 @@ export function createEngine(store: Store, clock: Clock) {
         if (!sets.length) return [];
         const top = sets.reduce((m, s) => (s.load > m.load || (s.load === m.load && s.amount > m.amount) ? s : m));
         const y =
-          ex.loadKind === "cable" || ex.loadKind === "dumbbell" ? top.load
+          PER_PLACE.includes(ex.loadKind) ? top.load
           : ex.loadKind === "vest" ? top.load * eq.vest.barLb
           : ex.loadKind === "band" ? top.load
           : top.amount;
@@ -391,7 +398,7 @@ export function createEngine(store: Store, clock: Clock) {
           const last = lastTime(ex, eq, counted);
           const skipped = w.skipped.includes(origId);
           let rampUp: ExerciseView["rampUp"] = [];
-          if (!rampDone && !skipped && ladderFor(ex.loadKind, eq).length > 1) {
+          if (!rampDone && !skipped && ladderFor(ex, eq).length > 1) {
             rampUp = rampUpFor(ex, eq, target);
             // an exercise at the bottom of its ladder (e.g. a vest push-up with no bars) has nothing to ramp up to
             rampDone = rampUp.length > 0;
@@ -407,7 +414,7 @@ export function createEngine(store: Store, clock: Clock) {
             logged,
             rampUp,
             done: skipped || working >= target.sets,
-            firstHere: ex.loadKind === "cable" && !last && !!lastTime(ex, eq, elsewhere),
+            firstHere: MACHINES.includes(ex.loadKind) && !last && !!lastTime(ex, eq, elsewhere),
           };
         }),
       }));
@@ -575,10 +582,9 @@ export function createEngine(store: Store, clock: Clock) {
     /** One point per finished workout that did the exercise; with a place, only the workouts done there. */
     progress,
 
-    /** Both places when a cable or dumbbell exercise has progress in each, so the chart can offer a switch; else none. */
+    /** Both places when an exercise whose weights differ by place has progress in each, so the chart can offer a switch; else none. */
     progressPlaces(exerciseId: string): Place[] {
-      const kind = exercise(exerciseId).loadKind;
-      if (kind !== "cable" && kind !== "dumbbell") return [];
+      if (!PER_PLACE.includes(exercise(exerciseId).loadKind)) return [];
       const places: Place[] = ["home", "gym"];
       return places.every((p) => progress(exerciseId, p).length) ? places : [];
     },
@@ -697,13 +703,18 @@ export function createEngine(store: Store, clock: Clock) {
       save();
     },
 
-    /** The gym only has its own dumbbells and cable stack; everything else is the same gear as at home. */
+    /**
+     * The gym only has its own dumbbells, cable stack, barbell and leg machines; everything else is the same
+     * gear as at home. Leg machines merge one by one, so a patch for one leaves the others as they are.
+     */
     updateEquipment(patch: Partial<State["equipment"]>, p: Place = "home") {
-      if (p === "home") state.equipment = { ...state.equipment, ...patch };
-      else {
-        const { dumbbell, cableStack } = patch;
-        if (!dumbbell && !cableStack) return;
-        state.settings = { ...state.settings, gymWeights: { ...state.settings.gymWeights, ...(dumbbell && { dumbbell }), ...(cableStack && { cableStack }) } };
+      const { dumbbell, cableStack, barbell, machines } = patch;
+      if (p === "home") {
+        state.equipment = { ...state.equipment, ...patch, ...(machines && { machines: { ...state.equipment.machines, ...machines } }) };
+      } else {
+        if (!dumbbell && !cableStack && !barbell && !machines) return;
+        const own = state.settings.gymWeights;
+        state.settings = { ...state.settings, gymWeights: { ...own, ...(dumbbell && { dumbbell }), ...(cableStack && { cableStack }), ...(barbell && { barbell }), ...(machines && { machines: { ...own?.machines, ...machines } }) } };
       }
       save();
     },
@@ -738,10 +749,19 @@ export function createEngine(store: Store, clock: Clock) {
       const workouts = [...byId.values()].sort((x, y) => x.startedAt - y.startedAt);
       // a backup made before places existed must not wipe the ones set on this phone
       const { place: myPlace, gear: myGear, gymWeights: myWeights } = state.settings;
+      // nor one made before barbells and leg machines wipe their weights
+      const { barbell: myBarbell, machines: myMachines } = state.equipment;
       state = { ...config, workouts };
+      if (!state.equipment.barbell && myBarbell) state.equipment.barbell = structuredClone(myBarbell);
+      if (!state.equipment.machines && myMachines) state.equipment.machines = structuredClone(myMachines);
       if (!state.settings.place && myPlace) state.settings.place = myPlace;
       if (!state.settings.gear && myGear) state.settings.gear = structuredClone(myGear);
       if (!state.settings.gymWeights && myWeights) state.settings.gymWeights = structuredClone(myWeights);
+      else if (myWeights?.barbell || myWeights?.machines) {
+        const theirs = state.settings.gymWeights!;
+        if (!theirs.barbell && myWeights.barbell) theirs.barbell = structuredClone(myWeights.barbell);
+        if (!theirs.machines && myWeights.machines) theirs.machines = structuredClone(myWeights.machines);
+      }
       fillStarterInfo();
       save();
     },

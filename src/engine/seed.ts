@@ -119,6 +119,15 @@ export function catalogExercises(): Exercise[] {
     "db-hip-thrust": { primary: ["glutes"], secondary: ["hamstrings", "abs"], cues: ["Upper back on the bench edge, feet flat, dumbbell held on your hips", "Drive your hips up until your torso is level and your shins are vertical", "Keep your chin tucked and ribs down; don't arch your lower back at the top"] },
     "pallof-press": { primary: ["obliques", "abs"], secondary: ["front-delts"], cues: ["Stand side-on to a chest-height cable, handle held at your chest", "Press straight out, hold for a second, then bring it back", "Resist the pull to turn; keep your hips and shoulders facing forward"] },
     "cable-crunch": { primary: ["abs"], secondary: ["obliques"], cues: ["Kneel facing a high cable, rope held beside your head", "Curl your ribs down toward your hips, rounding your back", "Keep your hips still; don't sit back or pull with your arms"] },
+    "barbell-bench-press": { primary: ["chest"], secondary: ["triceps", "front-delts"], cues: ["Set the rack's safety arms just below chest height, or have a spotter", "Shoulder blades squeezed into the bench, feet planted, wrists over elbows", "Lower to your lower chest, elbows about 45° out, then press up over your shoulders"] },
+    "barbell-squat": { primary: ["quads", "glutes"], secondary: ["hamstrings", "adductors", "lower-back", "abs"], cues: ["Set the safety arms just below your lowest point; rest the bar on your upper back, not your neck", "Brace your stomach and sit down between your hips, knees over your toes", "Drive up through your whole foot, chest and hips rising together"] },
+    "barbell-deadlift": { primary: ["glutes", "hamstrings", "lower-back"], secondary: ["quads", "traps", "upper-back", "forearms"], cues: ["Bar over the middle of your feet, hips back, hands just outside your legs", "Flatten your back and brace before the bar leaves the floor", "Push the floor away, bar close to your legs; stand tall without leaning back"] },
+    "barbell-row": { primary: ["upper-back", "lats"], secondary: ["biceps", "rear-delts", "lower-back", "forearms"], cues: ["Soft knees, hips back, flat back with your chest leaning well forward", "Pull the bar to your lower ribs, driving your elbows back", "Keep your torso still; don't jerk upright to move the weight"] },
+    "barbell-ohp": { primary: ["front-delts", "side-delts"], secondary: ["triceps", "traps", "abs"], cues: ["Bar on your upper chest, hands just outside your shoulders, elbows slightly forward", "Squeeze your glutes and press straight up, moving your head back out of the way", "Finish with the bar over your shoulders; don't arch your lower back"] },
+    "leg-press": { primary: ["quads", "glutes"], secondary: ["hamstrings", "adductors"], cues: ["Back and hips flat on the pad, feet about shoulder-width on the plate", "Lower until your knees are near 90°, without your hips lifting off the pad", "Push through your whole foot and stop just short of locking your knees"] },
+    "leg-extension": { primary: ["quads"], secondary: [], cues: ["Knees level with the machine's pivot, ankle pad just above your feet", "Straighten your legs smoothly and squeeze your thighs at the top", "Lower slowly; don't kick the weight up or let your hips lift"] },
+    "leg-curl": { primary: ["hamstrings"], secondary: ["calves"], cues: ["Knees level with the pivot, thigh pad snug, ankle pad behind your lower legs", "Pull your heels down and back as far as you comfortably can", "Let your legs come up slowly, hips and back staying against the seat"] },
+    "leg-press-calf-raise": { primary: ["calves"], secondary: [], cues: ["Balls of your feet on the bottom edge of the plate, leave the safety catches on", "Knees almost straight but not locked, push the plate away with your toes", "Let your heels come back until your calves stretch, without bouncing"] },
   };
   const defs: Omit<Exercise, "restSec" | "muscles" | "cues">[] = [
     { id: "cable-curl", name: "Cable curl", loadKind: "cable", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 20 },
@@ -156,6 +165,15 @@ export function catalogExercises(): Exercise[] {
     { id: "db-hip-thrust", name: "Dumbbell hip thrust", loadKind: "dumbbell", measure: "reps", min: 10, max: 15, sets: 3, role: "compound", startLoad: 30, harder: "Single-leg hip thrust" },
     { id: "pallof-press", name: "Pallof press", loadKind: "cable", measure: "reps", min: 10, max: 12, sets: 3, role: "accessory", startLoad: 10 },
     { id: "cable-crunch", name: "Kneeling cable crunch", loadKind: "cable", measure: "reps", min: 12, max: 15, sets: 3, role: "accessory", startLoad: 30 },
+    { id: "barbell-bench-press", name: "Barbell bench press", loadKind: "barbell", measure: "reps", min: 6, max: 10, sets: 3, role: "compound", startLoad: 65, harder: "Pause 1 s on your chest" },
+    { id: "barbell-squat", name: "Barbell back squat", loadKind: "barbell", measure: "reps", min: 6, max: 10, sets: 3, role: "compound", startLoad: 65, harder: "Pause 2 s at the bottom" },
+    { id: "barbell-deadlift", name: "Barbell deadlift", loadKind: "barbell", measure: "reps", min: 5, max: 8, sets: 3, role: "compound", startLoad: 95, harder: "Lower over 3 s" },
+    { id: "barbell-row", name: "Bent-over barbell row", loadKind: "barbell", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 65, harder: "Pause at the top for 2 s" },
+    { id: "barbell-ohp", name: "Barbell overhead press", loadKind: "barbell", measure: "reps", min: 6, max: 10, sets: 3, role: "compound", startLoad: 45, harder: "Lower over 3 s" },
+    { id: "leg-press", name: "Leg press", loadKind: "machine", measure: "reps", min: 8, max: 12, sets: 3, role: "compound", startLoad: 90, harder: "Lower over 3 s" },
+    { id: "leg-extension", name: "Leg extension", loadKind: "machine", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 40, harder: "Hold 2 s at the top" },
+    { id: "leg-curl", name: "Seated leg curl", loadKind: "machine", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 40, harder: "Lower over 3 s" },
+    { id: "leg-press-calf-raise", name: "Leg press calf raise", loadKind: "machine", measure: "reps", min: 10, max: 15, sets: 3, role: "accessory", startLoad: 90, harder: "Pause 2 s at the bottom" },
   ];
   return defs.map((d) => {
     const i = info[d.id]!;

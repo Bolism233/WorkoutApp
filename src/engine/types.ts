@@ -1,4 +1,4 @@
-export type LoadKind = "cable" | "dumbbell" | "band" | "vest" | "bodyweight";
+export type LoadKind = "cable" | "dumbbell" | "band" | "vest" | "bodyweight" | "barbell" | "machine";
 export type Measure = "reps" | "time";
 export type Role = "compound" | "accessory" | "hold";
 
@@ -33,8 +33,16 @@ export const GEAR = {
   band: "Bands",
   vest: "Vest",
   bar: "Pull-up bar",
+  barbell: "Barbell",
+  rack: "Rack",
+  legpress: "Leg press",
+  legext: "Leg extension",
+  legcurl: "Leg curl",
 } as const;
 export type Gear = keyof typeof GEAR;
+/** The gear that is a leg machine, each with a weight range of its own. */
+export const LEG_MACHINES = ["legpress", "legext", "legcurl"] as const;
+export type LegMachine = (typeof LEG_MACHINES)[number];
 export type Place = "home" | "gym";
 
 /** What an exercise needs: every item ("all"), or at least one of them ("any"). No items: nothing. */
@@ -43,7 +51,7 @@ export interface GearNeed {
   match: "all" | "any";
 }
 
-/** A load value in the ladder's own unit: lb for cable and dumbbell, band index, vest bar count, 0 for bodyweight. */
+/** A load value in the ladder's own unit: lb for cable, dumbbell, barbell (bar included) and machine, band index, vest bar count, 0 for bodyweight. */
 export type LoadValue = number;
 
 export interface Band {
@@ -60,6 +68,10 @@ export interface Equipment {
   bands: Band[];
   /** a machine that loads in even steps, as at the gym; when set the cable uses it instead of the plates */
   cableStack?: { max: number; step: number };
+  /** the empty bar, the most you can load on it (bar included), and the smallest jump; unset means 45, 405, 5 */
+  barbell?: { bar: number; max: number; step: number };
+  /** each leg machine's own range; an unset one has its default */
+  machines?: Partial<Record<LegMachine, { max: number; step: number }>>;
 }
 
 export interface Exercise {
@@ -140,8 +152,8 @@ export interface Settings {
   place?: Place;
   /** what each place has; an unset place has the default list */
   gear?: Partial<Record<Place, Gear[]>>;
-  /** the gym's dumbbells and cable stack; unset parts have the defaults. Home's are in State.equipment */
-  gymWeights?: { dumbbell?: Equipment["dumbbell"]; cableStack?: Equipment["cableStack"] };
+  /** the gym's dumbbells, cable stack, barbell and leg machines; unset parts have the defaults. Home's are in State.equipment */
+  gymWeights?: Partial<Pick<Equipment, "dumbbell" | "cableStack" | "barbell" | "machines">>;
 }
 
 export interface State {
