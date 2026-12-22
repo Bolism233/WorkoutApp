@@ -280,6 +280,7 @@ const WARMUP_ZH: Record<string, string> = {
   "Light face pulls × 12": "轻重量面拉 × 12", "Bodyweight squats × 10": "自重深蹲 × 10", "Hip hinges × 10": "髋铰链 × 10",
   "Walking lunges × 8 each leg": "行走弓步 × 每侧 8", "Band glute bridges × 12": "弹力带臀桥 × 12", "Arm circles × 10 each way": "手臂绕环 × 每个方向 10",
   "Scap push-ups × 10": "肩胛俯卧撑 × 10", "Light band presses × 12": "轻弹力带推胸 × 12",
+  "Light band curls × 15": "轻弹力带弯举 × 15", "Light band pushdowns × 15": "轻弹力带下压 × 15",
 };
 export const warmupText = (s: string) => (lang === "zh" ? WARMUP_ZH[s] ?? s : s);
 
@@ -292,6 +293,9 @@ const PRESET_ZH: Record<string, { name: string; about: string }> = {
   lower: { name: "下肢", about: "用背心和哑铃做深蹲、髋铰链和单腿训练" },
   push: { name: "推", about: "胸、肩和肱三头肌" },
   pull: { name: "拉", about: "背部和肱二头肌，先做大重量划船" },
+  arms: { name: "手臂", about: "二头和三头成对练，最后练握力" },
+  "quick-arms": { name: "快速手臂", about: "两组超级组，约 15 分钟。可以接在其他训练后，也可以单独练" },
+  "arms-shoulders": { name: "手臂与肩", about: "先做肩推和侧平举，再成对练二头和三头" },
   "core-carry": { name: "核心与负重行走", about: "短时间训练：旋转、稳定、握力" },
 };
 const DEFAULT_ROUTINE_NAMES = new Map(starterRoutines().map((r) => [r.id, r.name]));
