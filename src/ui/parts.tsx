@@ -13,6 +13,8 @@ export function setText(ex: Exercise, eq: Equipment, load: LoadValue, amount: nu
   switch (ex.loadKind) {
     case "cable":
     case "dumbbell":
+    case "barbell":
+    case "machine":
       return `${load} × ${a}`;
     case "band":
       return `${bandName(eq.bands[load]?.name ?? "Band")} × ${a}`;
@@ -87,7 +89,10 @@ export function RollingNumber({ value, prefix = "" }: { value: number; prefix?: 
 export function BigLoad({ ex, eq, load }: { ex: Exercise; eq: Equipment; load: LoadValue }) {
   switch (ex.loadKind) {
     case "cable":
+    case "machine":
       return <div class="big"><RollingNumber value={load} /><small>{t("lb")}</small></div>;
+    case "barbell":
+      return <div class="big"><RollingNumber value={load} /><small>{t("lb")}</small><span class="with-bar">{t("with the bar")}</span></div>;
     case "dumbbell":
       return <div class="big"><RollingNumber value={load} /><small>{t("lb each")}</small></div>;
     case "band": {

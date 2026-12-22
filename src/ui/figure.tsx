@@ -30,6 +30,8 @@ interface Pose {
   curve?: number;
   /** length factor for the torso when it points toward the viewer (a push-up seen head-on) */
   torsoScale?: number;
+  /** side view: which way the foot points from the ankle, drawn only where the foot matters */
+  foot?: number;
 }
 interface Move {
   view: "side" | "front";
@@ -65,6 +67,12 @@ interface Move {
   box?: [number, number, number];
   bar?: number; // y of a hang bar
   barX?: number; // side view: the bar is seen end-on, as a dot at this x
+  /** side view: a barbell in the hands, seen end-on as one large plate */
+  barbell?: boolean;
+  /** a leg press footplate that travels with the feet along its rail (a point on it), pushed in this direction; "toes" holds only the balls of the feet */
+  footplate?: { push: number; rail: Pt; toes?: boolean };
+  /** a leg machine's padded roller by the ankle, in front of the shin (1) or behind it (-1), on a lever from the knee */
+  roller?: 1 | -1;
 }
 
 const G = 186; // ground line
@@ -119,6 +127,7 @@ function mix(a: Pose, b: Pose, t: number): Pose {
     upperReach: lerp(a.upperReach ?? 1, b.upperReach ?? 1, t),
     curve: lerp(a.curve ?? 0, b.curve ?? 0, t),
     torsoScale: lerp(a.torsoScale ?? 1, b.torsoScale ?? 1, t),
+    foot: a.foot === undefined ? undefined : lerp(a.foot, b.foot ?? a.foot, t),
   };
 }
 
@@ -702,6 +711,130 @@ MOVES["cable-crunch"] = (() => {
   return { view: "side", anchor: [220, 8], start: pose(168, 0), mid: pose(137, 5), end: pose(102, 9) };
 })();
 
+// --- barbell lifts and leg machines ---
+
+const PLATE_R = 14;
+const FOOT = 14;
+
+/** Lying on the bench: the bar touches the lower chest with the elbows below it, then goes to straight arms over the shoulders. */
+MOVES["barbell-bench-press"] = {
+  view: "side", barbell: true, bench: FLAT_BENCH,
+  start: { ...onBench(to(101, G - 62, "down")), upperReach: 0.75 },
+  end: onBench(ang(180, 180)),
+};
+
+// Bar across the upper back and over the middle of the feet; sit down between the hips and stand again.
+MOVES["barbell-squat"] = (() => {
+  const feet = { leg: to(122, G, 1), leg2: to(118, G, 1) };
+  const pose = (barX: number, hipY: number, torso: number): Pose => {
+    const off = step(step([0, 0], torso, L.torso - 6), torso + 90, 8);
+    const hip: Pt = [barX - off[0], hipY];
+    return { hip, torso, arm: to(barX, hipY + off[1], "down"), reach: 0.7, ...feet };
+  };
+  return { view: "side", barbell: true, start: pose(123, STAND_Y, 174), mid: pose(125, G - 56, 154), end: pose(126, G - 35, 140) } satisfies Move;
+})();
+
+// The bar starts on the floor against the shins and travels close up the legs to the hips; arms stay straight.
+MOVES["barbell-deadlift"] = (() => {
+  const feet = { leg: to(122, G, 1), leg2: to(118, G, 1) };
+  return {
+    view: "side", barbell: true,
+    start: { hip: [92, G - 49], torso: 114, arm: to(126, G + 4 - PLATE_R, -1), ...feet },
+    mid: { hip: [102, G - 62], torso: 135, arm: to(129, G - 37, -1), ...feet },
+    end: { hip: [123, STAND_Y], torso: 180, arm: to(128, G - 61, -1), ...feet },
+  };
+})();
+
+// Hinged forward with soft knees, back flat and still; the bar goes from straight arms to the lower ribs.
+MOVES["barbell-row"] = (() => {
+  const base = { hip: [96, G - 64] as Pt, torso: 118, leg: to(122, G, 1), leg2: to(118, G, 1) };
+  return {
+    view: "side", barbell: true,
+    start: { ...base, arm: to(134, G - 29, "up") },
+    end: { ...base, arm: to(122, G - 66, "up") },
+  };
+})();
+
+// Bar at the upper chest with the elbows just in front; press it overhead, moving the head back out of the way.
+MOVES["barbell-ohp"] = (() => {
+  const legs = { leg: ang(0, 0), leg2: ang(0, 0) };
+  const hip: Pt = [120, STAND_Y];
+  return {
+    view: "side", barbell: true,
+    start: { hip, torso: 182, arm: ang(26, 178), ...legs },
+    mid: { hip, torso: 186, arm: ang(108, 180), ...legs },
+    end: { hip, torso: 180, arm: ang(176, 180), ...legs },
+  };
+})();
+
+/** Sitting in the leg press: the back pad reclined, the seat, and the rail the footplate slides on. */
+const PRESS_HIP: Pt = [96, G - 28];
+const PRESS_RAIL: Pt = [122, G - 6];
+const PRESS_PADS: NonNullable<Move["pads"]> = [
+  padAlong(PRESS_HIP, 232, -1, -2, 54),
+  [PRESS_HIP[0] - 14, G - 15, PRESS_HIP[0] + 8, G - 15, 8],
+  [PRESS_HIP[0] - 4, G - 13, PRESS_HIP[0] - 4, G + 3, 6],
+  [62, G - 34, 62, G + 3, 6],
+  [...PRESS_RAIL, PRESS_RAIL[0] + 62, PRESS_RAIL[1] - 62, 4],
+  [170, G - 54, 170, G + 3, 6],
+];
+function press(ankle: Pt, foot: number): Pose {
+  return { hip: PRESS_HIP, torso: 232, arm: to(PRESS_HIP[0] + 8, PRESS_HIP[1] - 2, "down"), leg: to(...ankle, "up"), leg2: to(...ankle, "up"), foot };
+}
+const pressAt = (d: number): Pt => step(PRESS_HIP, 135, d);
+
+// Feet flat on the plate: from legs almost straight, lower until the knees are about square, and push back.
+MOVES["leg-press"] = {
+  view: "side", pads: PRESS_PADS, footplate: { push: 135, rail: PRESS_RAIL },
+  start: press(pressAt(50), 215),
+  end: press(pressAt(71), 215),
+};
+
+// Legs stay almost straight; only the ankles move, pushing the plate with the balls of the feet.
+MOVES["leg-press-calf-raise"] = {
+  view: "side", pads: PRESS_PADS, footplate: { push: 135, rail: PRESS_RAIL, toes: true },
+  start: press(pressAt(71), 252),
+  end: press(pressAt(71), 168),
+};
+
+/** Sitting upright on a leg machine, knees at the front edge of the seat. */
+const SEAT_HIP: Pt = [96, G - 46];
+const SEAT_PADS: NonNullable<Move["pads"]> = [
+  padAlong(SEAT_HIP, 188, -1, 0, 44),
+  [SEAT_HIP[0] - 12, SEAT_HIP[1] + 12, SEAT_HIP[0] + 30, SEAT_HIP[1] + 12, 8],
+  [SEAT_HIP[0] + 4, SEAT_HIP[1] + 14, SEAT_HIP[0] + 4, G + 3, 7],
+];
+const seated = (shin: number, hands: Limb): Pose => ({ hip: SEAT_HIP, torso: 188, arm: hands, leg: ang(90, shin), leg2: ang(90, shin) });
+
+// Shins hang, roller on top of the ankles; straighten the knees.
+MOVES["leg-extension"] = (() => {
+  const hands = to(SEAT_HIP[0] + 14, SEAT_HIP[1] + 4, -1);
+  return { view: "side", pads: SEAT_PADS, roller: 1, start: seated(-8, hands), end: seated(86, hands) };
+})();
+
+// Legs out in front with the roller behind the ankles and a pad over the thighs; curl the heels down and back.
+MOVES["leg-curl"] = (() => {
+  const hands = to(SEAT_HIP[0] + 22, SEAT_HIP[1] - 13, -1);
+  return { view: "side", pads: [...SEAT_PADS, [SEAT_HIP[0] + 19, SEAT_HIP[1] - 11, SEAT_HIP[0] + 33, SEAT_HIP[1] - 11, 9]], roller: -1, start: seated(78, hands), end: seated(-32, hands) };
+})();
+
+/** The footplate's two ends and middle for a pose: square to the push, just beyond the foot. */
+function footplateOf(f: NonNullable<Move["footplate"]>, ankle: Pt, foot: number) {
+  const toe = step(ankle, foot, FOOT);
+  // across the push, up and back towards the body; calf raises hold the plate's bottom edge only
+  const up = f.push + 90;
+  const at = step(f.toes ? toe : step(ankle, foot, FOOT / 2), f.push, 6);
+  const low = step(at, up, f.toes ? -4 : -15);
+  const high = step(at, up, f.toes ? 27 : 17);
+  return { toe, low, high, mid: step(low, up, dist(low, high) / 2) };
+}
+const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+/** Where the roller sits for a shin from knee to ankle. */
+function rollerAt(knee: Pt, ankle: Pt, side: 1 | -1): Pt {
+  const a = dirOf(knee, ankle);
+  return step(step(knee, a, L.shin - 5), a + 90 * side, 10);
+}
+
 /** Every joint position of a pose. */
 function skeleton(m: Move, p: Pose) {
   const front = m.view === "front";
@@ -729,6 +862,13 @@ function tightBox(m: Move): string {
     if (!m.hideLegs) pts.push(k.l1.end);
     if (k.a2) pts.push(k.a2.end, k.a2.mid);
     if (k.l2 && !m.hideLegs) pts.push(k.l2.end);
+  }
+  for (const t of m.barbell || m.footplate || m.roller ? [0, 0.25, 0.5, 0.75, 1] : []) {
+    const p = poseAt(m, t);
+    const k = skeleton(m, p);
+    if (m.barbell) pts.push([k.a1.end[0] - PLATE_R, k.a1.end[1] - PLATE_R], [k.a1.end[0] + PLATE_R, k.a1.end[1]]);
+    if (m.footplate) { const f = footplateOf(m.footplate, k.l1.end, p.foot ?? 0); pts.push(f.low, f.high); }
+    if (m.roller) { const r = rollerAt(k.l1.mid, k.l1.end, m.roller); pts.push([r[0] - 7, r[1] - 7], [r[0] + 7, r[1]]); }
   }
   if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
   if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
@@ -768,6 +908,15 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
         return <line key={`c${i}`} class="cable" x1={from[0]} y1={from[1]} x2={h[0]} y2={h[1]} />;
       })}
       {m.bandBetweenHands && a2 && !ghost && <line class="band" x1={a1.end[0]} y1={a1.end[1]} x2={a2.end[0]} y2={a2.end[1]} />}
+      {m.barbell && !ghost && <g class="bb"><circle class="plate" cx={a1.end[0]} cy={a1.end[1]} r={PLATE_R} /><circle class="rim" cx={a1.end[0]} cy={a1.end[1]} r={PLATE_R - 5} /></g>}
+      {m.footplate && !ghost && (() => {
+        const f = footplateOf(m.footplate, l1.end, p.foot ?? 0);
+        // straight down from the plate to the rail it slides on
+        const { push, rail } = m.footplate;
+        const across = step([0, 0], push - 90, 1);
+        const carriage = step(f.mid, push - 90, (rail[0] - f.mid[0]) * across[0] + (rail[1] - f.mid[1]) * across[1]);
+        return <g class="sled"><line class="strut" x1={f.mid[0]} y1={f.mid[1]} x2={carriage[0]} y2={carriage[1]} /><line class="face" x1={f.low[0]} y1={f.low[1]} x2={f.high[0]} y2={f.high[1]} /></g>;
+      })()}
       {!hideLegs && l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
       {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
       {p.curve ? <Spine from={p.hip} to={top} curve={p.curve} /> : seg(p.hip, top, front ? 22 : 15, "torso")}
@@ -783,6 +932,12 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
         const back = step(p.hip, p.torso, L.torso - 22);
         return <path class="band" fill="none" d={`M${a1.end[0]} ${a1.end[1]} Q${a1.end[0] - 14} ${back[1] - 24} ${back[0]} ${back[1] - 7}`} />;
       })()}
+      {p.foot !== undefined && seg(l1.end, step(l1.end, p.foot, FOOT), 7, "foot")}
+      {m.roller && !ghost && (() => {
+        const r = rollerAt(l1.mid, l1.end, m.roller);
+        return <g class="roller"><line x1={l1.mid[0]} y1={l1.mid[1]} x2={r[0]} y2={r[1]} /><circle class="pivot" cx={l1.mid[0]} cy={l1.mid[1]} r="3" /><circle class="pad" cx={r[0]} cy={r[1]} r="7" /></g>;
+      })()}
+      {m.barbell && !ghost && <g class="bb"><circle class="hub" cx={a1.end[0]} cy={a1.end[1]} r="4" /></g>}
       {m.handle && !ghost && <circle class="grip" cx={(a1.end[0] + (a2 ?? a1).end[0]) / 2} cy={a1.end[1]} r={3 + (1 - (p.reach ?? 1)) * 8} />}
       {m.dumbbell && !ghost && dbHands.map((h, i) => m.dumbbellEnd ? (
         <g key={`d${i}`} class="db"><circle cx={h[0]} cy={h[1]} r="6.5" /><circle class="hub" cx={h[0]} cy={h[1]} r="2" /></g>

@@ -1,11 +1,12 @@
+import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BackupError, decodeBackup, encodeBackup } from "../engine/backup";
 import type { Engine } from "../engine/engine";
 import * as edit from "../engine/routineEdit";
 import { MAX_SUPERSET, sameContent } from "../engine/routineEdit";
-import { ladderFor, stepDown, stepUp } from "../engine/ladder";
+import { barbellOf, ladderFor, machineOf, stepDown, stepUp } from "../engine/ladder";
 import { gearOf } from "../engine/gear";
-import { GEAR, MUSCLES, type Exercise, type Gear, type GearNeed, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog, type Place } from "../engine/types";
+import { GEAR, LEG_MACHINES, MUSCLES, type LegMachine, type Exercise, type Gear, type GearNeed, type Routine, type LoadKind, type Measure, type Muscle, type Role, type Settings, type SetLog, type Place } from "../engine/types";
 import { ExercisePicker } from "./picker";
 import { GearTags, PlaceSwitch } from "./gear";
 import { HowTo } from "./howto";
@@ -191,7 +192,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
 /** Load and reps/seconds steppers, shared by editing a set and adding one. */
 function SetFields({ engine, exerciseId, place, load, amount, setLoad, setAmount }: { engine: Engine; exerciseId: string; place: Place; load: number; amount: number; setLoad: (v: number) => void; setAmount: (v: number) => void }) {
   const ex = engine.exercise(exerciseId);
-  const ladder = ladderFor(ex.loadKind, engine.equipment(place));
+  const ladder = ladderFor(ex, engine.equipment(place));
   const inc = ex.measure === "time" ? 5 : 1;
   return (
     <div class="grid2">
@@ -306,7 +307,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const yName = pts[0]?.byAmount ? (ex.measure === "time" ? "seconds" : "reps") : ex.loadKind === "cable" || ex.loadKind === "dumbbell" || ex.loadKind === "vest" ? "lb" : ex.loadKind === "band" ? "band" : ex.measure === "time" ? "seconds" : "reps";
+  const yName = pts[0]?.byAmount ? (ex.measure === "time" ? "seconds" : "reps") : ex.loadKind === "band" ? "band" : ex.loadKind !== "bodyweight" ? "lb" : ex.measure === "time" ? "seconds" : "reps";
   const ys = pts.map((p) => p.y);
   const lo = Math.min(...ys);
   const hi = Math.max(...ys);
@@ -550,12 +551,13 @@ function SaveBar({ onSave, onDiscard }: { onSave: () => void; onDiscard: () => v
   );
 }
 
-const KINDS: [LoadKind, string][] = [["cable", "Cable"], ["dumbbell", "Dumbbell"], ["band", "Band"], ["vest", "Vest"], ["bodyweight", "Bodyweight"]];
+const KINDS: [LoadKind, string][] = [["cable", "Cable"], ["dumbbell", "Dumbbell"], ["band", "Band"], ["vest", "Vest"], ["barbell", "Barbell"], ["machine", "Machine"], ["bodyweight", "Bodyweight"]];
 
 function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: Engine; run: Run; exercise?: Exercise; onClose: () => void; onCreated?: (id: string) => void }) {
   const eq = engine.equipment();
   const [f, setF] = useState<Omit<Exercise, "id">>(() => exercise ? { ...exercise, name: exName(exercise) } : { name: "", loadKind: "cable" as LoadKind, measure: "reps" as Measure, min: 8, max: 12, sets: 3, role: "accessory" as Role, startLoad: 20, restSec: 60, muscles: { primary: [], secondary: [] } });
-  const ladder = ladderFor(f.loadKind, eq);
+  // a machine's range depends on which one it needs, so the ladder is asked for the exercise as it stands
+  const ladder = ladderFor({ ...f, id: exercise?.id ?? "" }, eq);
   // a starting load picked for the other place may not be a step here; list it anyway so the box never shows another one
   const starts = ladder.some((x) => x.value === f.startLoad)
     ? ladder
@@ -579,7 +581,7 @@ function ExerciseForm({ engine, run, exercise, onClose, onCreated }: { engine: E
       <label class="field"><span>{t("Name")}</span><input class="input" value={f.name} onInput={(e) => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label>
       <div class="grid2">
         <label class="field"><span>{t("Weight type")}</span>
-          <select class="input" value={f.loadKind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value as LoadKind; setF({ ...f, loadKind: k, startLoad: ladderFor(k, eq)[0]!.value, gear: undefined }); }}>
+          <select class="input" value={f.loadKind} onChange={(e) => { const k = (e.target as HTMLSelectElement).value as LoadKind; setF({ ...f, loadKind: k, startLoad: ladderFor({ id: exercise?.id ?? "", loadKind: k }, eq)[0]!.value, gear: undefined }); }}>
             {KINDS.map(([k, n]) => <option value={k} key={k}>{t(n)}</option>)}
           </select>
         </label>
@@ -733,6 +735,52 @@ function StepperRow({ name, unit, value, onDown, onUp }: { name: string; unit: s
   );
 }
 
+/** Each leg machine's two rows in Setup. Whole phrases, so the Chinese can order the words its own way. */
+const MACHINE_ROWS: Record<LegMachine, () => [string, string]> = {
+  legpress: () => [t("Leg press up to"), t("Leg press steps")],
+  legext: () => [t("Leg extension up to"), t("Leg extension steps")],
+  legcurl: () => [t("Leg curl up to"), t("Leg curl steps")],
+};
+const BAR_STEPS = [2.5, 5, 10];
+
+/** The barbell's rows, and two for each leg machine, for the ones this place has. */
+function LiftWeights({ engine, place, update }: { engine: Engine; place: Place; update: (patch: Parameters<Engine["updateEquipment"]>[0]) => void }) {
+  const eq = engine.equipment(place);
+  const have = engine.gearAt(place);
+  const bb = barbellOf(eq);
+  const stepAt = BAR_STEPS.indexOf(bb.step);
+  const barbell = (patch: Partial<typeof bb>) => update({ barbell: { ...bb, ...patch } });
+  const machines = LEG_MACHINES.filter((m) => have.includes(m));
+  return (
+    <>
+      {have.includes("barbell") && (
+        <div class="stack wgroup">
+          <span class="label">{t("Barbell")}</span>
+          <StepperRow name={t("Bar weight")} unit={t("lb")} value={bb.bar} onDown={() => barbell({ bar: Math.max(15, bb.bar - 5) })} onUp={() => barbell({ bar: bb.bar + 5, max: Math.max(bb.max, bb.bar + 5) })} />
+          <StepperRow name={t("Barbell up to")} unit={t("lb")} value={bb.max} onDown={() => barbell({ max: Math.max(bb.bar, bb.max - 10) })} onUp={() => barbell({ max: bb.max + 10 })} />
+          <StepperRow name={t("Barbell steps")} unit={t("lb")} value={bb.step} onDown={() => barbell({ step: BAR_STEPS[Math.max(0, stepAt - 1)]! })} onUp={() => barbell({ step: BAR_STEPS[Math.min(BAR_STEPS.length - 1, stepAt + 1)]! })} />
+        </div>
+      )}
+      {machines.length > 0 && (
+        <div class="stack wgroup">
+          <span class="label">{t("Leg machines")}</span>
+          {machines.map((m) => {
+            const r = machineOf(eq, m);
+            const [upTo, steps] = MACHINE_ROWS[m]();
+            const set = (patch: Partial<typeof r>) => update({ machines: { [m]: { ...r, ...patch } } });
+            return (
+              <Fragment key={m}>
+                <StepperRow name={upTo} unit={t("lb")} value={r.max} onDown={() => set({ max: Math.max(r.step, r.max - 10) })} onUp={() => set({ max: r.max + 10 })} />
+                <StepperRow name={steps} unit={t("lb")} value={r.step} onDown={() => set({ step: Math.max(2.5, r.step - 2.5) })} onUp={() => set({ step: Math.min(r.max, r.step + 2.5) })} />
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** The weights at one place. Home loads plates on the cable and has the vest; the gym has a cable stack. */
 function WeightsCard({ engine, run, place }: { engine: Engine; run: Run; place: Place }) {
   const eq = engine.equipment(place);
@@ -755,7 +803,8 @@ function WeightsCard({ engine, run, place }: { engine: Engine; run: Run; place: 
           <p class="muted fig">{t("Cable plates: {p} lb · Bands: {b}", { p: eq.cablePlates.map((p) => `${p.count} × ${p.weight}`).join(", "), b: eq.bands.map((b) => bandName(b.name)).join(", ") })}</p>
         </>
       )}
-      <p class="muted">{t("Cable and dumbbell targets are kept separately for home and the gym.")}</p>
+      <LiftWeights engine={engine} place={place} update={update} />
+      <p class="muted">{t("Cable, dumbbell, barbell and machine targets are kept separately for home and the gym.")}</p>
     </div>
   );
 }

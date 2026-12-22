@@ -36,6 +36,9 @@ h1, h2, h3, p { margin: 0; }
 .row.between { justify-content: space-between; }
 .stack { display: grid; gap: 8px; }
 .card > .label + .stack { margin-top: 8px; }
+/* barbell and leg machine rows, set off from the weights above */
+.big .with-bar { display: block; margin-top: 4px; font: 400 13px/1.4 Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; color: var(--t3); letter-spacing: 0; }
+.wgroup { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
 .wrap { flex-wrap: wrap; }
 
 .btn { appearance: none; border: 1px solid var(--line2); background: var(--raised); border-radius: 12px; min-height: 44px; padding: 0 16px; font-weight: 500; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 140ms var(--ease), background-color 140ms; }
@@ -249,6 +252,14 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .move .band { stroke: var(--acc); stroke-width: 3; stroke-linecap: round; }
 .move .db rect, .move .db circle { fill: var(--t3); }
 .move .db .hub { fill: var(--card); }
+.move .bb .plate { fill: color-mix(in srgb, var(--t3) 35%, var(--card)); stroke: var(--t3); stroke-width: 2; }
+.move .bb .rim { fill: none; stroke: var(--t3); stroke-opacity: .5; }
+.move .bb .hub { fill: var(--t1); stroke: var(--card); stroke-width: 1.5; }
+.move .sled .face { stroke: var(--t3); stroke-width: 6; stroke-linecap: round; }
+.move .sled .strut { stroke: var(--t3); stroke-width: 3; }
+.move .roller line { stroke: var(--t3); stroke-width: 2.5; }
+.move .roller .pivot { fill: var(--card); stroke: var(--t3); stroke-width: 1.5; }
+.move .roller .pad { fill: var(--t3); stroke: var(--card); stroke-width: 1.5; }
 .move .grip { fill: var(--t3); stroke: var(--card); stroke-width: 1.5; }
 .move .edge { stroke: var(--card); stroke-linecap: round; }
 .move .ghost .seg, .move .ghost .head, .move .ghost .vest { opacity: .25; }

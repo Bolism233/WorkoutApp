@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Engine, ExerciseView, Summary, WorkoutView } from "../engine/engine";
-import { ladderFor, platesFor, stepDown, stepUp } from "../engine/ladder";
+import { ladderFor, platesFor, platesPerSide, stepDown, stepUp } from "../engine/ladder";
 import type { SetLog } from "../engine/types";
 import { MOVES, MoveFigure, warmupMove } from "./figure";
 import { PlaceSwitch } from "./gear";
@@ -51,7 +51,7 @@ function pendingRamp(e: ExerciseView) {
   return e.rampUp.filter((r) => !e.logged.some((s) => s.warmup && s.load === r.load));
 }
 
-/** How to set up for an exercise, in words: plates, band, or vest bars. */
+/** How to set up for an exercise, in words: plates, band, vest bars or machine weight. */
 function setupHint(e: ExerciseView, eng: Engine, load: number): string {
   const eq = eng.equipment();
   switch (e.exercise.loadKind) {
@@ -60,6 +60,12 @@ function setupHint(e: ExerciseView, eng: Engine, load: number): string {
       const p = platesFor(load, eq);
       return p ? t("Load {p}", { p: p.join(" + ") }) : t("Load {n} lb", { n: load });
     }
+    case "barbell": {
+      const p = platesPerSide(load, eq);
+      return !p ? t("Load {n} lb", { n: load }) : p.length ? t("Load {p} on each side", { p: p.join(" + ") }) : t("Empty bar");
+    }
+    case "machine":
+      return t("Set the machine to {n} lb", { n: load });
     case "band":
       return t("{band} band", { band: bandName(eq.bands[load]?.name ?? "Band") });
     case "vest":
@@ -339,8 +345,9 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
   const ramp = rampSkipped ? [] : pendingRamp(view);
   const inRamp = ramp.length > 0;
   const plan = inRamp ? { load: ramp[0]!.load, amount: ramp[0]!.amount } : { load: done.at(-1)?.load ?? tg.load, amount: tg.amount };
-  const ladder = useMemo(() => ladderFor(ex.loadKind, eq), [ex.loadKind, eq]);
+  const ladder = useMemo(() => ladderFor(ex, eq), [ex, eq]);
   const [load, setLoad] = useState(plan.load);
+  const sides = ex.loadKind === "barbell" ? platesPerSide(load, eq) : null;
   const [amount, setAmount] = useState(plan.amount);
   const [adjust, setAdjust] = useState(false);
   const [more, setMore] = useState<null | "menu" | "swap" | "howto">(null);
@@ -395,6 +402,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
           </div>
           {tg.movedUp && done.length === 0 && !inRamp && <div class="up">{t("Up a step since last time")}</div>}
           {ex.loadKind === "cable" && !eq.cableStack && <div class="muted fig" style={{ marginTop: "4px" }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
+          {sides && <div class="muted fig" style={{ marginTop: "4px" }}>{sides.length ? t("{p} each side", { p: sides.join(" + ") }) : t("Empty bar")}</div>}
         </div>
         {MOVES[ex.id] && (
           <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`${t("How to")} · ${exName(ex)}`}>

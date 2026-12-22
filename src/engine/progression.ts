@@ -46,7 +46,7 @@ export function lastTime(ex: Exercise, eq: Equipment, history: Workout[]): LastT
 }
 
 export function labelFor(ex: Exercise, eq: Equipment, load: LoadValue): string {
-  const ladder = ladderFor(ex.loadKind, eq);
+  const ladder = ladderFor(ex, eq);
   const step = ladder.find((s) => s.value === load);
   if (ex.loadKind === "band") {
     const b = eq.bands[load];
@@ -75,7 +75,7 @@ function topHint(ex: Exercise): string {
 
 /** Double progression: stay at a load until every working set reaches the top of the range, then step up. */
 export function targetFor(ex: Exercise, eq: Equipment, history: Workout[]): Target {
-  const ladder = ladderFor(ex.loadKind, eq);
+  const ladder = ladderFor(ex, eq);
   const inc = increment(ex);
   const last = lastTime(ex, eq, history);
   if (!last) {
@@ -98,9 +98,10 @@ export function targetFor(ex: Exercise, eq: Equipment, history: Workout[]): Targ
 
 /** Warm-up sets before the first heavy exercise: about 50% × 8 and 75% × 4, rounded down onto the ladder. */
 export function rampUpFor(ex: Exercise, eq: Equipment, target: Target): { load: LoadValue; loadLabel: string; amount: number }[] {
-  const ladder = ladderFor(ex.loadKind, eq);
+  const ladder = ladderFor(ex, eq);
   if (ladder.length < 2) return [];
-  const byValue = ex.loadKind === "cable" || ex.loadKind === "dumbbell";
+  // loads in lb ramp by share of the weight; band levels and vest bars by share of the steps
+  const byValue = ex.loadKind !== "band" && ex.loadKind !== "vest" && ex.loadKind !== "bodyweight";
   const idx = stepIndex(ladder, target.load);
   const pick = (pct: number) => (byValue ? roundDown(ladder, target.load * pct) : ladder[Math.floor(idx * pct)]!);
   const out: { load: LoadValue; loadLabel: string; amount: number }[] = [];

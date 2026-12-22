@@ -20,7 +20,7 @@ describe("places and what they have", () => {
     expect(engine.place()).toBe("home");
     expect(engine.gearAt()).toEqual(["cable", "bench", "dumbbell", "band", "vest", "bar"]);
     expect(engine.gearAt("home")).toEqual(engine.gearAt());
-    expect(engine.gearAt("gym")).toEqual(["cable", "row", "bench", "dumbbell", "bar"]);
+    expect(engine.gearAt("gym")).toEqual(["cable", "row", "bench", "dumbbell", "bar", "barbell", "rack", "legpress", "legext", "legcurl"]);
   });
 
   test("switching place and toggling equipment are remembered, each place on its own", () => {
@@ -30,10 +30,10 @@ describe("places and what they have", () => {
     engine.toggleGear("gym", "cable");
     const again = reopen();
     expect(again.place()).toBe("gym");
-    expect(again.gearAt()).toEqual(["row", "bench", "dumbbell", "band", "bar"]);
+    expect(again.gearAt()).toEqual(["row", "bench", "dumbbell", "band", "bar", "barbell", "rack", "legpress", "legext", "legcurl"]);
     expect(mem.saved()!.settings.gear).not.toHaveProperty("home");
     again.toggleGear("gym", "cable");
-    expect(again.gearAt()).toEqual(["cable", "row", "bench", "dumbbell", "band", "bar"]);
+    expect(again.gearAt()).toEqual(["cable", "row", "bench", "dumbbell", "band", "bar", "barbell", "rack", "legpress", "legext", "legcurl"]);
   });
 
   test("opening older data writes no place or equipment into the settings", () => {
@@ -62,9 +62,13 @@ describe("the pick list", () => {
     expect([...ready, ...short].sort()).toEqual([...choices].sort());
   });
 
-  test("every starter and built-in exercise can be done at home as it comes, except the machine row", () => {
+  test("every starter and built-in exercise can be done at home as it comes, except the machine row, barbell lifts and leg machines", () => {
     const { engine } = setup();
-    expect(engine.pickList().filter((x) => !x.ready).map((x) => x.exercise.id)).toEqual(["machine-row"]);
+    expect(engine.pickList().filter((x) => !x.ready).map((x) => x.exercise.id)).toEqual([
+      "machine-row",
+      "barbell-bench-press", "barbell-squat", "barbell-deadlift", "barbell-row", "barbell-ohp",
+      "leg-press", "leg-extension", "leg-curl", "leg-press-calf-raise",
+    ]);
   });
 
   test("any one is enough for the cable row; the vest step-up needs both", () => {

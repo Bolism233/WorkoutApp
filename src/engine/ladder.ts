@@ -1,4 +1,14 @@
-import type { Equipment, LoadKind, LoadValue } from "./types";
+import { gearOf } from "./gear";
+import { LEG_MACHINES, type Equipment, type Exercise, type LegMachine, type LoadKind, type LoadValue } from "./types";
+
+export const DEFAULT_BARBELL: NonNullable<Equipment["barbell"]> = { bar: 45, max: 405, step: 5 };
+export const DEFAULT_MACHINES: Required<NonNullable<Equipment["machines"]>> = {
+  legpress: { max: 500, step: 10 },
+  legext: { max: 200, step: 10 },
+  legcurl: { max: 200, step: 10 },
+};
+/** A machine exercise that names no leg machine. */
+const OTHER_MACHINE = { max: 200, step: 10 };
 
 export interface LadderStep {
   value: LoadValue;
@@ -30,8 +40,49 @@ export function platesFor(lb: number, eq: Equipment): number[] | null {
   return eq.cableStack ? null : (cableCombos(eq).get(lb) ?? null);
 }
 
-export function ladderFor(kind: LoadKind, eq: Equipment): LadderStep[] {
+export const barbellOf = (eq: Equipment) => eq.barbell ?? DEFAULT_BARBELL;
+export const machineOf = (eq: Equipment, machine: LegMachine) => eq.machines?.[machine] ?? DEFAULT_MACHINES[machine];
+
+/** The plates for each side of the bar, heaviest first: [] is the empty bar, null a load that can't be made. */
+export function platesPerSide(lb: number, eq: Equipment): number[] | null {
+  const { bar, step } = barbellOf(eq);
+  // 1.25 lb plates come into it only when the barbell steps need them
+  const plates = step % 5 ? [45, 25, 10, 5, 2.5, 1.25] : [45, 25, 10, 5, 2.5];
+  let left = (lb - bar) / 2;
+  if (left < 0) return null;
+  const out: number[] = [];
+  for (const p of plates) {
+    // the slack covers sums such as 2.5 and 1.25 not landing exactly
+    for (; left > p - 1e-6; left -= p) out.push(p);
+  }
+  return left < 1e-6 ? out : null;
+}
+
+/** from, from + step, … up to max. Never empty. */
+function evenSteps(from: number, step: number, max: number): LadderStep[] {
+  const out: LadderStep[] = [];
+  for (let i = 0; step > 0; i++) {
+    const v = Math.round((from + i * step) * 100) / 100;
+    if (v > max) break;
+    out.push({ value: v, label: `${v} lb` });
+  }
+  return out.length ? out : [{ value: from, label: `${from} lb` }];
+}
+
+/** Which loads there are. A machine's range depends on the exercise, so pass the exercise where there is one. */
+export function ladderFor(what: LoadKind | Pick<Exercise, "id" | "loadKind" | "gear">, eq: Equipment): LadderStep[] {
+  const kind = typeof what === "string" ? what : what.loadKind;
   switch (kind) {
+    case "barbell": {
+      const { bar, step, max } = barbellOf(eq);
+      return evenSteps(bar, step, max);
+    }
+    case "machine": {
+      const items: string[] = typeof what === "string" ? [] : gearOf(what).items;
+      const machine = items.find((g): g is LegMachine => (LEG_MACHINES as readonly string[]).includes(g));
+      const { step, max } = machine ? machineOf(eq, machine) : OTHER_MACHINE;
+      return evenSteps(step, step, max);
+    }
     case "cable":
       if (eq.cableStack) {
         const out: LadderStep[] = [];
