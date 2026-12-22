@@ -394,7 +394,7 @@ function ExerciseFocus({ engine, run, current: view, rampSkipped, onSkipRamp, on
             {inRamp ? <>{t("Light set · ")}<b class="fig">{amount}{unit || ` ${t("reps")}`}</b>{t(" to warm up")}</> : <>{t("Target")} <b class="fig">{tg.sets} × {tg.amount}{unit}</b> · {t("range")} {ex.min}–{ex.max}{unit}</>}
           </div>
           {tg.movedUp && done.length === 0 && !inRamp && <div class="up">{t("Up a step since last time")}</div>}
-          {ex.loadKind === "cable" && !eq.cableStack && <div class="muted fig" style={{ marginTop: 4 }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
+          {ex.loadKind === "cable" && !eq.cableStack && <div class="muted fig" style={{ marginTop: "4px" }}>{t("Load")} {(platesFor(load, eq) ?? []).join(" + ")}</div>}
         </div>
         {MOVES[ex.id] && (
           <button class="fig-btn" onClick={() => setMore("howto")} aria-label={`${t("How to")} · ${exName(ex)}`}>
@@ -517,7 +517,7 @@ function RestScreen({ rest, next, onUndo }: { rest: RestState; next: { title: st
           <b class="fig">{over ? t("Go") : `${Math.floor(rest.left / 60)}:${String(rest.left % 60).padStart(2, "0")}`}</b>
         </div>
       </div>
-      <div class="row" style={{ justifyContent: "center", gap: 8 }}>
+      <div class="row" style={{ justifyContent: "center" }}>
         {!over && <button class="btn fig" onClick={() => rest.nudge(-15)}>−15</button>}
         {!over && <button class="btn fig" onClick={() => rest.nudge(15)}>+15</button>}
         <button class={`btn ${over ? "primary" : ""}`} onClick={rest.skip}>{over ? t("Start set") : t("Skip rest")}</button>
@@ -560,12 +560,12 @@ export function SummaryScreen({ s, onDone }: { s: Summary; onDone: () => void })
       <div class="card" ref={a}>
         <p class="sub">{nameText(s.routineName)}</p>
         <div class="sum">
-          <div><div class="big" style={{ fontSize: 48 }}>{s.workingSets}</div><span class="label">{t("sets")}</span></div>
-          <div><div class="big" style={{ fontSize: 48 }}>{s.minutes}</div><span class="label">{t("minutes")}</span></div>
+          <div><div class="big">{s.workingSets}</div><span class="label">{t("sets")}</span></div>
+          <div><div class="big">{s.minutes}</div><span class="label">{t("minutes")}</span></div>
         </div>
       </div>
       <div class="card" ref={b}>
-        <h3 style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>{t("Moving up next time")}</h3>
+        <h3 style={{ fontSize: "15px", fontWeight: 500, marginBottom: "8px" }}>{t("Moving up next time")}</h3>
         {s.movedUp.length ? (
           <ul class="preview" style={{ margin: 0 }}>{s.movedUp.map((n) => <li key={n}><span class="up">↑</span>{nameText(n)}</li>)}</ul>
         ) : (

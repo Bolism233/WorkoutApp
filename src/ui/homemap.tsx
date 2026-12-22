@@ -91,7 +91,7 @@ export function NextMap({ next, onStart, onOther, beforeStart }: { next: Next; o
       </div>
       {beforeStart}
       <button class="btn primary big" onClick={onStart}>{t("Start workout")}</button>
-      <button class="btn ghost" style={{ width: "100%", marginTop: 4 }} onClick={onOther}>{t("Do a different routine")}</button>
+      <button class="btn ghost" style={{ width: "100%" }} onClick={onOther}>{t("Do a different routine")}</button>
     </div>
   );
 }

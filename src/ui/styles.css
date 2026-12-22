@@ -35,6 +35,7 @@ h1, h2, h3, p { margin: 0; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.between { justify-content: space-between; }
 .stack { display: grid; gap: 8px; }
+.card > .label + .stack { margin-top: 8px; }
 .wrap { flex-wrap: wrap; }
 
 .btn { appearance: none; border: 1px solid var(--line2); background: var(--raised); border-radius: 12px; min-height: 44px; padding: 0 16px; font-weight: 500; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 140ms var(--ease), background-color 140ms; }
@@ -103,6 +104,7 @@ h1, h2, h3, p { margin: 0; }
 .chip.done { border-style: solid; color: var(--t3); text-decoration: line-through; }
 
 .sets { display: grid; gap: 6px; margin-top: 12px; }
+.sets + .btn { margin-top: 8px; }
 .set { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--raised); min-height: 48px; }
 .set .n { color: var(--t3); font-size: 13px; }
 .set .v { font-family: var(--fig); font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 500; }
@@ -225,6 +227,7 @@ textarea.input { min-height: 120px; line-height: 1.5; }
 .blk-ctl .btn { min-height: 36px; padding: 0 10px; font-size: 13px; color: var(--t3); background: transparent; border-color: transparent; }
 .page.resting { padding-bottom: calc(176px + var(--safe-b)); }
 .sum { display: flex; gap: 40px; margin-top: 12px; }
+.sum .big { font-size: 48px; }
 
 /* how-to: movement figure and muscle map */
 .howto-btn { appearance: none; border: 1px solid var(--line2); background: transparent; color: var(--t2); border-radius: 8px; min-height: 32px; padding: 0 10px; font-size: 13px; cursor: pointer; transition: transform 120ms var(--ease); white-space: nowrap; }
