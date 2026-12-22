@@ -37,7 +37,7 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
         <div class="card resume">
           <span class="label">{t("In progress")}</span>
           <div class="next"><h2>{nameText(h.inProgress.routineName)}</h2></div>
-          <p class="sub" style={{ marginBottom: 16 }}>{t("{n} sets logged so far", { n: h.inProgress.setsLogged })}</p>
+          <p class="sub" style={{ marginBottom: "16px" }}>{t("{n} sets logged so far", { n: h.inProgress.setsLogged })}</p>
           {placeSwitch}
           <button class="btn primary big" onClick={() => go("workout")}>{t("Resume workout")}</button>
         </div>
@@ -51,7 +51,7 @@ export function Home({ engine, run, go }: { engine: Engine; run: Run; go: (h: st
       {recent.length > 0 && (
         <div class="card">
           <span class="label">{t("Recent")}</span>
-          <div class="stack" style={{ marginTop: 8 }}>
+          <div class="stack">
             {recent.map((r) => (
               <div class="hist" key={r.id}>
                 <span>{nameText(r.routineName)}</span>
@@ -95,7 +95,7 @@ export function History({ engine, run }: { engine: Engine; run: Run }) {
       {tracked.length > 0 && (
         <div class="card">
           <span class="label">{t("Progress by exercise")}</span>
-          <div class="stack" style={{ marginTop: 8 }}>
+          <div class="stack">
             {tracked.map((e) => (
               <button class="pick" key={e.id} onClick={() => setChartFor(e.id)}>
                 {exName(e)}<small class="fig">{loadLabel(engine.progress(e.id).at(-1)?.loadLabel ?? "")}</small>
@@ -152,7 +152,7 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
         return (
           <div class="card" key={exId}>
             <div class="row between">
-              <h3 style={{ fontSize: 16, fontWeight: 500 }}>{exName(ex)}</h3>
+              <h3 style={{ fontSize: "16px", fontWeight: 500 }}>{exName(ex)}</h3>
               <button class="btn ghost sm" onClick={() => onChart(exId)}><Icon name="chart" /> {t("Progress")}</button>
             </div>
             <div class="sets">
@@ -164,12 +164,12 @@ function WorkoutDetail({ engine, run, id, onBack, onChart }: { engine: Engine; r
                 </button>
               ))}
             </div>
-            <button class="btn sm" style={{ marginTop: 8 }} onClick={() => setAdding(exId)}><Icon name="plus" /> {t("Add set")}</button>
+            <button class="btn sm" onClick={() => setAdding(exId)}><Icon name="plus" /> {t("Add set")}</button>
           </div>
         );
       })}
       <button class="btn" onClick={() => setPickExercise(true)}><Icon name="plus" /> {t("Add exercise")}</button>
-      <button class="btn ghost danger" style={{ marginTop: 16 }} onClick={() => setConfirmDelete(true)}>{t("Delete workout")}</button>
+      <button class="btn ghost danger" style={{ marginTop: "16px" }} onClick={() => setConfirmDelete(true)}>{t("Delete workout")}</button>
       {edit && <EditSet engine={engine} run={run} set={edit} place={place} onClose={() => setEdit(null)} />}
       {adding && <AddSetSheet engine={engine} run={run} workoutId={id} exerciseId={adding} onClose={() => setAdding(null)} />}
       {pickExercise && (
@@ -371,7 +371,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
       </div>
       <div class="card">
         <span class="label">{t("Every workout")}</span>
-        <div class="stack" style={{ marginTop: 8 }}>
+        <div class="stack">
           {[...pts].reverse().map((p, i) => (
             <div class="hist" key={i}><span class="fig">{setText(ex, eq, p.load, p.best)}</span><span class="d fig">{dateLabel(p.at)}</span></div>
           ))}
@@ -698,7 +698,7 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
           <textarea class="input" readOnly value={text} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />
         </>
       )}
-      <span class="label" style={{ marginTop: 8 }}>{t("Restore from backup")}</span>
+      <span class="label" style={{ marginTop: "8px" }}>{t("Restore from backup")}</span>
       <textarea class="input" value={pasted} placeholder={t("Paste your backup here")} onInput={(e) => { setPasted((e.target as HTMLTextAreaElement).value); setError(""); }} />
       {error && <p class="sub" role="alert" style={{ color: "var(--bad)" }}>{error}</p>}
       {done && <p class="sub" role="status">{t("Backup restored")}</p>}
@@ -803,8 +803,8 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
           </label>
         ))}
         <div class="row between">
-          <label class="row" style={{ gap: 12 }}>
-            <input type="color" value={shownAccent} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} style={{ width: 44, height: 44, border: 0, background: "none", padding: 0 }} />
+          <label class="row" style={{ gap: "12px" }}>
+            <input type="color" value={shownAccent} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} style={{ width: "44px", height: "44px", border: 0, background: "none", padding: 0 }} />
             <span>{t("Accent color")}</span>
           </label>
           {s.accent && <button class="btn sm" onClick={() => set({ accent: null })}>{t("Use preset")}</button>}
