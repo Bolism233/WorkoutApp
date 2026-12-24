@@ -24,10 +24,31 @@ The app is built and in daily use. Everything below is the current state.
 - **Never install anything on C:** (low space). Tools, caches and node_modules stay on S:.
 - Commit locally after each change.
 - **Release without asking (decided 2026-12-17):** when a change is done, `npm run check` passes and it looks right in a browser check, push it, open a pull request, merge it into `main`, and publish it to the live app, all without asking. Then tell the user it is live and to refresh. Anything that fails the check, or looks wrong, is fixed first or reported, not released.
-- The code is on GitHub (private): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused); they ship Node 22, so install Node 26 with nvm outside the repo (e.g. `/opt/nvm`). For a headless-browser check there, use Playwright with `executablePath: '/opt/pw-browsers/chromium'`.
+- The code is on GitHub (**public**: anyone can read the code and the `.scratch/` tickets, but not the workout data, which lives in the artifact's database): https://github.com/Bolism233/WorkoutApp, branch `main`. The user also edits from the phone with Claude Code on the web, so on this PC run `git pull` before starting work. Cloud sessions are Linux with none of `.tools/`: they need Node 26 or newer for `npm ci` and `npm run check` (older Node is refused); they ship Node 22, so install Node 26 with nvm outside the repo (e.g. `/opt/nvm`). For a headless-browser check there, use Playwright with `executablePath: '/opt/pw-browsers/chromium'`.
+- **After finishing a change, give the user a concrete "how to test this" checklist** for the phone: which screen, what to tap, what should happen. Not "let me know if it works". Put the same list in the pull request. If there's nothing to check by hand (a docs change, say), say so instead.
+- **Ask before a big redesign or anything hard to undo**: changing how a whole screen or the workout flow works, changing how stored data or backups are shaped, or dropping a feature. This doesn't change the release rule above: a finished change inside an agreed design is still released without asking.
+- **Code and docs go in the same commit and pull request**: this file's "Start here" notes, the spec and ticket files in `.scratch/`. If something written down turns out to be wrong, fix it in the same commit as the code.
 - Implementation goes to Sonnet 5.5 subagents (Agent tool, `model: sonnet`), once the implementation details are settled. Settle the details first, then hand over a precise brief.
 - Explain in plain, non-technical terms, with no jargon or unexplained acronyms.
 - Short replies: answer or result first, then only what the user needs to act on it. Open with the substance and end when it's said. Keep full, plain sentences: clipped "caveman" English would break the rule above.
+
+## Non-negotiable rules
+
+1. **The user's workout data lives in the artifact's database and in backups.** Never break stored data: stored keys stay in English, a changed shape converts what is stored, and restore keeps accepting every older backup format (WKBK1 and raw JSON as well as WKBK2).
+2. **`src/engine/` is pure logic behind `createEngine(store, clock)`.** It imports nothing from `src/ui/` or Preact. Test behaviour through the engine, not its internals.
+3. **UI text is English wrapped in `t("...")`, with the Chinese in the `ZH` table in `i18n.ts`.** Anything the user typed shows as typed.
+4. **Pounds only.**
+5. **The build is one self-contained `dist/index.html`** (inline JavaScript and CSS, nothing loaded from outside). The artifact sandbox blocks iframes and outside embeds.
+6. **`npm run check` passes before every commit** (the pre-commit hook runs it; fix the failure rather than skipping the hook). GitHub runs the same check on every pull request (`.github/workflows/check.yml`): a red check means don't merge or publish.
+7. **Before publishing, check with `get_artifact`** that the live version is still the one last published, and pass `shared_live: "public"`.
+8. **Read the design skills before UI work** (`design-skills/README.md`).
+
+## Gotchas that cost an hour each
+
+- Node 26 or newer is required, and npm refuses older ones (`engine-strict`). Windows has Node 18 first on PATH; cloud sessions ship Node 22. See Toolchain and the GitHub rule above.
+- The Claude Android app cuts off long copied text, which is why backups use the compressed WKBK2 format. A cut-off paste reports "Only X of Y characters".
+- The artifact sandbox blocks iframes, so how-to videos can't be embedded (they stay a YouTube search).
+- Without the artifact (opening `dist/index.html` straight from disk) data saves to localStorage only, so a sync bug may not show there.
 
 ## Toolchain
 
@@ -60,3 +81,8 @@ Single-context. The glossary lives in `.scratch/workout-app-v1/spec.md` (Glossar
 - Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copied into `.claude/skills/` (done 2026-12-02).
 - TDD references: `docs/agents/skills/tdd`.
 - Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; they're installed as plugins. `retro` and `writing-for-agents` (which retro uses) are in `.claude/skills/` (added 2026-12-02); type `/retro` to run it.
+
+## Git
+
+- Commit messages: a short summary (72 characters or fewer) saying what changed for the user, in the style of the log: `Arm workout presets`, `Barbell lifts and leg machines`, `Shrink backups: WKBK2 compressed format`. A body, if any, says why.
+- Branches for pull requests: `feat/…`, `fix/…` or `docs/…` with a short description (a Claude session's own branch name is fine too). Pull requests follow `.github/pull_request_template.md` and are **squash merged** (one pull request = one commit on `main`); GitHub deletes the branch after merging. Start the next change on a fresh branch from the latest `main`.
