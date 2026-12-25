@@ -28,6 +28,8 @@
 
 - Checked every stretch against written guides (2026-12-25, the user asked) and adjusted nine: lying chest opener (roller from tailbone to head, the arm lowered out to the side is visible), standing hamstring (box at knee height, standing leg nearly straight, flat-back hinge), wrist extensor (the other hand presses the back of the hand down), figure four (crossed near leg, hands behind the far thigh), cobra (smooth arch, elbows by the ribs, hips down), hand clasp (arms lift only 30–40°), cross-body shoulder, lying twist and chin to chest. The user likes the light/dark treatment (far-side limbs darker), now also used to tell left from right in cross-body shoulder (helping arm), lying twist (bottom leg) and wrist extensor (helping hand).
 
+- Chin to chest (2026-12-25, phone check): the seat looked broken off the thighs because the hips floated above a box that the thighs sank into. The box is lower and the shorts round over the seat, so he sits on it.
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
