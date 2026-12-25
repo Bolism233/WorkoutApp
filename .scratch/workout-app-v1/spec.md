@@ -30,6 +30,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Warm-up checklist**: a short, unlogged general warm-up shown at the start of a workout, specific to the routine.
 - **Theme preset**: a named set of 4 color roles (background neutral, raised surface, text, accent) plus a muted "target hit" green.
 - **Gear**: a piece of equipment a place can have: cable, row machine, bench, dumbbells, bands, vest, pull-up bar, barbell, rack, leg press, leg extension, leg curl. A sturdy box or step counts as a bench. An exercise needs all of its gear, or any one of it.
+- **Stretch plan**: three or four stretches for one body area (or the full-body set), each held for the chosen time (20–60 s, 30 by default), on each side where it has sides, with a 5 s get ready before each hold. Not logged.
 - **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one. Every workout records where it was done (none recorded means Home). Cable and machine targets count only workouts at the same place; dumbbell and barbell targets too, carrying on from the other place when there are none here; bands, vest and bodyweight count every workout.
 
 ## User Stories
@@ -99,6 +100,11 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 50. As the lifter, I want Claude to be able to read my logged data in a future chat, so that a later version can propose and adjust plans from my real history.
 51. As the lifter, I want the app to keep working when it can't reach the online database, and sync once it can, so that the gym never depends on the network.
 
+### Stretching
+52. As the lifter, I want a Stretch tab where I pick the area that feels tight, on the body diagram or from a list, so that I get stretches for that area without searching.
+53. As the lifter, I want each area's plan run as a guided timer, a countdown for each side with a buzz to switch or move on, so that I can stretch without watching a clock.
+54. As the lifter, I want a full-body plan for after a workout, so that I can cool down in one go.
+
 ## Implementation Decisions
 
 ### Architecture
@@ -128,6 +134,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Summary:** after finishing.
 - **History:** a list of past workouts → workout detail with editable sets; a per-exercise progress chart.
 - **Routines:** rotation order, a routine editor (exercises, supersets, per-exercise settings), and the exercise library.
+- **Stretch:** pick an area (body diagram or list, plus Full body) → its plan (stretches, tips, demo links, hold length) → the guided timer. Nothing is saved to History. See ticket 25.
 - **Settings:** theme preset + accent, warm-up toggles, rest defaults, equipment profile.
 
 ## Testing Decisions
