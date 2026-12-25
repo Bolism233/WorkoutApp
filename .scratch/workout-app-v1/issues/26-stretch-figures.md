@@ -18,6 +18,8 @@
 - Settled while building: in the timer the tips sit below the controls so heading, figure, ring and buttons fit on one screen at 360 × 780; figure and ring sizes follow the screen height. Figures animate only while on screen. Views: most are side views; look-down-neck, cross-body-shoulder, standing-side-bend and butterfly are front views; thread-the-needle is seen from the head end; side-reach child's pose and lying twist are seen from above on a mat; sleeper lies on his side facing the viewer. Lying chest opener was redrawn from the side (lying on a roller) because from above it looked like standing.
 - Weaker ones the user may want changed after the phone check: thread-the-needle (crowded at full stretch), side-reach child's pose and lying twist (from above), the two wrist stretches (hands small at full-body size).
 
+- Redrawn after the user's phone check (2026-12-25: "understandable, but they look unreasonable"), so a real body could move that way: standing side bend (the spine now curves and the shirt stays joined to level shorts; the lower hand slides down the thigh), chin to chest (head nods about the neck, elbows beside the face), sleeper, thread the needle, side-reach child's pose, lying twist (lying, bare feet, knees fall to one side) and seated forward fold (long back, head in line).
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
