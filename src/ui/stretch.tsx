@@ -30,6 +30,53 @@ const wake = createWakeLock();
 
 type View = { name: "areas" } | { name: "plan" | "timer" | "done"; areaId: string };
 
+type Label = { side: "left" | "right"; text: string; at: [number, number]; y: number; area: string };
+
+/** Anatomy-chart labels, in the body diagram's coordinates (centre line x = 100). `at` is the dot on the muscle. */
+const LABELS: Record<Side, Label[]> = {
+  front: [
+    { side: "right", text: "Neck", at: [105, 66], y: 58, area: "neck" },
+    { side: "left", text: "Shoulders", at: [54, 92], y: 90, area: "shoulders" },
+    { side: "right", text: "Chest", at: [118, 100], y: 104, area: "chest" },
+    { side: "left", text: "Arms", at: [50, 135], y: 140, area: "arms" },
+    { side: "right", text: "Core", at: [108, 160], y: 160, area: "lower-back" },
+    { side: "left", text: "Hips", at: [93, 222], y: 214, area: "hips" },
+    { side: "right", text: "Quads", at: [125, 245], y: 250, area: "quads" },
+    { side: "left", text: "Calves", at: [76, 330], y: 330, area: "calves" },
+  ],
+  back: [
+    { side: "right", text: "Neck", at: [108, 70], y: 58, area: "neck" },
+    { side: "left", text: "Shoulders", at: [52, 95], y: 90, area: "shoulders" },
+    { side: "right", text: "Upper back", at: [122, 100], y: 108, area: "upper-back" },
+    { side: "left", text: "Arms", at: [50, 135], y: 140, area: "arms" },
+    { side: "right", text: "Lower back", at: [105, 170], y: 168, area: "lower-back" },
+    { side: "left", text: "Glutes", at: [82, 212], y: 210, area: "hips" },
+    { side: "right", text: "Hamstrings", at: [125, 262], y: 262, area: "hamstrings" },
+    { side: "left", text: "Calves", at: [74, 322], y: 325, area: "calves" },
+  ],
+};
+
+/** A muscle group's name beside the body, with a leader line to it. Opens the area like the muscle does. */
+function MapLabel({ label, name, open }: { label: Label; name: string; open: () => void }) {
+  const { side, at: [x, y] } = label;
+  const left = side === "left";
+  return (
+    <g
+      class="st-lbl"
+      role="button"
+      tabIndex={0}
+      aria-label={name}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
+    >
+      <rect x={left ? -54 : 182} y={label.y - 12} width="72" height="24" />
+      <line x1={left ? 17 : 183} y1={label.y} x2={x} y2={y} />
+      <circle cx={x} cy={y} r="2.2" />
+      <text x={left ? 14 : 186} y={label.y} dy=".35em" text-anchor={left ? "end" : "start"}>{t(label.text)}</text>
+    </g>
+  );
+}
+
 /** Pick an area, look over its plan, then run it as a guided timer. */
 export function Stretch({ engine }: { engine: Engine }) {
   const [view, setView] = useState<View>({ name: "areas" });
@@ -79,7 +126,12 @@ function Areas({ engine, open }: { engine: Engine; open: (areaId: string) => voi
           label={side === "front" ? t("Front") : t("Back")}
           caption={false}
           onTap={(m) => open(engine.stretchAreaFor(m).id)}
-        />
+          pad={92}
+        >
+          {LABELS[side].map((l) => (
+            <MapLabel key={`${side}-${l.text}`} label={l} name={areaName(areas.find((a) => a.id === l.area)!)} open={() => open(l.area)} />
+          ))}
+        </Body>
         <div class="seg" role="group" aria-label={t("Body side")}>
           {(["front", "back"] as Side[]).map((s) => (
             <button key={s} type="button" class={`seg-opt ${side === s ? "on" : ""}`} aria-pressed={side === s} onClick={() => setSide(s)}>

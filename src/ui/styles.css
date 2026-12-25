@@ -404,7 +404,13 @@ button.preset:active { transform: scale(.98); }
 
 /* stretch: area picker, plan, guided timer */
 .st-map { display: grid; gap: 12px; }
-.st-map .mmap svg { max-width: 160px; }
+.st-map .mmap svg { max-width: 340px; }
+.st-lbl { cursor: pointer; }
+.st-lbl rect { fill: transparent; }
+.st-lbl text { fill: var(--t2); font-size: 12px; }
+.st-lbl line { stroke: var(--t3); stroke-width: 1; opacity: .7; pointer-events: none; }
+.st-lbl circle { fill: var(--t2); pointer-events: none; }
+.st-lbl:active text, .st-lbl:focus-visible text { fill: var(--t1); }
 .st-head { justify-content: flex-start; }
 .st-demo { justify-self: start; }
 .st-fig { border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 0; }

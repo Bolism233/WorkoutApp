@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import type { Muscle } from "../engine/types";
 import { muscleName, t } from "./i18n";
 
@@ -66,9 +67,13 @@ type BodyProps = {
   onTap?: (m: Muscle) => void;
   tappable?: (m: Muscle) => boolean;
   caption?: boolean;
+  /** extra viewBox units on each side, to make room around the body */
+  pad?: number;
+  /** drawn inside the svg on top of both halves, in the same coordinates */
+  children?: ComponentChildren;
 };
 
-function Half({ parts, cls, selected, onTap, tappable, mirror }: Omit<BodyProps, "label" | "caption"> & { mirror: boolean }) {
+function Half({ parts, cls, selected, onTap, tappable, mirror }: Omit<BodyProps, "label" | "caption" | "pad" | "children"> & { mirror: boolean }) {
   const hits = onTap ? parts.filter((p) => !tappable || tappable(p.m)) : [];
   return (
     <>
@@ -96,16 +101,17 @@ function Half({ parts, cls, selected, onTap, tappable, mirror }: Omit<BodyProps,
   );
 }
 
-export function Body({ parts, cls, label, selected, onTap, tappable, caption = true }: BodyProps) {
+export function Body({ parts, cls, label, selected, onTap, tappable, caption = true, pad = 0, children }: BodyProps) {
   const props = { parts, cls, selected, onTap, tappable };
   return (
     <figure class="mmap">
-      <svg viewBox="24 0 152 402" role={onTap ? "group" : "img"} aria-label={`${label} view`}>
+      <svg viewBox={`${24 - pad} 0 ${152 + 2 * pad} 402`} role={onTap ? "group" : "img"} aria-label={`${label} view`}>
         <ellipse class="sil" cx="100" cy="27" rx="16" ry="23" />
         <Half {...props} mirror={false} />
         <g transform="translate(200 0) scale(-1 1)">
           <Half {...props} mirror />
         </g>
+        {children}
       </svg>
       {caption && <figcaption>{label}</figcaption>}
     </figure>

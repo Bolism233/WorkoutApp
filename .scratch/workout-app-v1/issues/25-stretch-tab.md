@@ -101,6 +101,8 @@ Each body-map muscle belongs to exactly one area.
 
 All names, tips, area names and screen text have Chinese (stretch and area text in their own tables in `i18n.ts`; screen text in `ZH`).
 
+- Added later (2026-12-25, asked by the user): each muscle group on the body diagram is labelled like an anatomy chart (name beside the body, thin leader line, dot on the muscle), in English and Chinese, front and back. Tapping a label opens that area, like tapping the muscle.
+
 ## Acceptance criteria
 
 - [x] Stretch tab between Today and History; tab bar fits five tabs at 360 px, English and Chinese
