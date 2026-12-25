@@ -30,6 +30,8 @@
 
 - Chin to chest (2026-12-25, phone check): the seat looked broken off the thighs because the hips floated above a box that the thighs sank into. The box is lower and the shorts round over the seat, so he sits on it.
 
+- Figure four is now seen from above, lying across the frame on a mat (head to the left), because from the side the crossed knee points at the viewer and the "4" never shows (2026-12-25, still unclear on the phone). The crossed leg is on top in normal skin, the leg pulled to the chest is underneath in the darker shade. Top-down figures can set `lie` to be turned a quarter turn and framed by their mat.
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
