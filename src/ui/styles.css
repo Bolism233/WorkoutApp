@@ -456,3 +456,4 @@ button.preset:active { transform: scale(.98); }
 .move .feel.nape { stroke-width: 6; }
 .person .behind { filter: brightness(.82); }
 .person .palm { fill: #f0c4a8; }
+.person .lifted { filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, .75)); }
