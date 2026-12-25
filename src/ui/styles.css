@@ -419,15 +419,20 @@ button.preset:active { transform: scale(.98); }
 .move .hand.far { fill: var(--t3); opacity: .7; }
 .move .eye { fill: var(--card); }
 .move .mat { fill: color-mix(in srgb, var(--acc) 22%, var(--card)); }
-.person .skin { fill: #d8a487; }
-.person .ear { fill: #c38a6d; }
-.person .hair { fill: #6a4a35; }
+.person .skin, .person .skin path { fill: #dba486; }
+.person .ear { fill: #c98d6f; }
+.person .hair { fill: #6b4a33; }
 .person .tie { fill: var(--acc); }
 .person .eye { fill: #2b211d; }
+.person .brow { fill: none; stroke: #5a3d2b; stroke-width: 1; stroke-linecap: round; }
+.person .nose { fill: none; stroke: #b9795f; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; }
 .person .mouth { fill: none; stroke: #9c5f4c; stroke-width: 1; stroke-linecap: round; }
-.person .shirt { fill: #7092ad; }
-.person .legs { fill: #4a5563; }
-.person .shoe .upper, .person .shoe ellipse { fill: #e6e6e9; }
-.person .shoe .sole { fill: #9b9ba3; }
-.person .far { filter: brightness(.68); }
+.person .shirt, .person .shirt path { fill: #4f8cc9; }
+.person .collar { fill: none; stroke: #3d74ab; stroke-width: 1.4; }
+.person .shorts, .person .shorts path { fill: #3b424d; }
+.person .shade { fill: #000; fill-opacity: .14; }
+.person .shoe .upper path, .person .shoe .upper { fill: #ececef; }
+.person .shoe .sole path, .person .shoe .sole { fill: #8e8e96; }
+.person .sock { fill: #f6f6f8; }
+.person .far { filter: brightness(.66); }
 .person.ghost { opacity: .3; }
