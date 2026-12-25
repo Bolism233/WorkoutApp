@@ -146,6 +146,9 @@ const ZH: Record<string, string> = {
   "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
   // stretching
   Stretch: "拉伸", "Pick an area to loosen up.": "选一个想放松的部位。", "Full body": "全身",
+  // muscle group labels on the body diagram
+  Neck: "颈部", Shoulders: "肩部", Chest: "胸部", Arms: "手臂", Core: "核心", Hips: "髋部", Quads: "股四头肌",
+  Calves: "小腿", "Upper back": "上背部", "Lower back": "下背部", Glutes: "臀部", Hamstrings: "腘绳肌",
   "About {n} min": "约 {n} 分钟", "Hold each": "每个保持", "{n} s": "{n} 秒", "{n} s each side": "每侧 {n} 秒",
   Start: "开始", "Stretch {a} of {b}": "第 {a}/{b} 个拉伸", "Left side": "左侧", "Right side": "右侧",
   "Get ready": "准备", "Switch sides": "换另一侧", Pause: "暂停", Resume: "继续", End: "结束", Paused: "已暂停",
