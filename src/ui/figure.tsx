@@ -1662,7 +1662,7 @@ function chinToChest(): Move {
       reach: fore, upperReach: dist(sh, e) / (L.upper * fore), arm: ang(dirOf(sh, e), dirOf(e, h)), leg: to(154, G, 1), leg2: to(148, G, 1),
     };
   };
-  return { view: "side", box: [92, 36, 36], handsBehindHead: true, feel: [{ at: "neck" }], start: pose(-3, 0, [15, -3], [-6, -15], -68), end: pose(48, 24, [19, 5], [4, -17], -88) };
+  return { view: "side", box: [92, 36, 31], seat: true, handsBehindHead: true, feel: [{ at: "neck" }], start: pose(-3, 0, [15, -3], [-6, -15], -68), end: pose(48, 24, [19, 5], [4, -17], -88) };
 }
 
 /** Turn the face toward one armpit and look down, that hand drawing the back of the head along. */
