@@ -415,3 +415,7 @@ button.preset:active { transform: scale(.98); }
 .move .feel { stroke: var(--acc); stroke-width: 9; stroke-linecap: round; filter: blur(1.6px); }
 .move .feel.spot { fill: var(--acc); stroke: none; }
 .move .band.strap { stroke: var(--t1); stroke-width: 2; stroke-opacity: .8; }
+.move .hand { fill: var(--t2); }
+.move .hand.far { fill: var(--t3); opacity: .7; }
+.move .eye { fill: var(--card); }
+.move .mat { fill: color-mix(in srgb, var(--acc) 22%, var(--card)); }
