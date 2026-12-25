@@ -26,6 +26,8 @@
 
 - Thread the needle redrawn to a reference photo the user sent (2026-12-25): at full stretch the near arm is almost straight with the hand under the face, the far arm comes out from under the chest and lies palm up on the mat toward the knees, drawn in the darker far-side shade so left and right can be told apart. From now on, when unsure of a pose, look up the real form (or use the user's photo) before drawing.
 
+- Checked every stretch against written guides (2026-12-25, the user asked) and adjusted nine: lying chest opener (roller from tailbone to head, the arm lowered out to the side is visible), standing hamstring (box at knee height, standing leg nearly straight, flat-back hinge), wrist extensor (the other hand presses the back of the hand down), figure four (crossed near leg, hands behind the far thigh), cobra (smooth arch, elbows by the ribs, hips down), hand clasp (arms lift only 30–40°), cross-body shoulder, lying twist and chin to chest. The user likes the light/dark treatment (far-side limbs darker), now also used to tell left from right in cross-body shoulder (helping arm), lying twist (bottom leg) and wrist extensor (helping hand).
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
