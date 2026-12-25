@@ -52,7 +52,7 @@ const ZH: Record<string, string> = {
   "That isn't a backup from this app.": "这不是本应用的备份。", "This backup is missing some data.": "这个备份缺少部分数据。",
   "Finish the workout in progress first": "请先结束正在进行的训练",
   // navigation and home
-  Today: "今天", History: "记录", Routines: "训练计划", Setup: "设置", Workout: "训练",
+  "How the stretch looks": "拉伸动作示意", Today: "今天", History: "记录", Routines: "训练计划", Setup: "设置", Workout: "训练",
   "In progress": "进行中", "{n} sets logged so far": "已记录 {n} 组", "Resume workout": "继续训练",
   "Next in your rotation": "下一个训练", "Start workout": "开始训练", "Do a different routine": "换一个训练计划",
   Recent: "最近", "Choose a routine": "选择训练计划", "{n} exercises": "{n} 个动作",

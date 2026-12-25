@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { Engine } from "../engine/engine";
+import { STRETCH_FIGS, StretchFigure } from "./figure";
 import { DEFAULT_HOLD_SEC, HOLD_OPTIONS, type StretchStep } from "../engine/stretch";
 import { areaName, getLang, stretchCues, stretchName, t } from "./i18n";
 import { tick, useEnter } from "./motion";
@@ -122,6 +123,9 @@ function Plan({ engine, areaId, hold, setHold, minutes, back, start }: { engine:
       <Stepper label={t("Hold each")} value={t("{n} s", { n: hold })} onDown={() => step(-1)} onUp={() => step(1)} />
       {stretches.map((s) => (
         <div key={s.id} class="card stack">
+          {STRETCH_FIGS[s.id] && (
+            <div class="st-fig"><StretchFigure id={s.id} /></div>
+          )}
           <div>
             <div class="wu-name">{stretchName(s)}</div>
             <div class="muted">{t(s.sides ? "{n} s each side" : "{n} s", { n: hold })}</div>
@@ -200,6 +204,11 @@ function Timer({ engine, areaId, hold, end, done }: { engine: Engine; areaId: st
         <h1 class="stage-title">{stretchName(stretch)}</h1>
         <p class="sub">{sideText || "\u00a0"}</p>
       </div>
+      {STRETCH_FIGS[stretch.id] && (
+        <div class="st-fig">
+          <StretchFigure key={stretch.id} id={stretch.id} mirror={step.side === "right"} hold={step.kind === "hold"} />
+        </div>
+      )}
       <div class={`rest-ring ${step.kind === "ready" ? "ready" : ""}`} role="timer">
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <circle class="bgc" cx="60" cy="60" r="54" />
@@ -210,7 +219,6 @@ function Timer({ engine, areaId, hold, end, done }: { engine: Engine; areaId: st
           <span class="sub">{paused ? t("Paused") : phase}</span>
         </div>
       </div>
-      <ul class="cues">{stretchCues(stretch).map((c) => <li key={c}>{c}</li>)}</ul>
       <div class="stack st-ctl">
         <button class="btn primary big" onClick={toggle}>{paused ? t("Resume") : t("Pause")}</button>
         <div class="grid3">
@@ -219,6 +227,8 @@ function Timer({ engine, areaId, hold, end, done }: { engine: Engine; areaId: st
           <button class="btn ghost" onClick={end}>{t("End")}</button>
         </div>
       </div>
+      {/* below the controls, so the figure, clock and buttons share the first screen */}
+      <ul class="cues">{stretchCues(stretch).map((c) => <li key={c}>{c}</li>)}</ul>
     </div>
   );
 }

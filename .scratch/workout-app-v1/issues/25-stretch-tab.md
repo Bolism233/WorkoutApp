@@ -34,7 +34,7 @@
 ### Screen 3: the guided timer
 
 - Steps come from `stretchSteps`: before every hold a 5 s **get ready**, then the **hold**. A stretch with sides is left then right: get ready, left, get ready, right. So a plan always starts with a get ready.
-- On screen: "Stretch {a} of {b}", the stretch name large, the side ("Left side" / "Right side") when it has one, a countdown ring with the seconds (same ring style as the rest timer), and the tips. During get ready the label is "Get ready" and the ring counts the 5 s; when the next hold is the right side, it says "Switch sides".
+- On screen: "Stretch {a} of {b}", the stretch name large, the side ("Left side" / "Right side") when it has one, the moving figure (ticket 26), a countdown ring with the seconds (same ring style as the rest timer), the controls, and the tips below them. During get ready the label is "Get ready" and the ring counts the 5 s; when the next hold is the right side, it says "Switch sides".
 - Countdown by end time (like the rest timer), so it stays right if the phone sleeps or the app is in the background.
 - A short tick (`tick()`) when a get ready ends, and `buzz()` when a hold ends. Steps move on by themselves.
 - Controls: Pause / Resume, Previous (to the start of the previous stretch; on the first, restart it), Skip (to the next stretch's get ready), End (back to the plan).

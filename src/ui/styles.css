@@ -407,8 +407,13 @@ button.preset:active { transform: scale(.98); }
 .st-map .mmap svg { max-width: 160px; }
 .st-head { justify-content: flex-start; }
 .st-demo { justify-self: start; }
-.st-timer { display: grid; justify-items: center; gap: 14px; text-align: center; }
-.st-timer .rest-ring { width: min(52vw, 200px); }
+.st-fig { border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 0; }
+.st-fig .move { max-height: 240px; }
+.st-timer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; text-align: center; }
+/* the figure and ring share whatever height is left over once the heading and buttons have theirs */
+.st-timer .st-fig { justify-self: stretch; height: clamp(160px, 100dvh - 500px, 380px); }
+.st-timer .st-fig .move { height: 100%; max-height: none; }
+.st-timer .rest-ring { width: clamp(132px, 100dvh - 640px, 180px); }
 .st-timer .rest-ring.ready .fg { stroke: var(--t3); }
 .st-timer .cues, .st-timer .st-ctl { justify-self: stretch; text-align: left; }
 .st-timer h1, .empty .stage-title { color: var(--t1); }
@@ -437,3 +442,5 @@ button.preset:active { transform: scale(.98); }
 .person .sock { fill: #f6f6f8; }
 .person .far { filter: brightness(.66); }
 .person.ghost { opacity: .3; }
+.move .feel.soft { filter: blur(2.4px); fill-opacity: .8; }
+.person .over { filter: brightness(.86); }
