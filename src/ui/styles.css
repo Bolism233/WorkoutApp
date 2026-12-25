@@ -421,10 +421,11 @@ button.preset:active { transform: scale(.98); }
 .move .mat { fill: color-mix(in srgb, var(--acc) 22%, var(--card)); }
 .person .skin, .person .skin path { fill: #dba486; }
 .person .ear { fill: #c98d6f; }
-.person .hair { fill: #6b4a33; }
+.person .hair { fill: #4a3426; }
 .person .tie { fill: var(--acc); }
 .person .eye { fill: #2b211d; }
-.person .brow { fill: none; stroke: #5a3d2b; stroke-width: 1; stroke-linecap: round; }
+.person .brow { fill: none; stroke: #4a3426; stroke-width: 1; stroke-linecap: round; }
+.person .brow.thick { stroke-width: 1.5; }
 .person .nose { fill: none; stroke: #b9795f; stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; }
 .person .mouth { fill: none; stroke: #9c5f4c; stroke-width: 1; stroke-linecap: round; }
 .person .shirt, .person .shirt path { fill: #4f8cc9; }

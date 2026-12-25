@@ -94,6 +94,8 @@ interface Move {
   bandToFoot?: boolean;
   /** an exercise mat on the floor: from x, this wide */
   mat?: [number, number];
+  /** a wall or door frame seen edge-on: its x, and how high it reaches above the ground */
+  wall?: [number, number];
   /** a leg machine's padded roller by the ankle, in front of the shin (1) or behind it (-1), on a lever from the knee */
   roller?: 1 | -1;
 }
@@ -898,6 +900,7 @@ function tightBox(m: Move): string {
   }
   if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
   if (m.mat) pts.push([m.mat[0], G], [m.mat[0] + m.mat[1], G]);
+  if (m.wall) pts.push([m.wall[0], G - m.wall[1]], [m.wall[0] + 8, G]);
   if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
   for (const [x1, y1, x2, y2] of m.pads ?? []) pts.push([x1, y1], [x2, Math.min(y2, G)]);
   if (m.bar !== undefined) pts.push(m.barX !== undefined ? [m.barX, m.bar] : [100, m.bar], m.barX !== undefined ? [m.barX, m.bar] : [160, m.bar]);
@@ -1038,15 +1041,15 @@ function Body({ m, p, ghost, depth, detail }: { m: Move; p: Pose; ghost?: boolea
 /** [position along the bone 0–1, distance of the front edge, distance of the back edge] */
 type Profile = [number, number, number][];
 const P = {
-  thigh: [[0, 9.5, 10], [0.25, 9.6, 9.2], [0.55, 8.4, 7.6], [0.85, 6.2, 5.8], [1, 5.6, 5.4]] as Profile,
+  thigh: [[0, 9.6, 9.4], [0.25, 9.8, 8.8], [0.55, 8.6, 7.6], [0.85, 6.3, 5.8], [1, 5.7, 5.5]] as Profile,
   shin: [[0, 5.4, 5.4], [0.18, 4.8, 7.4], [0.4, 4.2, 6.6], [0.7, 3.4, 4], [1, 2.9, 2.9]] as Profile,
-  upper: [[0, 5.8, 6], [0.4, 5.4, 5.6], [0.8, 4.2, 4.4], [1, 3.8, 3.9]] as Profile,
-  fore: [[0, 3.8, 3.9], [0.25, 4.2, 4.5], [0.7, 3.2, 3.2], [1, 2.5, 2.5]] as Profile,
-  torsoSide: [[0, 8, 11.5], [0.12, 8, 10], [0.32, 7.6, 7], [0.55, 8, 8], [0.74, 10.4, 9.4], [0.9, 8.6, 8.4], [1, 6.4, 6.4]] as Profile,
-  torsoFront: [[0, 17, 17], [0.3, 14, 14], [0.6, 15.6, 15.6], [0.85, 19, 19], [1, 17, 17]] as Profile,
+  upper: [[0, 6.6, 6.8], [0.4, 6.5, 6.2], [0.8, 4.7, 4.6], [1, 4.1, 4.1]] as Profile,
+  fore: [[0, 4.1, 4.2], [0.25, 4.9, 4.8], [0.7, 3.5, 3.4], [1, 2.7, 2.7]] as Profile,
+  torsoSide: [[0, 8, 9.8], [0.12, 8, 9], [0.32, 7.6, 7.2], [0.55, 8.6, 8.4], [0.74, 11.4, 9.8], [0.9, 9.6, 9], [1, 7, 7]] as Profile,
+  torsoFront: [[0, 15.5, 15.5], [0.3, 15, 15], [0.6, 17, 17], [0.85, 20.5, 20.5], [1, 18.5, 18.5]] as Profile,
 };
-const SHOULDER_HALF = 18; // front view: half the width across the shoulders (the plain figures use 14)
-const HIP_HALF = 9;
+const SHOULDER_HALF = 19; // front view: half the width across the shoulders (the plain figures use 14)
+const HIP_HALF = 8;
 
 /** The front and back distances at t, read from a profile. */
 function widthAt(prof: Profile, t: number): [number, number] {
@@ -1114,9 +1117,9 @@ function Head({ c, axis, front }: { c: Pt; axis: number; front: boolean }) {
         <>
           <ellipse class="skin" cx={-9.4} cy={1.2} rx={2} ry={3} />
           <ellipse class="skin" cx={9.4} cy={1.2} rx={2} ry={3} />
-          <path class="skin" d="M0 -11.4 C6.6 -11.4 9.6 -6.6 9.4 0 C9.2 6.4 5.4 11 0 11 C-5.4 11 -9.2 6.4 -9.4 0 C-9.6 -6.6 -6.6 -11.4 0 -11.4 Z" />
-          <path class="hair" d="M-10 1 C-11.4 -9 -6.6 -13.4 0 -13.4 C6.6 -13.4 11.4 -9 10 1 C9.4 -3.4 7.4 -6.6 3.4 -7.6 C1 -6 -3.4 -6 -6 -7 C-8.4 -5.6 -9.6 -2.6 -10 1 Z" />
-          <path class="brow" d="M-5.6 -2.6 L-1.8 -2.9 M1.8 -2.9 L5.6 -2.6" />
+          <path class="skin" d="M0 -11.4 C6.8 -11.4 9.8 -6.6 9.6 0 C9.5 5 8.2 8.4 5.2 10.4 C3 11.6 -3 11.6 -5.2 10.4 C-8.2 8.4 -9.5 5 -9.6 0 C-9.8 -6.6 -6.8 -11.4 0 -11.4 Z" />
+          <path class="hair" d="M-9.8 -1.4 C-10.8 -10 -6.4 -13.4 0 -13.4 C6.4 -13.4 10.8 -10 9.8 -1.4 C9.2 -5.6 7.2 -7.8 3.6 -8.2 C0.6 -7.6 -3.4 -7.8 -6.6 -8.2 C-8.4 -6.8 -9.4 -4.4 -9.8 -1.4 Z" />
+          <path class="brow thick" d="M-5.8 -2.8 L-1.8 -3 M1.8 -3 L5.8 -2.8" />
           <circle class="eye" cx={-3.6} cy={0.6} r={1.15} />
           <circle class="eye" cx={3.6} cy={0.6} r={1.15} />
           <path class="nose" d="M0 1.6 L-0.9 4.6 L0.6 4.9" />
@@ -1124,12 +1127,10 @@ function Head({ c, axis, front }: { c: Pt; axis: number; front: boolean }) {
         </>
       ) : (
         <>
-          <path class="hair" d="M-9 -6 C-13 -6 -16.6 -2 -15.8 4 C-15.4 7 -13.6 9.6 -12.4 10.4 C-12.6 6.6 -11.4 2 -9 -1 Z" />
-          <path class="skin" d="M-6 5 C-4.6 9.6 1.6 11.6 6 10.4 C8.6 9.6 9.4 7.4 9.4 5.6 L10.8 5.2 C11.2 4.6 10.4 3.4 10 2.6 L11.8 0.6 C10.8 -0.8 10.4 -2.4 10.4 -4 C10 -9 6 -12 0 -12 C-6.4 -12 -10.6 -7.6 -10.4 -1.6 C-10.2 1.6 -8.6 3.8 -6 5 Z" />
-          <path class="hair" d="M8.6 -8.6 C4 -13.6 -6.6 -14 -10.6 -6.6 C-12.4 -3 -11.6 1.6 -9.4 4.4 L-7.4 3.6 C-8 0.4 -6.4 -2.4 -4 -3 C-2 -6.6 3.6 -6.6 8.6 -8.6 Z" />
-          <circle class="tie" cx={-10.6} cy={-5} r={1.8} />
+          <path class="skin" d="M-6.4 5 C-5.6 10.4 1.6 12.2 6.6 11 C9.2 10.4 9.8 8.4 9.6 5.8 L10.8 5.2 C11.2 4.6 10.4 3.4 10 2.6 L11.8 0.6 C10.8 -0.8 10.4 -2.4 10.4 -4 C10 -9 6 -12 0 -12 C-6.4 -12 -10.6 -7.6 -10.4 -1.6 C-10.2 1.6 -8.6 3.8 -6 5 Z" />
+          <path class="hair" d="M9 -8.2 C4.6 -13.6 -6.6 -14.2 -10.6 -7.4 C-11.8 -4.8 -11.6 -1.2 -10.4 1.8 L-8.2 1.4 C-8.6 -1.8 -7.4 -4.2 -4.6 -4.8 C-1.4 -7 4 -7 9 -8.2 Z" />
           <ellipse class="ear" cx={-2.6} cy={0.8} rx={2} ry={3} />
-          <path class="brow" d="M4.4 -3.8 L8.4 -3.4" />
+          <path class="brow thick" d="M4.2 -3.8 L8.6 -3.4" />
           <circle class="eye" cx={6.4} cy={-1.2} r={1.15} />
           <path class="mouth" d="M9.4 6.8 Q8.4 7.4 7.2 7" />
         </>
@@ -1195,8 +1196,7 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
         <Part a={s0} b={a.mid} prof={P.upper} front={limbFront(s0, a.mid, out)} cls="skin" />
         <ellipse class="skin" cx={thumb[0]} cy={thumb[1]} rx={1.4} ry={2.6} transform={`rotate(${(160 - fd).toFixed(1)} ${thumb[0].toFixed(1)} ${thumb[1].toFixed(1)})`} />
         <ellipse class="skin" cx={handC[0]} cy={handC[1]} rx={3.3} ry={4.6} transform={`rotate(${(180 - fd).toFixed(1)} ${handC[0].toFixed(1)} ${handC[1].toFixed(1)})`} />
-        <Dot c={step(s0, dirOf(s0, a.mid), 2)} r={6.4} cls="shirt" />
-        <Part a={s0} b={a.mid} prof={P.upper} front={limbFront(s0, a.mid, out)} cls="shirt" to={0.38} pad={1} />
+        <Dot c={step(s0, dirOf(s0, a.mid), 1.5)} r={6.8} cls="skin" />
       </g>
     );
   };
@@ -1206,7 +1206,7 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
       <Part a={neckBase} b={step(headC, axis + 180, 4)} prof={[[0, 4.4, 4.6], [1, 3.6, 3.8]]} front={tFront} cls="skin" />
       <Part a={p.hip} b={top} prof={front ? P.torsoFront : P.torsoSide} front={tFront} cls="shirt" from={0.1} />
       <Part a={p.hip} b={top} prof={front ? P.torsoFront : P.torsoSide} front={tFront} cls="shorts" to={0.2} pad={0.6} />
-      {front && <path class="collar" d={`M${(neckBase[0] - 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)} Q${neckBase[0].toFixed(1)} ${(neckBase[1] + 4.6).toFixed(1)} ${(neckBase[0] + 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)}`} />}
+      {front && <path class="collar" d={`M${(neckBase[0] - 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)} Q${neckBase[0].toFixed(1)} ${(neckBase[1] + 7).toFixed(1)} ${(neckBase[0] + 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)}`} />}
     </g>
   );
   const head = <Head key="head" c={headC} axis={axis} front={front} />;
@@ -1248,6 +1248,7 @@ function Scene({ m, children }: { m: Move; children: preact.ComponentChildren })
       <line class="ground" x1="-200" x2="460" y1={G + 4} y2={G + 4} />
       {[m.anchor, m.anchor2].map((a, i) => a && <rect key={`w${i}`} class="tower" x={a[0] > 130 ? 240 : 6} y="2" width="14" height={G + 2} rx="3" />)}
       {[m.anchor, m.anchor2].map((a, i) => a && <circle key={`p${i}`} class="pulley" cx={a[0]} cy={a[1]} r="4" />)}
+      {m.wall && <rect class="prop" x={m.wall[0]} y={G + 4 - m.wall[1]} width="8" height={m.wall[1]} rx="2" />}
       {m.mat && <rect class="mat" x={m.mat[0]} y={G} width={m.mat[1]} height="5" rx="2.5" />}
       {m.bench && <rect class="prop" x={m.bench[0]} y={G + 4 - m.bench[2]} width={m.bench[1]} height={m.bench[2]} rx="4" />}
       {m.box && <rect class="prop" x={m.box[0]} y={G + 4 - m.box[2]} width={m.box[1]} height={m.box[2]} rx="4" />}
@@ -1377,7 +1378,7 @@ export const STRETCH_FIGS: Record<string, Move> = {
 };
 
 /** The stretch clock: hold the start, ease in, hold the stretch with a slight breath, ease back out. 7 s a loop. */
-function useStretchPhase(key: string, enabled = true): { t: number; still: boolean } {
+function useStretchPhase(key: string, enabled = true, hold = false): { t: number; still: boolean } {
   const [t, setT] = useState(0);
   const raf = useRef(0);
   const still = reduceMotion();
@@ -1387,20 +1388,21 @@ function useStretchPhase(key: string, enabled = true): { t: number; still: boole
     const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
     const tick = (now: number) => {
       const c = ((now - t0) % 7000) / 7000;
-      const v = c < 0.12 ? 0 : c < 0.4 ? ease((c - 0.12) / 0.28) : c < 0.86 ? 1 - 0.04 * Math.sin(((c - 0.4) / 0.46) * Math.PI * 2) ** 2 : 1 - ease((c - 0.86) / 0.14);
+      // held: stay in the stretch, breathing slowly
+      const v = hold ? 1 - 0.04 * Math.sin(c * Math.PI * 2) ** 2 : c < 0.12 ? 0 : c < 0.4 ? ease((c - 0.12) / 0.28) : c < 0.86 ? 1 - 0.04 * Math.sin(((c - 0.4) / 0.46) * Math.PI * 2) ** 2 : 1 - ease((c - 0.86) / 0.14);
       setT(v);
       raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-  }, [key, enabled, still]);
+  }, [key, enabled, still, hold]);
   return { t, still };
 }
 
 /** A stretch drawn moving into position and holding; with reduced motion, the start is ghosted behind the stretch. */
-export function StretchFigure({ id, mirror }: { id: string; mirror?: boolean }) {
+export function StretchFigure({ id, mirror, hold }: { id: string; mirror?: boolean; hold?: boolean }) {
   const m = STRETCH_FIGS[id];
-  const { t, still } = useStretchPhase(id, !!m);
+  const { t, still } = useStretchPhase(id, !!m, hold);
   if (!m) return null;
   const box = tightBox(m);
   const [x0, , w] = box.split(" ").map(Number) as [number, number, number];
