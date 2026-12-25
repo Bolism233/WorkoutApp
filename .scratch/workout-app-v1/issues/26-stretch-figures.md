@@ -24,6 +24,8 @@
 
 - Thread the needle is now a side view (2026-12-25): from the head end the sloping torso looked upright with the head dropped to the floor. Side view: table-top start; at full stretch the hips stay high over the knees, the torso slopes down, the head rests on the mat, and the threading arm lies along the mat under the chest. The views list above is out of date for this one.
 
+- Thread the needle redrawn to a reference photo the user sent (2026-12-25): at full stretch the near arm is almost straight with the hand under the face, the far arm comes out from under the chest and lies palm up on the mat toward the knees, drawn in the darker far-side shade so left and right can be told apart. From now on, when unsure of a pose, look up the real form (or use the user's photo) before drawing.
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch

@@ -54,8 +54,6 @@ interface Pose {
   bend?: number;
   /** hip, knee and ankle of each leg, when the legs point partly at the viewer */
   legPts?: [[Pt, Pt, Pt], [Pt, Pt, Pt]];
-  /** the near arm's elbow and hand, when the elbow goes out toward the viewer and both bones look short */
-  armPts?: [Pt, Pt];
   /** upper and forearm length of the second arm, when it is foreshortened on its own */
   lens2?: [number, number];
   /** the top of the neck, when the neck itself curves (chin to chest) */
@@ -70,7 +68,7 @@ interface Pose {
 export interface Feel {
   at: "thigh" | "shin" | "upper" | "fore" | "hip" | "neck" | "torso" | "shoulder" | "chest";
   limb?: 1 | 2;
-  side?: 1 | -1;
+  side?: number;
   /** which stretch of the segment glows, 0 to 1 along it */
   span?: [number, number];
   /** moves a round glow off its joint */
@@ -142,7 +140,7 @@ interface Move {
   roller?: 1 | -1;
   /** stretches, side view: the near forearm passes behind the head, the hand shows on it */
   handsBehindHead?: boolean;
-  /** stretches, side view: on hands and knees, the far arm slides under the chest and ends up nearest, palm up */
+  /** stretches, side view: on hands and knees, the far arm slides out from under the chest toward the viewer, palm up */
   threadArm?: boolean;
   /** stretches, side view: the shorts round over the seat, for legs folded right up against the body */
   seat?: boolean;
@@ -216,7 +214,6 @@ function mix(a: Pose, b: Pose, t: number): Pose {
     wrist: a.wrist === undefined ? undefined : lerp(a.wrist, b.wrist ?? a.wrist, t),
     shift: a.shift && [mixPt(a.shift[0], (b.shift ?? a.shift)[0], t), mixPt(a.shift[1], (b.shift ?? a.shift)[1], t)],
     bend: a.bend === undefined ? undefined : lerp(a.bend, b.bend ?? a.bend, t),
-    armPts: a.armPts && [mixPt(a.armPts[0], (b.armPts ?? a.armPts)[0], t), mixPt(a.armPts[1], (b.armPts ?? a.armPts)[1], t)],
     legPts: a.legPts && (a.legPts.map((l, i) => l.map((q, j) => mixPt(q, (b.legPts ?? a.legPts!)[i]![j]!, t))) as Pose["legPts"]),
     lens2: a.lens2 && mixPt(a.lens2, b.lens2 ?? a.lens2, t),
     nape: a.nape && mixPt(a.nape, b.nape ?? a.nape, t),
@@ -948,13 +945,15 @@ function skeleton(m: Move, p: Pose, shoulderHalf = 14, hipHalf = 7) {
   let sh: Pt[] = front ? [[shY[0] + shoulderHalf, shY[1]], [shY[0] - shoulderHalf, shY[1]]] : [shY, shY];
   if (spine) {
     const at = spine((tl - 3) / tl);
-    sh = [step(at.c, at.a - 90, shoulderHalf), step(at.c, at.a + 90, shoulderHalf)];
+    // threading the needle curves the spine in side view, where the shoulders stay on it
+    const half = m.threadArm ? 0 : shoulderHalf;
+    sh = [step(at.c, at.a - 90, half), step(at.c, at.a + 90, half)];
   }
   if (p.shift) p.shift.forEach(([dx, dy], i) => (sh[i] = [sh[i]![0] + dx, sh[i]![1] + dy]));
   const hp: Pt[] = front ? [[p.hip[0] + hipHalf, p.hip[1]], [p.hip[0] - hipHalf, p.hip[1]]] : [p.hip, p.hip];
   const ru = L.upper * (p.reach ?? 1) * (p.upperReach ?? 1);
   const rf = L.fore * (p.reach ?? 1);
-  const a1 = p.armPts ? { mid: p.armPts[0], end: p.armPts[1] } : limb(sh[0]!, p.arm, ru, rf);
+  const a1 = limb(sh[0]!, p.arm, ru, rf);
   const [u2, f2] = p.lens2 ?? (front ? [ru, rf] : [L.upper, L.fore]);
   const a2 = p.arm2 ? limb(sh[1]!, p.arm2, u2, f2) : !front ? a1 : null;
   let l1 = limb(hp[0]!, p.leg, L.thigh, L.shin * (p.shinScale ?? 1));
@@ -1386,10 +1385,9 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
   );
   const head = <Head key="head" c={headC} axis={axis} front={faceOn || (!!m.threadArm && (p.turn ?? 0) > 0.5)} turn={m.threadArm ? 0 : p.turn} back={m.back} />;
   const hideLegs = m.hideLegs;
-  // on all fours the arms fold over the head, chest and each other, so each bone gets a soft edge of its
-  // own, and the glow is laid on the back before them
+  // threading the needle: the planted arm crosses the chest and head, so it gets a soft edge
   const near = m.threadArm
-    ? (["upper", "lower"] as const).map((half) => <g key={half} class="lifted">{arm(sh[0]!, a1, 1, `a1${half}`, p.wrist, half)}</g>)
+    ? <g key="a1" class="lifted">{arm(sh[0]!, a1, 1, "a1", p.wrist)}</g>
     : arm(sh[0]!, a1, 1, "a1", p.wrist);
   const glow = m.feel && !ghost && depth !== undefined && m.feel.map((f, i) => feelMark(f, k, depth, i));
 
@@ -1420,8 +1418,23 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
     a2 && arm(sh[1]!, a2, -1, "a2"),
   ];
 
-  // once the threading arm has started under the chest it is drawn over everything, its palm turned up
-  const threaded = !!m.threadArm && (p.turn ?? 0) > 0.15;
+  // the far arm threading under the chest: behind the torso but in front of the legs, still in the far
+  // shade so left and right stay apart; once it has set off, its palm turns up
+  const thread = () => {
+    if (!m.threadArm || !a2) return null;
+    const turned = (p.turn ?? 0) > 0.15;
+    // the fingers lie along the floor however steeply the arm comes down to it
+    const along = dirOf(a2.mid, a2.end), flat = -76;
+    const palm = step(a2.end, flat, 4);
+    return (
+      <g key="thread" class="lifted">
+        <g class="far">
+          {arm(sh[1]!, a2, 1, "a2", turned ? flat - along : p.wrist)}
+          {turned && <ellipse class="palm" cx={palm[0]} cy={palm[1]} rx={1.9} ry={3.6} transform={`rotate(${180 - flat} ${palm.join(" ")})`} />}
+        </g>
+      </g>
+    );
+  };
   const parts = m.tucked
     ? tucked()
     : m.legsAbove
@@ -1438,14 +1451,16 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
       ]
     : [
         !hideLegs && l2 && <g key="far-l" class="far">{leg(hp[1]!, l2, p.foot2, -1, 1, "l2")}</g>,
-        p.arm2 && a2 && !m.over2 && !threaded && <g key="far-a" class="far">{arm(sh[1]!, a2, 1, "a2", m.threadArm ? p.wrist : undefined)}</g>,
+        p.arm2 && a2 && !m.over2 && !m.threadArm && <g key="far-a" class="far">{arm(sh[1]!, a2, 1, "a2")}</g>,
         m.under1 && near,
+        m.threadArm && !hideLegs && leg(hp[0]!, l1, p.foot, 1, p.shinScale ?? 1, "l1"),
+        thread(),
         torso,
         m.seat && <Dot key="seat" c={along(p.hip, top, 0.04)} r={10} cls="shorts" />,
         m.handsBehindHead && <g key="behind" class="behind">{near}</g>,
         m.threadArm && glow,
         head,
-        !hideLegs && leg(hp[0]!, l1, p.foot, 1, p.shinScale ?? 1, "l1"),
+        !m.threadArm && !hideLegs && leg(hp[0]!, l1, p.foot, 1, p.shinScale ?? 1, "l1"),
         !m.under1 && !m.handsBehindHead && !m.gripsNear && near,
         m.handsBehindHead && arm(sh[0]!, a1, 1, "a1u", undefined, "upper"),
         m.handsBehindHead && arm(sh[0]!, a1, 1, "a1h", p.wrist, "hand"),
@@ -1454,8 +1469,6 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
         m.gripsNear && a2 && <g key="grip-u" class="over">{arm(sh[1]!, a2, 1, "a2u", undefined, "upper")}</g>,
         m.gripsNear && near,
         m.gripsNear && a2 && <g key="grip-l" class="over">{arm(sh[1]!, a2, 1, "a2l", undefined, "lower")}</g>,
-        threaded && a2 && <g key="thread" class="lifted">{arm(sh[1]!, a2, 1, "a2", 0)}</g>,
-        threaded && a2 && <ellipse key="palm" class="palm" cx={step(a2.end, dirOf(a2.mid, a2.end), 4)[0]} cy={step(a2.end, dirOf(a2.mid, a2.end), 4)[1]} rx={1.9} ry={3.6} transform={`rotate(${(180 - dirOf(a2.mid, a2.end)).toFixed(1)} ${step(a2.end, dirOf(a2.mid, a2.end), 4).join(" ")})`} />,
       ];
   return (
     <g class={`person ${ghost ? "ghost" : ""}`}>
@@ -1681,20 +1694,20 @@ function sleeper(): Move {
 }
 
 /**
- * From the side, on hands and knees: the hips stay over the knees while the far arm slides along the floor
- * under the chest, until the shoulders and the side of the head rest down. The near hand stays planted.
+ * From the side, on hands and knees: the hips stay over the knees while the far arm slides out from under
+ * the chest toward the knees, until the shoulders and the side of the head rest down. The near hand stays
+ * planted and its arm stays nearly straight, so it looks shorter as the shoulder comes down to it.
  */
 function threadNeedle(): Move {
   const hip: Pt = [100, G - 42];
   const base = { hip, leg: ang(0, -90), leg2: ang(5, -90), ...KNEEL };
-  const hand: Pt = [139, G - 3];
-  // the far shoulder is shifted down to the underside of the chest, where the threading arm comes out
+  // the far shoulder drops to the underside of the chest, where the threading arm comes out
   const under = (x: number, y: number): [Pt, Pt] => [[0, 0], [x, y]];
   return {
-    view: "side", threadArm: true, seat: true, mat: [46, 136], feel: [{ at: "torso", side: -1, span: [0.46, 0.76] }],
-    start: { ...base, torso: 95, head: [157, G - 45], face: 94, turn: 0, wrist: 90, shift: under(0, 0), armPts: [[141, G - 25], hand], arm: to(...hand, -1), lens2: [21.5, 21.5], arm2: to(135, G - 3, -1) },
-    mid: { ...base, torso: 73, head: [158, G - 25], face: 88, turn: 0.4, wrist: 77, shift: under(-4, 7), armPts: [[134, G - 41], hand], arm: to(...hand, -1), lens2: [13.8, 13.8], arm2: to(117, G - 4, -1) },
-    end: { ...base, torso: 51, head: [155, G - 9], face: 92, turn: 1, wrist: 68, shift: under(-6, 6), armPts: [[128, G - 38], hand], arm: to(...hand, -1), lens2: [14.1, 14.1], arm2: to(100, G - 3, -1) },
+    view: "side", threadArm: true, seat: true, mat: [46, 136], feel: [{ at: "torso", side: -0.45, span: [0.58, 0.82] }],
+    start: { ...base, torso: 93, bend: 0, head: [158, G - 40], face: 93, turn: 0, wrist: 90, shift: under(0, 0), reach: 0.66, arm: to(143, G - 3, -1), lens2: [18.5, 18.5], arm2: to(139, G - 3, -1) },
+    mid: { ...base, torso: 80, bend: -10, head: [158, G - 23], face: 87, turn: 0.4, wrist: 80, shift: under(-3, 7), reach: 0.55, arm: to(142, G - 3, -1), lens2: [17.5, 17.5], arm2: to(110, G - 3, -1) },
+    end: { ...base, torso: 66, bend: -18, head: [158, G - 8], face: 93, turn: 1, wrist: 68, shift: [[-2, -4], [-6, 7]], reach: 0.4, arm: to(141, G - 2, -1), lens2: [21, 21], arm2: to(87, G, -1) },
   };
 }
 
