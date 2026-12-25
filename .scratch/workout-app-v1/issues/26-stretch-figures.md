@@ -20,6 +20,8 @@
 
 - Redrawn after the user's phone check (2026-12-25: "understandable, but they look unreasonable"), so a real body could move that way: standing side bend (the spine now curves and the shirt stays joined to level shorts; the lower hand slides down the thigh), chin to chest (head nods about the neck, elbows beside the face), sleeper, thread the needle, side-reach child's pose, lying twist (lying, bare feet, knees fall to one side) and seated forward fold (long back, head in line).
 
+- Redrawn again after a second phone check (2026-12-25): thread the needle (hips stay high over visible thighs, the threading arm lies straight on the floor, the supporting elbow points out, no box-shaped hips) and knees to chest (thighs pulled onto the chest, heels near the thighs, hands round the shins, glow along the lower back).
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
