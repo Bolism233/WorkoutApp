@@ -1,0 +1,29 @@
+# 26: Stretch figures
+
+**What to build:** Every stretch in the Stretch tab shows a moving illustrated figure of a man doing it: on each card of the plan, and large during the guided timer. The figure eases into the stretch, holds it, and an orange glow shows where you should feel it.
+
+**Blocked by:** 25
+
+**Status:** done
+
+## Decisions (agreed with the user 2026-12-25)
+
+- **Style:** a flat illustration of a man with human proportions: short hair, a face, a blue tank top, dark shorts, bare arms and legs shaped by muscle outlines, white trainers, a soft shadow on one side of each part. Not a stick figure. Drawn by code from the same jointed skeleton as the exercise figures (`src/ui/figure.tsx`: `PersonBody`, `STRETCH_FIGS`, `StretchFigure`), so it moves and can be flipped. The user approved the three samples (lying hamstring, pigeon, side neck) on 2026-12-25 and asked for the rest in the same style.
+- **Only the stretch figures change.** Exercise and warm-up figures keep the plain style.
+- **Feel it here:** an orange glow on the part that should feel the stretch, growing as the figure eases in (`feel` on the move).
+- **Props** where the stretch uses them: a mat for floor stretches, a box for a step, a wall or door frame (`wall`), a strap (`bandToFoot`).
+- **Sides:** the drawing shows the figure's left side (a figure facing right shows its left side to the viewer). During the timer the right side shows the figure flipped.
+- **Timer:** during get ready the figure plays its ease-in loop; during the hold it stays in the stretch, breathing slowly (`hold`). With reduced motion, the start pose is ghosted behind the stretch.
+- The video link stays, as an extra.
+- Settled while building: in the timer the tips sit below the controls so heading, figure, ring and buttons fit on one screen at 360 × 780; figure and ring sizes follow the screen height. Figures animate only while on screen. Views: most are side views; look-down-neck, cross-body-shoulder, standing-side-bend and butterfly are front views; thread-the-needle is seen from the head end; side-reach child's pose and lying twist are seen from above on a mat; sleeper lies on his side facing the viewer. Lying chest opener was redrawn from the side (lying on a roller) because from above it looked like standing.
+- Weaker ones the user may want changed after the phone check: thread-the-needle (crowded at full stretch), side-reach child's pose and lying twist (from above), the two wrist stretches (hands small at full-body size).
+
+## Acceptance criteria
+
+- [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
+- [x] Figure on every plan card, and large in the timer; flipped for the right side; held during the hold
+- [x] No horizontal scroll at 360 px; the timer still fits buttons on screen at 360 × 780
+- [x] Exercise and warm-up figures unchanged (every exercise figure compared pixel for pixel against main)
+- [ ] Phone check
+
+Spec: `.scratch/workout-app-v1/spec.md`

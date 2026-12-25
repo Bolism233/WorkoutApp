@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { t as tr } from "./i18n";
 
 /**
  * Movement figures drawn in the app's own style: a simple jointed body in side or front view,
@@ -32,6 +33,35 @@ interface Pose {
   torsoScale?: number;
   /** side view: which way the foot points from the ankle, drawn only where the foot matters */
   foot?: number;
+  /** head tilt away from the line of the torso, in degrees (a side neck stretch) */
+  neck?: number;
+  /** length factor for the near shin when it points toward or away from the viewer (pigeon's front shin) */
+  shinScale?: number;
+  /** side view, detailed figures: which way the far foot points; unset is square to the shin */
+  foot2?: number;
+  /** stretches: where the head is, when it doesn't simply sit on the neck (cheek on the floor) */
+  head?: Pt;
+  /** which way the top of the head points, when it differs from torso + neck */
+  face?: number;
+  /** front view: the face turned toward one side and down, -1 (image left) to 1 */
+  turn?: number;
+  /** detailed figures: the near hand bent at the wrist, in degrees from the line of the forearm */
+  wrist?: number;
+  /** moves the near and far shoulder off the spine (lying on the side, one shoulder dropped) */
+  shift?: [Pt, Pt];
+}
+
+/**
+ * Where a stretch should be felt, drawn as a glow that grows as the body eases in.
+ * `at` names a segment of the near limb (or the far one with limb: 2); `side` nudges the glow to one
+ * edge of the segment, e.g. the back of the thigh.
+ */
+export interface Feel {
+  at: "thigh" | "shin" | "upper" | "fore" | "hip" | "neck" | "torso" | "shoulder" | "chest";
+  limb?: 1 | 2;
+  side?: 1 | -1;
+  /** which stretch of the segment glows, 0 to 1 along it */
+  span?: [number, number];
 }
 interface Move {
   view: "side" | "front";
@@ -71,6 +101,28 @@ interface Move {
   barbell?: boolean;
   /** a leg press footplate that travels with the feet along its rail (a point on it), pushed in this direction; "toes" holds only the balls of the feet */
   footplate?: { push: number; rail: Pt; toes?: boolean };
+  /** stretches: where it should be felt */
+  feel?: Feel[];
+  /** a band or towel from the hands around the near foot (lying hamstring stretch) */
+  bandToFoot?: boolean;
+  /** an exercise mat on the floor: from x, this wide */
+  mat?: [number, number];
+  /** a wall or door frame seen edge-on: its x, and how high it reaches above the ground */
+  wall?: [number, number];
+  /** stretches, side view: chest and face turned to the viewer (lying on the side) */
+  faceOn?: boolean;
+  /** the head seen from behind */
+  back?: boolean;
+  /** side view: the far arm crosses in front, so draw it last */
+  over2?: boolean;
+  /** the near arm passes under the body */
+  under1?: boolean;
+  /** feet point away from the viewer */
+  noShoes?: boolean;
+  /** seen from above: a mat filling x, y, width, height, instead of the ground line */
+  rug?: [number, number, number, number];
+  /** seen from above: a foam roller lying under the spine: x, y, width, height */
+  foam?: [number, number, number, number];
   /** a leg machine's padded roller by the ankle, in front of the shin (1) or behind it (-1), on a lever from the knee */
   roller?: 1 | -1;
 }
@@ -115,6 +167,8 @@ function mixLimb(x: Limb | undefined, y: Limb | undefined, t: number): Limb | un
   return t < 0.5 ? x : y;
 }
 
+const mixPt = (a: Pt, b: Pt, t: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+
 function mix(a: Pose, b: Pose, t: number): Pose {
   return {
     hip: [lerp(a.hip[0], b.hip[0], t), lerp(a.hip[1], b.hip[1], t)],
@@ -128,6 +182,14 @@ function mix(a: Pose, b: Pose, t: number): Pose {
     curve: lerp(a.curve ?? 0, b.curve ?? 0, t),
     torsoScale: lerp(a.torsoScale ?? 1, b.torsoScale ?? 1, t),
     foot: a.foot === undefined ? undefined : lerp(a.foot, b.foot ?? a.foot, t),
+    neck: lerp(a.neck ?? 0, b.neck ?? 0, t),
+    shinScale: lerp(a.shinScale ?? 1, b.shinScale ?? 1, t),
+    foot2: a.foot2 === undefined ? undefined : lerp(a.foot2, b.foot2 ?? a.foot2, t),
+    head: a.head && mixPt(a.head, b.head ?? a.head, t),
+    face: a.face === undefined ? undefined : lerp(a.face, b.face ?? a.face, t),
+    turn: lerp(a.turn ?? 0, b.turn ?? 0, t),
+    wrist: a.wrist === undefined ? undefined : lerp(a.wrist, b.wrist ?? a.wrist, t),
+    shift: a.shift && [mixPt(a.shift[0], (b.shift ?? a.shift)[0], t), mixPt(a.shift[1], (b.shift ?? a.shift)[1], t)],
   };
 }
 
@@ -836,20 +898,21 @@ function rollerAt(knee: Pt, ankle: Pt, side: 1 | -1): Pt {
 }
 
 /** Every joint position of a pose. */
-function skeleton(m: Move, p: Pose) {
+function skeleton(m: Move, p: Pose, shoulderHalf = 14, hipHalf = 7) {
   const front = m.view === "front";
   const tl = L.torso * (p.torsoScale ?? 1);
   const top = step(p.hip, p.torso, tl);
-  const headC = step(p.hip, p.torso, tl + L.head + 3);
+  const headC = p.head ?? step(top, p.torso + (p.neck ?? 0), L.head + 3);
   const shY = step(p.hip, p.torso, tl - 3);
-  const sh: Pt[] = front ? [[shY[0] + 14, shY[1]], [shY[0] - 14, shY[1]]] : [shY, shY];
-  const hp: Pt[] = front ? [[p.hip[0] + 7, p.hip[1]], [p.hip[0] - 7, p.hip[1]]] : [p.hip, p.hip];
+  const sh: Pt[] = front ? [[shY[0] + shoulderHalf, shY[1]], [shY[0] - shoulderHalf, shY[1]]] : [shY, shY];
+  if (p.shift) p.shift.forEach(([dx, dy], i) => (sh[i] = [sh[i]![0] + dx, sh[i]![1] + dy]));
+  const hp: Pt[] = front ? [[p.hip[0] + hipHalf, p.hip[1]], [p.hip[0] - hipHalf, p.hip[1]]] : [p.hip, p.hip];
   const ru = L.upper * (p.reach ?? 1) * (p.upperReach ?? 1);
   const rf = L.fore * (p.reach ?? 1);
   const a1 = limb(sh[0]!, p.arm, ru, rf);
   const a2 = p.arm2 ? limb(sh[1]!, p.arm2, front ? ru : L.upper, front ? rf : L.fore) : !front ? a1 : null;
-  const l1 = limb(hp[0]!, p.leg, L.thigh, L.shin);
-  const l2 = p.leg2 ? limb(hp[1]!, p.leg2, L.thigh, L.shin) : null;
+  const l1 = limb(hp[0]!, p.leg, L.thigh, L.shin * (p.shinScale ?? 1));
+  const l2 = p.leg2 ? limb(hp[1]!, p.leg2, L.thigh, L.shin * (m.noShoes ? p.shinScale ?? 1 : 1)) : null;
   return { front, top, headC, sh, hp, a1, a2, l1, l2 };
 }
 
@@ -871,6 +934,9 @@ function tightBox(m: Move): string {
     if (m.roller) { const r = rollerAt(k.l1.mid, k.l1.end, m.roller); pts.push([r[0] - 7, r[1] - 7], [r[0] + 7, r[1]]); }
   }
   if (m.bench) pts.push([m.bench[0], G], [m.bench[0] + m.bench[1], G]);
+  if (m.mat) pts.push([m.mat[0], G], [m.mat[0] + m.mat[1], G]);
+  for (const r of [m.rug, m.foam]) if (r) pts.push([r[0], r[1]], [r[0] + r[2], r[1] + r[3]]);
+  if (m.wall) pts.push([m.wall[0], G - m.wall[1]], [m.wall[0] + 8, G]);
   if (m.box) pts.push([m.box[0], G], [m.box[0] + m.box[1], G]);
   for (const [x1, y1, x2, y2] of m.pads ?? []) pts.push([x1, y1], [x2, Math.min(y2, G)]);
   if (m.bar !== undefined) pts.push(m.barX !== undefined ? [m.barX, m.bar] : [100, m.bar], m.barX !== undefined ? [m.barX, m.bar] : [160, m.bar]);
@@ -894,8 +960,62 @@ function Spine({ from, to, curve }: { from: Pt; to: Pt; curve: number }) {
   return <path class="seg" d={`M${from[0]} ${from[1]} Q${mx + nx * curve * 2} ${my + ny * curve * 2} ${to[0]} ${to[1]}`} fill="none" stroke-width={15} stroke-linecap="round" />;
 }
 
-function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
-  const { front, top, headC, sh, hp, a1, a2, l1, l2 } = skeleton(m, p);
+/** The glow for one Feel: a short accent stroke along the segment, or a soft spot at the hip. */
+function feelMark(f: Feel, k: ReturnType<typeof skeleton>, depth: number, i: number) {
+  const leg = f.limb === 2 && k.l2 ? k.l2 : k.l1;
+  const arm = f.limb === 2 && k.a2 ? k.a2 : k.a1;
+  const hip = k.hp[f.limb === 2 ? 1 : 0]!;
+  const sh = k.sh[f.limb === 2 ? 1 : 0]!;
+  const op = (0.2 + 0.8 * depth).toFixed(2);
+  const spot = (c: Pt, r: number, key: string) => <circle key={key} class="feel spot soft" cx={c[0]} cy={c[1]} r={r} opacity={op} />;
+  if (f.at === "hip") return <circle key={`fl${i}`} class="feel spot" cx={hip[0]} cy={hip[1]} r={9} opacity={op} />;
+  if (f.at === "shoulder") return spot(sh, 8.5, `fl${i}`);
+  if (f.at === "chest") {
+    const c = along(k.hp[0]!, k.top, 0.66);
+    const mx = (k.hp[0]![0] + k.hp[1]![0]) / 2 - k.hp[0]![0];
+    return [-1, 1].map((sd) => spot([c[0] + mx + sd * 9, c[1]], 7.5, `fl${i}${sd}`));
+  }
+  const waist: Pt = [(k.hp[0]![0] + k.hp[1]![0]) / 2, k.hp[0]![1]];
+  const [a, b]: [Pt, Pt] =
+    f.at === "torso" ? [waist, k.top] : f.at === "thigh" ? [hip, leg.mid] : f.at === "shin" ? [leg.mid, leg.end] : f.at === "upper" ? [sh, arm.mid] : f.at === "fore" ? [arm.mid, arm.end]
+    : [sh, step(k.headC, dirOf(k.headC, sh), L.head)]; // neck: shoulder to the edge of the head
+  // shorten a little at both ends and push toward one edge
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const off = (f.side ?? 0) * (f.at === "torso" ? (k.front ? 11 : 6) : 3.5);
+  const nx = (-dy / len) * off, ny = (dx / len) * off;
+  const [s, e] = f.span ?? [0.18, 0.82];
+  return <line key={`fl${i}`} class="feel" x1={a[0] + dx * s + nx} y1={a[1] + dy * s + ny} x2={a[0] + dx * e + nx} y2={a[1] + dy * e + ny} opacity={op} />;
+}
+
+function Body({ m, p, ghost, depth, detail }: { m: Move; p: Pose; ghost?: boolean; depth?: number; detail?: boolean }) {
+  const k = skeleton(m, p);
+  const { front, top, headC, sh, hp, a1, a2, l1, l2 } = k;
+  // detailed figures: hands, feet and a face
+  const hand = (at: Pt, key: string, cls = "hand") => (detail ? <circle key={key} class={cls} cx={at[0]} cy={at[1]} r={4.6} /> : null);
+  const footSeg = (leg: { mid: Pt; end: Pt }, given: number | undefined, side: 1 | -1, key: string, cls: string) => {
+    if (!detail) return null;
+    const scale = key === "ft1" ? p.shinScale ?? 1 : 1;
+    if (scale < 0.7) return null; // a shin pointing at the viewer hides its foot behind it
+    // side view: square to the shin, toes forward; front view: a short foot turned slightly out
+    const a = front ? (side > 0 ? 100 : -100) : given ?? dirOf(leg.mid, leg.end) + 90;
+    return seg(leg.end, step(leg.end, a, (front ? 6 : FOOT) ), 7, key, cls);
+  };
+  const face = () => {
+    if (!detail) return null;
+    const axis = p.torso + (p.neck ?? 0);
+    const up = (d: number) => step(headC, axis, d);
+    if (front) {
+      const c = up(1.5);
+      return [-1, 1].map((sd) => {
+        const e = step(c, axis + 90 * sd, 3.6);
+        return <circle key={`eye${sd}`} class="eye" cx={e[0]} cy={e[1]} r={1.3} />;
+      });
+    }
+    const facing = axis - 90;
+    const eye = step(up(2.5), facing, 5);
+    const nose = step(up(-0.5), facing, L.head + 0.5);
+    return [<circle key="nose" class="head" cx={nose[0]} cy={nose[1]} r={2.4} />, <circle key="eye" class="eye" cx={eye[0]} cy={eye[1]} r={1.3} />];
+  };
   const seg = (a: Pt, b: Pt, w: number, key: string, cls = "seg") => <line key={key} class={cls} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke-width={w} />;
   const hands: Pt[] = front && a2 ? [a1.end, a2.end] : [a1.end];
   const showFar = !front && p.arm2;
@@ -917,27 +1037,35 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
         const carriage = step(f.mid, push - 90, (rail[0] - f.mid[0]) * across[0] + (rail[1] - f.mid[1]) * across[1]);
         return <g class="sled"><line class="strut" x1={f.mid[0]} y1={f.mid[1]} x2={carriage[0]} y2={carriage[1]} /><line class="face" x1={f.low[0]} y1={f.low[1]} x2={f.high[0]} y2={f.high[1]} /></g>;
       })()}
-      {!hideLegs && l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far")]}
-      {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far")]}
+      {!hideLegs && l2 && [seg(hp[1]!, l2.mid, 11, "t2", front ? "seg" : "seg far"), seg(l2.mid, l2.end, 9, "s2", front ? "seg" : "seg far"), footSeg(l2, p.foot2, -1, "ft2", front ? "seg" : "seg far")]}
+      {showFar && a2 && [seg(sh[1]!, a2.mid, 8, "u2", "seg far"), seg(a2.mid, a2.end, 7, "f2", "seg far"), hand(a2.end, "h2", "hand far")]}
       {p.curve ? <Spine from={p.hip} to={top} curve={p.curve} /> : seg(p.hip, top, front ? 22 : 15, "torso")}
       {m.vest && seg(step(p.hip, p.torso, 18), step(p.hip, p.torso, 40), front ? 26 : 19, "vest", "vest")}
       <circle class="head" cx={headC[0]} cy={headC[1]} r={L.head} />
+      {face()}
       {!hideLegs && seg(hp[0]!, l1.mid, 11, "t1")}
       {!hideLegs && seg(l1.mid, l1.end, 9, "s1")}
+      {!hideLegs && footSeg(l1, p.foot, 1, "ft1", "seg")}
       {m.edgedArms && !ghost && a2 && [seg(sh[1]!, a2.mid, 11, "e1", "edge"), seg(a2.mid, a2.end, 10, "e2", "edge"), seg(sh[0]!, a1.mid, 11, "e3", "edge"), seg(a1.mid, a1.end, 10, "e4", "edge")]}
-      {front && a2 && [seg(sh[1]!, a2.mid, 8, "u2"), seg(a2.mid, a2.end, 7, "f2")]}
+      {front && a2 && [seg(sh[1]!, a2.mid, 8, "u2"), seg(a2.mid, a2.end, 7, "f2"), hand(a2.end, "h2")]}
       {seg(sh[0]!, a1.mid, 8, "u1")}
       {seg(a1.mid, a1.end, 7, "f1")}
+      {hand(a1.end, "h1")}
       {m.bandOverBack && !ghost && (() => {
         const back = step(p.hip, p.torso, L.torso - 22);
         return <path class="band" fill="none" d={`M${a1.end[0]} ${a1.end[1]} Q${a1.end[0] - 14} ${back[1] - 24} ${back[0]} ${back[1] - 7}`} />;
       })()}
-      {p.foot !== undefined && seg(l1.end, step(l1.end, p.foot, FOOT), 7, "foot")}
+      {p.foot !== undefined && !detail && seg(l1.end, step(l1.end, p.foot, FOOT), 7, "foot")}
       {m.roller && !ghost && (() => {
         const r = rollerAt(l1.mid, l1.end, m.roller);
         return <g class="roller"><line x1={l1.mid[0]} y1={l1.mid[1]} x2={r[0]} y2={r[1]} /><circle class="pivot" cx={l1.mid[0]} cy={l1.mid[1]} r="3" /><circle class="pad" cx={r[0]} cy={r[1]} r="7" /></g>;
       })()}
       {m.barbell && !ghost && <g class="bb"><circle class="hub" cx={a1.end[0]} cy={a1.end[1]} r="4" /></g>}
+      {m.bandToFoot && !ghost && (() => {
+        const toe = p.foot !== undefined ? step(l1.end, p.foot, FOOT * 0.6) : l1.end;
+        return <polyline class="band strap" fill="none" points={`${a1.end[0]},${a1.end[1]} ${toe[0]},${toe[1]} ${a1.end[0] + 2},${a1.end[1] + 3}`} />;
+      })()}
+      {m.feel && !ghost && depth !== undefined && m.feel.map((f, i) => feelMark(f, k, depth, i))}
       {m.handle && !ghost && <circle class="grip" cx={(a1.end[0] + (a2 ?? a1).end[0]) / 2} cy={a1.end[1]} r={3 + (1 - (p.reach ?? 1)) * 8} />}
       {m.dumbbell && !ghost && dbHands.map((h, i) => m.dumbbellEnd ? (
         <g key={`d${i}`} class="db"><circle cx={h[0]} cy={h[1]} r="6.5" /><circle class="hub" cx={h[0]} cy={h[1]} r="2" /></g>
@@ -948,14 +1076,242 @@ function Body({ m, p, ghost }: { m: Move; p: Pose; ghost?: boolean }) {
   );
 }
 
+// --- illustrated person: the same skeleton, drawn as a person with human proportions ---
+//
+// Each body part is an outline built along its bone: a table of how far the front and the back of the
+// part sit from the bone at points along it (calf bulging behind the shin, chest in front of the ribs,
+// buttocks behind the hips), joined into one smooth curve. The back half gets a soft shadow.
+
+/** [position along the bone 0–1, distance of the front edge, distance of the back edge] */
+type Profile = [number, number, number][];
+const P = {
+  thigh: [[0, 9.6, 9.4], [0.25, 9.8, 8.8], [0.55, 8.6, 7.6], [0.85, 6.3, 5.8], [1, 5.7, 5.5]] as Profile,
+  shin: [[0, 5.4, 5.4], [0.18, 4.8, 7.4], [0.4, 4.2, 6.6], [0.7, 3.4, 4], [1, 2.9, 2.9]] as Profile,
+  upper: [[0, 6.6, 6.8], [0.4, 6.5, 6.2], [0.8, 4.7, 4.6], [1, 4.1, 4.1]] as Profile,
+  fore: [[0, 4.1, 4.2], [0.25, 4.9, 4.8], [0.7, 3.5, 3.4], [1, 2.7, 2.7]] as Profile,
+  torsoSide: [[0, 8, 9.8], [0.12, 8, 9], [0.32, 7.6, 7.2], [0.55, 8.6, 8.4], [0.74, 11.4, 9.8], [0.9, 9.6, 9], [1, 7, 7]] as Profile,
+  torsoFront: [[0, 15.5, 15.5], [0.3, 15, 15], [0.6, 17, 17], [0.85, 20.5, 20.5], [1, 18.5, 18.5]] as Profile,
+};
+const SHOULDER_HALF = 19; // front view: half the width across the shoulders (the plain figures use 14)
+const HIP_HALF = 8;
+
+/** The front and back distances at t, read from a profile. */
+function widthAt(prof: Profile, t: number): [number, number] {
+  for (let i = 1; i < prof.length; i++) {
+    const [t0, f0, b0] = prof[i - 1]!, [t1, f1, b1] = prof[i]!;
+    if (t <= t1 || i === prof.length - 1) {
+      const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1)));
+      return [lerp(f0, f1, u), lerp(b0, b1, u)];
+    }
+  }
+  return [prof[0]![1], prof[0]![2]];
+}
+
+/** A smooth curve on through the points after the first (Catmull-Rom turned into Béziers), ends held straight. */
+function curveThrough(pts: Pt[]): string {
+  const n = pts.length;
+  const at = (i: number) => pts[Math.min(n - 1, Math.max(0, i))]!;
+  let d = "";
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+/** A band between two smooth edges, joined straight across at both ends. */
+function bandPath(edgeA: Pt[], edgeB: Pt[]): string {
+  const rb = [...edgeB].reverse();
+  const f = (q: Pt) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+  return `M${f(edgeA[0]!)}${curveThrough(edgeA)} L${f(rb[0]!)}${curveThrough(rb)}Z`;
+}
+
+/**
+ * One body part from a to b. `front` is the direction (an angle) the front edge faces. `from`/`to` cut out
+ * a stretch of it (a sleeve, shorts over the top of the thigh); `pad` makes clothing sit a little proud.
+ */
+function Part({ a, b, prof, front, cls, from = 0, to = 1, pad = 0, shade = true }: { a: Pt; b: Pt; prof: Profile; front: number; cls: string; from?: number; to?: number; pad?: number; shade?: boolean }) {
+  const nf = step([0, 0], front, 1);
+  const N = 9;
+  const fr: Pt[] = [], bk: Pt[] = [], bone: Pt[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = lerp(from, to, i / N);
+    const c = along(a, b, t);
+    const [wf, wb] = widthAt(prof, t);
+    fr.push([c[0] + nf[0] * (wf + pad), c[1] + nf[1] * (wf + pad)]);
+    bk.push([c[0] - nf[0] * (wb + pad), c[1] - nf[1] * (wb + pad)]);
+    bone.push([c[0] - nf[0] * (wb + pad) * 0.15, c[1] - nf[1] * (wb + pad) * 0.15]);
+  }
+  return (
+    <g class={cls}>
+      <path d={bandPath(fr, bk)} />
+      {shade && <path class="shade" d={bandPath(bone, bk)} />}
+    </g>
+  );
+}
+const along = (a: Pt, b: Pt, t: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+const Dot = ({ c, r, cls }: { c: Pt; r: number; cls: string }) => <circle class={cls} cx={c[0].toFixed(1)} cy={c[1].toFixed(1)} r={r} />;
+
+/** The head in its own frame: up is -y, the face looks toward +x. A profile from the side, a face from the front. */
+function Head({ c, axis, front, turn = 0, back }: { c: Pt; axis: number; front: boolean; turn?: number; back?: boolean }) {
+  return (
+    <g transform={`translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${(180 - axis).toFixed(1)})`}>
+      {back ? (
+        <>
+          <ellipse class="skin" cx={-9.4} cy={1.2} rx={2} ry={3} />
+          <ellipse class="skin" cx={9.4} cy={1.2} rx={2} ry={3} />
+          <ellipse class="skin" cx={0} cy={0} rx={9.6} ry={11.4} />
+          <path class="hair" d="M0 -13.4 C6.4 -13.4 10.8 -10 9.8 -1.4 C9.4 4 6 7.6 0 7.6 C-6 7.6 -9.4 4 -9.8 -1.4 C-10.8 -10 -6.4 -13.4 0 -13.4 Z" />
+        </>
+      ) : front ? (
+        <>
+          <ellipse class="skin" cx={-9.4} cy={1.2} rx={2} ry={3} />
+          <ellipse class="skin" cx={9.4} cy={1.2} rx={2} ry={3} />
+          <path class="skin" d="M0 -11.4 C6.8 -11.4 9.8 -6.6 9.6 0 C9.5 5 8.2 8.4 5.2 10.4 C3 11.6 -3 11.6 -5.2 10.4 C-8.2 8.4 -9.5 5 -9.6 0 C-9.8 -6.6 -6.8 -11.4 0 -11.4 Z" />
+          <path class="hair" d="M-9.8 -1.4 C-10.8 -10 -6.4 -13.4 0 -13.4 C6.4 -13.4 10.8 -10 9.8 -1.4 C9.2 -5.6 7.2 -7.8 3.6 -8.2 C0.6 -7.6 -3.4 -7.8 -6.6 -8.2 C-8.4 -6.8 -9.4 -4.4 -9.8 -1.4 Z" />
+          <g transform={`translate(${(turn * 3.2).toFixed(1)} ${(Math.abs(turn) * 2).toFixed(1)})`}>
+          <path class="brow thick" d="M-5.8 -2.8 L-1.8 -3 M1.8 -3 L5.8 -2.8" />
+          <circle class="eye" cx={-3.6} cy={0.6} r={1.15} />
+          <circle class="eye" cx={3.6} cy={0.6} r={1.15} />
+          <path class="nose" d="M0 1.6 L-0.9 4.6 L0.6 4.9" />
+          <path class="mouth" d="M-2.2 7.2 Q0 8.4 2.2 7.2" />
+          </g>
+        </>
+      ) : (
+        <>
+          <path class="skin" d="M-6.4 5 C-5.6 10.4 1.6 12.2 6.6 11 C9.2 10.4 9.8 8.4 9.6 5.8 L10.8 5.2 C11.2 4.6 10.4 3.4 10 2.6 L11.8 0.6 C10.8 -0.8 10.4 -2.4 10.4 -4 C10 -9 6 -12 0 -12 C-6.4 -12 -10.6 -7.6 -10.4 -1.6 C-10.2 1.6 -8.6 3.8 -6 5 Z" />
+          <path class="hair" d="M9 -8.2 C4.6 -13.6 -6.6 -14.2 -10.6 -7.4 C-11.8 -4.8 -11.6 -1.2 -10.4 1.8 L-8.2 1.4 C-8.6 -1.8 -7.4 -4.2 -4.6 -4.8 C-1.4 -7 4 -7 9 -8.2 Z" />
+          <ellipse class="ear" cx={-2.6} cy={0.8} rx={2} ry={3} />
+          <path class="brow thick" d="M4.2 -3.8 L8.6 -3.4" />
+          <circle class="eye" cx={6.4} cy={-1.2} r={1.15} />
+          <path class="mouth" d="M9.4 6.8 Q8.4 7.4 7.2 7" />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** A trainer from the ankle along the foot, sole on the side away from the shin. */
+function Shoe({ ankle, dir, front, out }: { ankle: Pt; dir: number; front: boolean; out: 1 | -1 }) {
+  if (front) {
+    const c: Pt = [ankle[0] + out * 2, ankle[1] + 2.4];
+    return (
+      <g class="shoe">
+        <ellipse class="sock" cx={ankle[0]} cy={ankle[1] - 1.5} rx={3.6} ry={2.4} />
+        <path class="upper" d={`M${c[0] - 6} ${c[1] + 2} C${c[0] - 6} ${c[1] - 4} ${c[0] + 6} ${c[1] - 4} ${c[0] + 6} ${c[1] + 2} Z`} />
+        <rect class="sole" x={c[0] - 6.4} y={c[1] + 1.4} width={12.8} height={2.6} rx={1.3} />
+      </g>
+    );
+  }
+  const heel = step(ankle, dir + 180, 4), toe = step(ankle, dir, 13);
+  const prof: Profile = [[0, 4, 3], [0.25, 4.6, 3], [0.6, 3.4, 3], [1, 2, 2.4]];
+  const top = dir + 90;
+  const nb = step([0, 0], top, -1);
+  return (
+    <g class="shoe">
+      <Dot c={step(ankle, top, 1)} r={3.4} cls="sock" />
+      <Part a={heel} b={toe} prof={prof} front={top} cls="upper" shade={false} />
+      <Part a={[heel[0] + nb[0] * 2.6, heel[1] + nb[1] * 2.6]} b={[toe[0] + nb[0] * 2.2, toe[1] + nb[1] * 2.2]} prof={[[0, 1.2, 1.2], [1, 1.1, 1.1]]} front={top} cls="sole" shade={false} />
+    </g>
+  );
+}
+
+function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; ghost?: boolean }) {
+  const k = skeleton(m, p, SHOULDER_HALF, HIP_HALF);
+  const { front, top, headC, sh, hp, a1, a2, l1, l2 } = k;
+  const axis = p.face ?? p.torso + (p.neck ?? 0);
+  const faceOn = front || !!m.faceOn;
+  const neckBase = step(p.hip, p.torso, L.torso * (p.torsoScale ?? 1) - 2);
+  // which way the front of each part faces: legs and arms forward of the bone, the torso toward the face
+  const limbFront = (from: Pt, to: Pt, out: 1 | -1) => (front ? dirOf(from, to) + 90 * out : dirOf(from, to) + 90);
+
+  const leg = (h: Pt, l: { mid: Pt; end: Pt }, given: number | undefined, out: 1 | -1, scale: number, key: string) => {
+    const dir = given ?? dirOf(l.mid, l.end) + 90;
+    const ft = limbFront(h, l.mid, out), fs = limbFront(l.mid, l.end, out);
+    return (
+      <g key={key}>
+        <Part a={l.mid} b={l.end} prof={P.shin} front={fs} cls="skin" />
+        <Dot c={l.mid} r={5.4} cls="skin" />
+        <Part a={h} b={l.mid} prof={P.thigh} front={ft} cls="skin" />
+        <Part a={h} b={l.mid} prof={P.thigh} front={ft} cls="shorts" to={0.5} pad={0.8} />
+        {!m.noShoes && (front || scale >= 0.7) && <Shoe ankle={l.end} dir={dir} front={front} out={out} />}
+      </g>
+    );
+  };
+  const arm = (s0: Pt, a: { mid: Pt; end: Pt }, out: 1 | -1, key: string, wrist?: number) => {
+    const fd = dirOf(a.mid, a.end) + (wrist ?? 0);
+    const handC = step(a.end, fd, 3);
+    const thumb = step(step(a.end, fd, 1.6), fd + 90, 2.8);
+    const fingers = wrist === undefined ? null : step(a.end, fd, 7);
+    return (
+      <g key={key}>
+        <Part a={a.mid} b={a.end} prof={P.fore} front={limbFront(a.mid, a.end, out)} cls="skin" />
+        <Dot c={a.mid} r={3.9} cls="skin" />
+        <Part a={s0} b={a.mid} prof={P.upper} front={limbFront(s0, a.mid, out)} cls="skin" />
+        <ellipse class="skin" cx={thumb[0]} cy={thumb[1]} rx={1.4} ry={2.6} transform={`rotate(${(160 - fd).toFixed(1)} ${thumb[0].toFixed(1)} ${thumb[1].toFixed(1)})`} />
+        <ellipse class="skin" cx={handC[0]} cy={handC[1]} rx={3.3} ry={4.6} transform={`rotate(${(180 - fd).toFixed(1)} ${handC[0].toFixed(1)} ${handC[1].toFixed(1)})`} />
+        {fingers && <ellipse class="skin" cx={fingers[0]} cy={fingers[1]} rx={2} ry={4.4} transform={`rotate(${(180 - fd).toFixed(1)} ${fingers[0].toFixed(1)} ${fingers[1].toFixed(1)})`} />}
+        <Dot c={step(s0, dirOf(s0, a.mid), 1.5)} r={6.8} cls="skin" />
+      </g>
+    );
+  };
+  const tFront = p.torso - 90;
+  const torso = (
+    <g key="torso">
+      <Part a={neckBase} b={step(headC, axis + 180, 4)} prof={[[0, 4.4, 4.6], [1, 3.6, 3.8]]} front={tFront} cls="skin" />
+      <Part a={p.hip} b={top} prof={faceOn ? P.torsoFront : P.torsoSide} front={tFront} cls="shirt" from={0.1} />
+      <Part a={p.hip} b={top} prof={faceOn ? P.torsoFront : P.torsoSide} front={tFront} cls="shorts" to={0.2} pad={0.6} />
+      {front && !m.back && <path class="collar" d={`M${(neckBase[0] - 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)} Q${neckBase[0].toFixed(1)} ${(neckBase[1] + 7).toFixed(1)} ${(neckBase[0] + 4.6).toFixed(1)} ${(neckBase[1] - 0.6).toFixed(1)}`} />}
+    </g>
+  );
+  const head = <Head key="head" c={headC} axis={axis} front={faceOn} turn={p.turn} back={m.back} />;
+  const hideLegs = m.hideLegs;
+  const near = arm(sh[0]!, a1, 1, "a1", p.wrist);
+  const parts = front
+    ? [
+        !hideLegs && l2 && leg(hp[1]!, l2, undefined, -1, 1, "l2"),
+        !hideLegs && leg(hp[0]!, l1, undefined, 1, 1, "l1"),
+        m.under1 && near,
+        torso,
+        head,
+        !m.under1 && near,
+        a2 && arm(sh[1]!, a2, -1, "a2"),
+      ]
+    : [
+        !hideLegs && l2 && <g key="far-l" class="far">{leg(hp[1]!, l2, p.foot2, -1, 1, "l2")}</g>,
+        p.arm2 && a2 && !m.over2 && <g key="far-a" class="far">{arm(sh[1]!, a2, 1, "a2")}</g>,
+        m.under1 && near,
+        torso,
+        head,
+        !hideLegs && leg(hp[0]!, l1, p.foot, 1, p.shinScale ?? 1, "l1"),
+        !m.under1 && near,
+        p.arm2 && a2 && m.over2 && <g key="over-a" class="over">{arm(sh[1]!, a2, 1, "a2")}</g>,
+      ];
+  return (
+    <g class={`person ${ghost ? "ghost" : ""}`}>
+      {parts}
+      {m.bandToFoot && !ghost && (() => {
+        const toe = step(l1.end, p.foot ?? 0, 8);
+        return <polyline class="band strap" fill="none" points={`${a1.end[0]},${a1.end[1]} ${toe[0]},${toe[1]} ${a1.end[0] + 2},${a1.end[1] + 3}`} />;
+      })()}
+      {m.feel && !ghost && depth !== undefined && m.feel.map((f, i) => feelMark(f, k, depth, i))}
+    </g>
+  );
+}
+
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Scene({ m, children }: { m: Move; children: preact.ComponentChildren }) {
   return (
     <>
-      <line class="ground" x1="-200" x2="460" y1={G + 4} y2={G + 4} />
+      {!m.rug && <line class="ground" x1="-200" x2="460" y1={G + 4} y2={G + 4} />}
+      {m.rug && <rect class="mat" x={m.rug[0]} y={m.rug[1]} width={m.rug[2]} height={m.rug[3]} rx="12" />}
+      {m.foam && <rect class="prop pad" x={m.foam[0]} y={m.foam[1]} width={m.foam[2]} height={m.foam[3]} rx={m.foam[2] / 2} />}
       {[m.anchor, m.anchor2].map((a, i) => a && <rect key={`w${i}`} class="tower" x={a[0] > 130 ? 240 : 6} y="2" width="14" height={G + 2} rx="3" />)}
       {[m.anchor, m.anchor2].map((a, i) => a && <circle key={`p${i}`} class="pulley" cx={a[0]} cy={a[1]} r="4" />)}
+      {m.wall && <rect class="prop" x={m.wall[0]} y={G + 4 - m.wall[1]} width="8" height={m.wall[1]} rx="2" />}
+      {m.mat && <rect class="mat" x={m.mat[0]} y={G} width={m.mat[1]} height="5" rx="2.5" />}
       {m.bench && <rect class="prop" x={m.bench[0]} y={G + 4 - m.bench[2]} width={m.bench[1]} height={m.bench[2]} rx="4" />}
       {m.box && <rect class="prop" x={m.box[0]} y={G + 4 - m.box[2]} width={m.box[1]} height={m.box[2]} rx="4" />}
       {m.pads?.map(([x1, y1, x2, y2, w], i) => (
@@ -1035,6 +1391,478 @@ export function MoveFigure({ id, compact }: { id: string; compact?: boolean }) {
         {still && <Body m={m} p={m.start} ghost />}
         <Body m={m} p={p} />
       </Scene>
+    </svg>
+  );
+}
+
+// --- stretches: ease into the position, hold, ease out ---
+
+/** Lying on the back, head to the left: a band round the near foot raises the straight leg toward vertical. */
+function lyingHamstring(): Move {
+  const hip: Pt = [150, G - 9];
+  const shoulder = shoulderOf(hip, 270);
+  const pose = (a: number): Pose => {
+    const foot = step(hip, a, LEG);
+    const hand = step(shoulder, dirOf(shoulder, foot), 46);
+    return { hip, torso: 270, arm: to(hand[0], hand[1], "up"), leg: ang(a, a), leg2: ang(90, 90), foot: a + 90 };
+  };
+  return { view: "side", bandToFoot: true, mat: [62, 176], feel: [{ at: "thigh", side: 1 }], start: pose(118), end: pose(172) };
+}
+
+/** Front shin folded under the body, back leg long behind; from upright on the hands down onto the forearms. */
+function pigeon(): Move {
+  const front = ang(75, -96);
+  const back = ang(-68, -90);
+  return {
+    view: "side",
+    mat: [30, 176],
+    feel: [{ at: "hip" }],
+    start: { hip: [118, G - 14], torso: 172, arm: to(130, G - 2, 1), leg: front, leg2: back, shinScale: 0.5, foot2: -90 },
+    end: { hip: [116, G - 12], torso: 112, arm: ang(4, 90), leg: front, leg2: back, shinScale: 0.5, foot2: -90 },
+  };
+}
+
+/** Standing tall, the hand rests on the head while the ear tilts toward that shoulder; the other arm reaches down. */
+function sideNeck(): Move {
+  const hip: Pt = [130, STAND_Y];
+  const top = step(hip, 180, L.torso);
+  const pose = (neck: number, reach: number): Pose => {
+    const head = step(top, 180 + neck, L.head + 3);
+    return { hip, torso: 180, neck, arm: ang(reach, reach - 2), arm2: to(head[0] + 4, head[1] - 9, -1), leg: ang(5, 0), leg2: ang(-5, 0) };
+  };
+  return { view: "front", feel: [{ at: "neck" }], start: pose(0, 4), end: pose(40, 14) };
+}
+
+/** Both legs straight under a standing body, side view. */
+const STAND_LEGS = { leg: ang(0, 0), leg2: ang(-3, -1) };
+/** A spot a little further along from a shoulder, for hands placed relative to the body. */
+const off = (p: Pt, dx: number, dy: number): Pt => [p[0] + dx, p[1] + dy];
+/** Both knees on the floor in side view, hips at `hip`: shins flat behind, toes back. */
+const KNEEL = { foot: -90, foot2: -90 };
+
+// --- neck ---
+
+/** Sitting tall, hands clasped behind the head; the chin drops and the arms' weight follows it down. */
+function chinToChest(): Move {
+  const hip: Pt = [116, G - 40];
+  const sh = shoulderOf(hip, 180);
+  const pose = (neck: number): Pose => {
+    const head = step(step(hip, 180, L.torso), 180 + neck, L.head + 3);
+    const hand = step(head, 180 + neck + 80, L.head - 1);
+    // elbows out to the sides, so from here both bones look short
+    const elbow = off(head, -1, 17);
+    const fore = dist(elbow, hand) / L.fore;
+    const arm = ang(dirOf(sh, elbow), dirOf(elbow, hand));
+    return { hip, torso: 180, neck, reach: fore, upperReach: dist(sh, elbow) / (L.upper * fore), arm, leg: to(154, G, 1), leg2: to(148, G, 1) };
+  };
+  return { view: "side", box: [92, 36, 36], feel: [{ at: "neck" }], start: pose(-4), end: pose(-46) };
+}
+
+/** Turn the face toward one armpit and look down, that hand drawing the back of the head along. */
+function lookDownNeck(): Move {
+  const hip: Pt = [130, STAND_Y];
+  const top = step(hip, 180, L.torso);
+  const pose = (neck: number, turn: number, drop: number): Pose => {
+    const head = off(step(top, 180 + neck, L.head + 3), 0, drop);
+    return { hip, torso: 180, neck, head, turn, arm: to(head[0] + 3, head[1] - 9, 1), arm2: ang(-9, -5), leg: ang(5, 0), leg2: ang(-5, 0) };
+  };
+  return { view: "front", feel: [{ at: "neck", limb: 2 }], start: pose(0, 0, 0), end: pose(-30, 1, 3) };
+}
+
+// --- shoulders ---
+
+/** One straight arm across the chest, the other forearm hooked above its elbow drawing it closer. */
+function crossBody(): Move {
+  const hip: Pt = [130, STAND_Y];
+  const y = hip[1] - (L.torso - 3);
+  const base = { hip, torso: 180, leg: ang(5, 0), leg2: ang(-5, 0) };
+  return {
+    view: "front", edgedArms: true, feel: [{ at: "shoulder" }],
+    start: { ...base, arm: ang(-62, -66), arm2: to(130, y + 24, "down") },
+    end: { ...base, reach: 0.95, arm: ang(-84, -90), arm2: to(120, y - 1, "down") },
+  };
+}
+
+/** Lying on the side, facing us: the bottom elbow stays put while the top hand presses that forearm down. */
+function sleeper(): Move {
+  const hip: Pt = [142, G - 17];
+  const sh = shoulderOf(hip, 270);
+  const elbow: Pt = [sh[0] + 9, G - 4];
+  const pose = (a: number): Pose => {
+    const wrist = step(elbow, a, L.fore);
+    return {
+      hip, torso: 270, upperReach: 0.55, shift: [[0, 6], [2, -10]], head: [sh[0] - 17, G - 13], face: 262,
+      arm: ang(dirOf(off(sh, 0, 6), elbow), a), arm2: to(wrist[0] + 1, wrist[1] - 3, "up"),
+      leg: ang(66, 108), leg2: ang(78, 100),
+    };
+  };
+  return { view: "side", faceOn: true, over2: true, mat: [46, 180], feel: [{ at: "shoulder" }], start: pose(180), end: pose(108) };
+}
+
+/** Seen from the head end: from hands and knees, one arm slides under the chest until shoulder and cheek rest down. */
+function threadNeedle(): Move {
+  const knees = { leg: ang(8, 0), leg2: ang(-8, 0), shinScale: 0 };
+  return {
+    view: "front", under1: true, noShoes: true, edgedArms: true, mat: [58, 144], feel: [{ at: "shoulder" }],
+    start: { hip: [130, G - 44], torso: 0, torsoScale: 0.2, head: [130, G - 42], face: 180, shift: [[0, 0], [0, 0]], reach: 0.86, arm: to(151, G - 2, 1), arm2: to(109, G - 2, -1), ...knees },
+    end: { hip: [134, G - 40], torso: -28, torsoScale: 0.55, head: [146, G - 11], face: 116, shift: [[-3, 7], [1, -10]], reach: 1.18, arm: to(72, G - 3, "down"), arm2: to(105, G - 1, -1), ...knees },
+  };
+}
+
+/** Hands clasped behind the back, arms straightening and lifting away while the chest stays up. */
+function handClasp(): Move {
+  const pose = (a: number, torso: number): Pose => ({ hip: [124, STAND_Y], torso, arm: ang(a, a + 6), arm2: ang(a - 4, a + 4), ...STAND_LEGS });
+  return { view: "side", feel: [{ at: "torso", side: -1, span: [0.6, 0.92] }, { at: "shoulder" }], start: pose(-18, 180), end: pose(-66, 184) };
+}
+
+// --- chest ---
+
+/** Forearm up the door frame, elbow at shoulder height; step through until the chest opens. */
+function doorwayChest(): Move {
+  const elbowX = 92;
+  const pose = (x: number, front: number, reach: number): Pose => {
+    const hip: Pt = [x, G - LEG + 5];
+    const sh = shoulderOf(hip, 179);
+    const upper = dirOf(sh, [elbowX, sh[1]]);
+    return { hip, torso: 179, upperReach: reach, arm: ang(upper, 180), arm2: ang(4, 8), leg: to(front, G, 1), leg2: to(97, G, 1), foot: 90, foot2: 90 };
+  };
+  return {
+    view: "side", wall: [elbowX - 12, 152], feel: [{ at: "torso", side: -1, span: [0.55, 0.9] }],
+    start: pose(107, 114, 0.55), end: pose(120, 147, 1),
+  };
+}
+
+/** Lying on a roller along the spine, knees bent: the arms fall from pointing at the ceiling out to the sides and down. */
+function chestOpener(): Move {
+  const hip: Pt = [142, G - 17];
+  const base = { hip, torso: 270, leg: to(182, G, "up"), leg2: to(178, G, "up"), foot: 90 };
+  return {
+    view: "side", mat: [56, 162], bench: [92, 58, 11], feel: [{ at: "chest" }],
+    start: { ...base, arm: ang(180, 180) },
+    mid: { ...base, reach: 0.7, arm: ang(250, 250) },
+    end: { ...base, reach: 0.4, arm: ang(296, 296) },
+  };
+}
+
+// --- upper back ---
+
+/** Sitting back on the heels, the chest sinks toward the floor and the arms walk far forward. */
+function childsPose(): Move {
+  const hip: Pt = [92, G - 17];
+  const legs = { leg: ang(70, -90), leg2: ang(70, -90), ...KNEEL };
+  const sh = shoulderOf([90, G - 17], 93);
+  return {
+    view: "side", mat: [44, 170], feel: [{ at: "torso", side: 1, span: [0.35, 0.9] }],
+    start: { hip, torso: 166, arm: to(124, G - 18, -1), arm2: to(120, G - 18, -1), ...legs },
+    end: { hip: [90, G - 17], torso: 93, neck: -18, arm: to(sh[0] + 53, G - 2, "up"), arm2: to(sh[0] + 48, G - 2, "up"), ...legs },
+  };
+}
+
+/** Child's pose from above: both hands walk to one side, lengthening the other side of the back. */
+function sideReach(): Move {
+  const hip: Pt = [122, G - 34];
+  const legs = { leg: ang(166, -8), leg2: ang(-166, 8) };
+  return {
+    view: "front", back: true, rug: [62, G - 156, 160, 160], feel: [{ at: "torso", side: -1 }],
+    start: { hip, torso: 180, shift: [[0, 0], [0, 0]], arm: ang(166, 180), arm2: ang(194, 180), ...legs },
+    end: { hip, torso: 150, shift: [[-3, 9], [3, -9]], arm: ang(126, 124), arm2: ang(158, 122), ...legs },
+  };
+}
+
+// --- lower back ---
+
+/** On the back, hugging both knees in toward the chest. */
+function kneesToChest(): Move {
+  const hip: Pt = [136, G - 9];
+  return {
+    view: "side", mat: [60, 158], feel: [{ at: "hip" }],
+    start: { hip, torso: 270, arm: to(130, G - 3, "up"), arm2: to(128, G - 3, "up"), leg: ang(132, 36), leg2: ang(128, 34) },
+    end: { hip, torso: 270, arm: to(126, G - 37, "down"), arm2: to(122, G - 35, "down"), leg: ang(216, 74), leg2: ang(210, 72) },
+  };
+}
+
+/** Seen from above: arms out wide, both bent knees roll to one side while the face turns the other way. */
+function lyingTwist(): Move {
+  const hip: Pt = [130, G - 72];
+  const base = { hip, torso: 180, arm: ang(90, 90), arm2: ang(-90, -90) };
+  return {
+    view: "front", rug: [48, G - 156, 164, 160], feel: [{ at: "hip" }, { at: "torso", side: 1, span: [0.05, 0.5] }],
+    start: { ...base, turn: 0, leg: ang(6, 2), leg2: ang(-6, -2) },
+    end: { ...base, turn: 0.9, leg: ang(-72, 8), leg2: ang(-92, -12) },
+  };
+}
+
+/** Face down, hands under the shoulders; press the chest up while the hips stay on the floor. */
+function cobra(): Move {
+  const hip: Pt = [106, G - 7];
+  const legs = { leg: ang(-90, -90), leg2: ang(-90, -90), foot: -90, foot2: -90 };
+  const hands = { arm: to(146, G - 2, -1), arm2: to(142, G - 2, -1) };
+  return {
+    view: "side", mat: [20, 166], feel: [{ at: "torso", side: -1, span: [0.05, 0.55] }],
+    start: { hip, torso: 93, neck: 6, ...hands, ...legs },
+    end: { hip, torso: 138, neck: 22, ...hands, ...legs },
+  };
+}
+
+/** One arm overhead, lean away from it as if over a ball; feet and hips stay still. */
+function sideBend(): Move {
+  const base = { hip: [130, STAND_Y] as Pt, leg: ang(8, 2), leg2: ang(-8, -2) };
+  return {
+    view: "front", feel: [{ at: "torso", side: 1, span: [0.15, 0.85] }],
+    start: { ...base, torso: 180, arm: ang(176, 180), arm2: ang(-9, -6) },
+    end: { ...base, torso: 210, neck: 6, arm: ang(214, 238), arm2: ang(-3, -1) },
+  };
+}
+
+// --- hips ---
+
+/** On the back, one ankle crossed over the other knee; hands behind the bottom thigh draw it in. */
+function figureFour(): Move {
+  const hip: Pt = [136, G - 9];
+  const pose = (thigh: number, shin: number, lift: number): Pose => {
+    const knee = step(hip, thigh, L.thigh);
+    const hold = step(hip, thigh, L.thigh * 0.62);
+    const hands = lift ? to(hold[0], hold[1], "down") : to(130, G - 3, "up");
+    return { hip, torso: 270, arm: hands, arm2: hands, leg: to(knee[0] + 3, knee[1] - 5, lift ? "up" : 1), leg2: ang(thigh, shin) };
+  };
+  return { view: "side", mat: [60, 158], feel: [{ at: "hip" }], start: pose(132, 36, 0), end: pose(208, 84, 1) };
+}
+
+/** Sitting with the soles together and knees out, holding the feet and leaning in from the hips. */
+function butterfly(): Move {
+  const hip: Pt = [130, G - 12];
+  const ankle: Pt = [135, G - 3];
+  const pose = (thigh: number, lean: number): Pose => {
+    const knee = step(off(hip, HIP_HALF, 0), thigh, L.thigh);
+    const shin = dirOf(knee, ankle);
+    return {
+      hip, torso: 180, torsoScale: lean, head: [130, hip[1] - L.torso * lean - 11 + (1 - lean) * 22],
+      arm: to(133, G - 7, 1), arm2: to(127, G - 7, -1), leg: ang(thigh, shin), leg2: ang(-thigh, -shin),
+    };
+  };
+  return { view: "front", mat: [66, 128], feel: [{ at: "thigh", span: [0.15, 0.7] }, { at: "thigh", limb: 2, span: [0.15, 0.7] }], start: pose(112, 1), end: pose(86, 0.68) };
+}
+
+// --- quads and hip flexors ---
+
+/** Standing on one leg, a hand on the wall; the other hand draws the heel to the seat, knees together. */
+function standingQuad(): Move {
+  const hip: Pt = [122, STAND_Y];
+  const pose = (thigh: number, shin: number): Pose => {
+    const ankle = step(step(hip, thigh, L.thigh), shin, L.shin);
+    const sh = shoulderOf(hip, 180);
+    return { hip, torso: 180, arm: to(ankle[0], ankle[1], -1), arm2: to(166, sh[1] + 12, "down"), leg: ang(thigh, shin), leg2: ang(0, 0) };
+  };
+  return { view: "side", wall: [168, 150], feel: [{ at: "thigh", side: -1 }], start: pose(-4, -78), end: pose(-12, -166) };
+}
+
+/** Kneeling on one knee with the other foot flat in front; squeeze and glide the hips forward, staying upright. */
+function hipFlexor(): Move {
+  const pose = (x: number, y: number): Pose => {
+    const hip: Pt = [x, y];
+    const hands = to(x + 5, y - 8, -1);
+    return { hip, torso: 180, arm: hands, arm2: hands, leg: to(73, G - 3, "down"), leg2: to(160, G, "up"), foot: -90 };
+  };
+  return { view: "side", mat: [50, 130], feel: [{ at: "thigh", side: -1, span: [0, 0.65] }], start: pose(108, G - 41), end: pose(127, G - 35) };
+}
+
+/** Back foot up against a couch, other foot forward; lift the chest from leaning to upright. */
+function couchStretch(): Move {
+  const pose = (x: number, y: number, torso: number): Pose => {
+    const hip: Pt = [x, y];
+    const hands = torso < 165 ? to(142, G - 40, -1) : to(x + 8, y - 8, -1);
+    return { hip, torso, arm: hands, arm2: hands, leg: to(76, G - 36, "down"), leg2: to(148, G, "up"), foot: -100 };
+  };
+  return { view: "side", box: [38, 42, 36], mat: [84, 90], feel: [{ at: "thigh", side: -1, span: [0.1, 0.85] }], start: pose(106, G - 37, 138), end: pose(108, G - 39, 180) };
+}
+
+// --- hamstrings ---
+
+/** One heel on a low step, leg straight and toes up; hinge forward from the hips with a flat back. */
+function standingHamstring(): Move {
+  const pose = (hip: Pt, torso: number, hands: Pt): Pose => ({
+    hip, torso, arm: to(hands[0], hands[1], -1), arm2: to(hands[0] - 3, hands[1], -1),
+    leg: to(155, G - 22, "up"), leg2: to(102, G, 1), foot: 162,
+  });
+  return {
+    view: "side", box: [148, 36, 22], feel: [{ at: "thigh", side: 1 }],
+    start: pose([100, G - 71], 178, [112, G - 72]), end: pose([96, G - 69], 122, [130, G - 46]),
+  };
+}
+
+/** Sitting with both legs straight, tip forward from the hips and reach for the shins. */
+function forwardFold(): Move {
+  const hip: Pt = [88, G - 9];
+  const legs = { leg: ang(90, 90), leg2: ang(90, 90), foot: 178, foot2: 178 };
+  return {
+    view: "side", mat: [66, 118], feel: [{ at: "thigh", side: 1 }],
+    start: { hip, torso: 180, arm: to(112, G - 17, -1), arm2: to(108, G - 17, -1), ...legs },
+    end: { hip, torso: 121, arm: to(154, G - 15, "down"), arm2: to(150, G - 15, "down"), ...legs },
+  };
+}
+
+// --- calves ---
+
+const CALF_WALL = 176;
+
+/** Hands on the wall, lean in with the back heel down and that leg straight. */
+function wallCalf(): Move {
+  const pose = (hip: Pt, torso: number): Pose => {
+    const sh = shoulderOf(hip, torso);
+    const hands = to(CALF_WALL - 3, sh[1] + 2, "down");
+    return { hip, torso, arm: hands, arm2: hands, leg: to(82, G, 1), leg2: to(140, G, 1), foot: 90, foot2: 90 };
+  };
+  return { view: "side", wall: [CALF_WALL, 150], feel: [{ at: "shin", side: 1, span: [0.05, 0.65] }], start: pose([109, G - 68], 171), end: pose([123, G - 61], 153) };
+}
+
+/** The same stance, but the back knee bends and the hips sink, moving the stretch low by the ankle. */
+function bentKneeCalf(): Move {
+  const pose = (hip: Pt, torso: number): Pose => {
+    const sh = shoulderOf(hip, torso);
+    const hands = to(CALF_WALL - 3, sh[1] + 2, "down");
+    return { hip, torso, arm: hands, arm2: hands, leg: to(96, G, 1), leg2: to(144, G, 1), foot: 90, foot2: 90 };
+  };
+  return { view: "side", wall: [CALF_WALL, 150], feel: [{ at: "shin", side: 1, span: [0.45, 0.98] }], start: pose([112, G - 69], 170), end: pose([115, G - 53], 164) };
+}
+
+/** Ball of one foot on a step, the heel sinking below it; a hand on the wall for balance. */
+function stepCalf(): Move {
+  const toe: Pt = [147, G - 22];
+  const pose = (foot: number): Pose => {
+    const ankle = step(toe, foot + 180, 11);
+    const hip: Pt = [ankle[0] + 1, ankle[1] - LEG + 0.5];
+    const sh = shoulderOf(hip, 180);
+    const hands = to(169, sh[1] + 14, "down");
+    return { hip, torso: 180, arm: hands, arm2: hands, leg: ang(dirOf(hip, ankle), dirOf(hip, ankle)), leg2: to(ankle[0] - 16, ankle[1] - 9, 1), foot, foot2: 60 };
+  };
+  return { view: "side", box: [142, 30, 22], wall: [172, 170], feel: [{ at: "shin", side: 1, span: [0.05, 0.75] }], start: pose(76), end: pose(122) };
+}
+
+// --- arms and wrists ---
+
+/** Elbow to the ceiling, hand down the back; the other hand eases the elbow further back. */
+function overheadTriceps(): Move {
+  const hip: Pt = [124, STAND_Y];
+  const sh = shoulderOf(hip, 180);
+  const pose = (upper: number, fore: number): Pose => {
+    const elbow = step(sh, upper, L.upper);
+    return { hip, torso: 180, neck: -8, arm: ang(upper, fore), arm2: to(elbow[0] + 3, elbow[1] - 1, 1), ...STAND_LEGS };
+  };
+  return { view: "side", feel: [{ at: "upper" }], start: pose(188, 340), end: pose(207, 352) };
+}
+
+/** Palm on the wall behind at shoulder height, arm straight; turn and step the body away from it. */
+function bicepsWall(): Move {
+  const hand: Pt = [73, G - LEG - 42];
+  const pose = (x: number, torso: number): Pose => ({ hip: [x, STAND_Y + 1], torso, arm: to(hand[0], hand[1], "down"), arm2: ang(6, 12), leg: to(x - 6, G, 1), leg2: to(x + 10, G, 1), foot: 90, foot2: 90 });
+  return { view: "side", wall: [hand[0] - 11, 152], feel: [{ at: "upper" }, { at: "shoulder" }], start: pose(122, 178), end: pose(130, 182) };
+}
+
+/** One arm straight out; the other hand draws the hand down (fingers for the palm-up, its back for the palm-down). */
+function wrist(palmUp: boolean): Move {
+  const hip: Pt = [108, STAND_Y];
+  const sh = shoulderOf(hip, 180);
+  const pose = (bend: number): Pose => {
+    const end = step(sh, 90, ARM * 0.92);
+    // palm up: at the fingertips; palm down: over the knuckles
+    const at = step(end, 90 + bend, palmUp ? 10 : 3);
+    return { hip, torso: 180, reach: 0.92, wrist: bend, arm: ang(90, 90), arm2: to(at[0] + (palmUp ? 0 : 6), at[1] + (palmUp ? 3 : -1), "down"), ...STAND_LEGS };
+  };
+  return { view: "side", feel: [{ at: "fore" }], start: pose(palmUp ? -10 : 0), end: pose(-88) };
+}
+
+export const STRETCH_FIGS: Record<string, Move> = {
+  "neck-side-tilt": sideNeck(),
+  "chin-to-chest": chinToChest(),
+  "look-down-neck": lookDownNeck(),
+  "cross-body-shoulder": crossBody(),
+  sleeper: sleeper(),
+  "thread-the-needle": threadNeedle(),
+  "hand-clasp": handClasp(),
+  "doorway-chest": doorwayChest(),
+  "lying-chest-opener": chestOpener(),
+  "childs-pose": childsPose(),
+  "side-reach-childs-pose": sideReach(),
+  "knees-to-chest": kneesToChest(),
+  "lying-twist": lyingTwist(),
+  cobra: cobra(),
+  "standing-side-bend": sideBend(),
+  "figure-four": figureFour(),
+  pigeon: pigeon(),
+  butterfly: butterfly(),
+  "standing-quad": standingQuad(),
+  "kneeling-hip-flexor": hipFlexor(),
+  "couch-stretch": couchStretch(),
+  "standing-hamstring": standingHamstring(),
+  "lying-hamstring": lyingHamstring(),
+  "seated-forward-fold": forwardFold(),
+  "wall-calf": wallCalf(),
+  "bent-knee-calf": bentKneeCalf(),
+  "step-calf": stepCalf(),
+  "overhead-triceps": overheadTriceps(),
+  "biceps-wall": bicepsWall(),
+  "wrist-flexor": wrist(true),
+  "wrist-extensor": wrist(false),
+};
+
+/** The stretch clock: hold the start, ease in, hold the stretch with a slight breath, ease back out. 7 s a loop. */
+function useStretchPhase(key: string, enabled = true, hold = false): { t: number; still: boolean } {
+  const [t, setT] = useState(0);
+  const raf = useRef(0);
+  const still = reduceMotion();
+  useEffect(() => {
+    if (!enabled || still) return;
+    const t0 = performance.now();
+    const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+    const tick = (now: number) => {
+      const c = ((now - t0) % 7000) / 7000;
+      // held: stay in the stretch, breathing slowly
+      const v = hold ? 1 - 0.04 * Math.sin(c * Math.PI * 2) ** 2 : c < 0.12 ? 0 : c < 0.4 ? ease((c - 0.12) / 0.28) : c < 0.86 ? 1 - 0.04 * Math.sin(((c - 0.4) / 0.46) * Math.PI * 2) ** 2 : 1 - ease((c - 0.86) / 0.14);
+      setT(v);
+      raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf.current);
+  }, [key, enabled, still, hold]);
+  return { t, still };
+}
+
+/** A stretch drawn moving into position and holding; with reduced motion, the start is ghosted behind the stretch. */
+export function StretchFigure({ id, mirror, hold }: { id: string; mirror?: boolean; hold?: boolean }) {
+  const m = STRETCH_FIGS[id];
+  // animate only while on screen: a plan can list seven figures
+  const ref = useRef<SVGSVGElement>(null);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== "function") return;
+    const io = new IntersectionObserver(([e]) => setSeen(!!e?.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [id]);
+  const { t, still } = useStretchPhase(id, !!m && seen, hold);
+  const box = useMemo(() => (m ? tightBox(m) : ""), [m]);
+  if (!m) return null;
+  const [x0, , w] = box.split(" ").map(Number) as [number, number, number];
+  return (
+    <svg ref={ref} class="move stretch" viewBox={box} role="img" aria-label={tr("How the stretch looks")}>
+      <g transform={mirror ? `translate(${2 * x0 + w} 0) scale(-1 1)` : undefined}>
+        <Scene m={m}>
+          {still && <PersonBody m={m} p={m.start} ghost />}
+          <PersonBody m={m} p={still ? m.end : poseAt(m, t)} depth={still ? 1 : t} />
+        </Scene>
+      </g>
+    </svg>
+  );
+}
+
+/** One frame of a stretch at t, for checking poses. */
+export function StretchFrame({ id, t }: { id: string; t: number }) {
+  const m = STRETCH_FIGS[id];
+  if (!m) return null;
+  return (
+    <svg class="move stretch" viewBox={tightBox(m)}>
+      <Scene m={m}><PersonBody m={m} p={poseAt(m, t)} depth={t} /></Scene>
     </svg>
   );
 }
