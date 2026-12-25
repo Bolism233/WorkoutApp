@@ -412,3 +412,6 @@ button.preset:active { transform: scale(.98); }
 .st-timer .rest-ring.ready .fg { stroke: var(--t3); }
 .st-timer .cues, .st-timer .st-ctl { justify-self: stretch; text-align: left; }
 .st-timer h1, .empty .stage-title { color: var(--t1); }
+.move .feel { stroke: var(--acc); stroke-width: 9; stroke-linecap: round; filter: blur(1.6px); }
+.move .feel.spot { fill: var(--acc); stroke: none; }
+.move .band.strap { stroke: var(--t1); stroke-width: 2; stroke-opacity: .8; }
