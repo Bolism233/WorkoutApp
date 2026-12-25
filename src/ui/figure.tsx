@@ -158,6 +158,10 @@ interface Move {
   openPalm?: boolean;
   /** stretches, from above: the second leg ends up underneath, darkening into the far shade as the knees fall */
   shadeUnder?: boolean;
+  /** stretches, from above: lying on the back, the second leg underneath in the far shade, the first crossed over it */
+  crossedAbove?: boolean;
+  /** seen from above: turn the whole picture a quarter turn so he lies across the frame, head to the left */
+  lie?: boolean;
 }
 
 const G = 186; // ground line
@@ -1450,7 +1454,35 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
       </g>
     );
   };
-  const parts = m.tucked
+  // the figure four from above. Underneath: the far hand, the helping hand and the lower leg. The near arm
+  // reaches through the gap of the "4", over its thigh and under its shin; fingers show round both sides.
+  const crossed = () => {
+    if (!l2 || !a2) return null;
+    const grip = Math.max(0, (depth ?? 0) * 4 - 3).toFixed(2);
+    const fingers = ([[a1, 1], [a2, -1]] as const).map(([a, sd]) => {
+      const c = along(hp[1]!, l2.mid, (a.end[1] - hp[1]![1]) / (l2.mid[1] - hp[1]![1] || 1));
+      return [-3, 0, 3].map((dy) => <ellipse key={`${sd}${dy}`} cx={c[0] + sd * 7} cy={a.end[1] + dy} rx={3} ry={1.35} />);
+    });
+    return [
+      torso,
+      head,
+      arm(sh[1]!, a2, -1, "a2"),
+      arm(sh[0]!, a1, 1, "a1h", undefined, "hand"),
+      <g key="under" class="far">{jointLeg(hp[1]!, l2, -1, "l2")}</g>,
+      <g key="top-thigh" class="lifted">{jointLeg(hp[0]!, { mid: l1.mid, end: l1.mid }, 1, "l1")}</g>,
+      arm(sh[0]!, a1, 1, "a1u", undefined, "upper"),
+      arm(sh[0]!, a1, 1, "a1l", undefined, "lower"),
+      <g key="fingers" class="skin lifted" opacity={grip}>{fingers}</g>,
+      <g key="top-shin" class="lifted">
+        <Part a={l1.mid} b={l1.end} prof={P.shin} front={dirOf(l1.mid, l1.end) + 90} cls="skin" />
+        <Dot c={l1.mid} r={6} cls="skin" />
+        <g transform={`translate(${step(l1.end, -145, 7).join(" ")}) scale(1.2)`}><FlatFoot at={[0, 0]} turn={145} bare /></g>
+      </g>,
+    ];
+  };
+  const parts = m.crossedAbove
+    ? crossed()
+    : m.tucked
     ? tucked()
     : m.legsAbove
     ? [torso, head, near, a2 && arm(sh[1]!, a2, -1, "a2"), l2 && <g key="under" style={m.shadeUnder ? { filter: `brightness(${(1 - 0.34 * (depth ?? 0)).toFixed(2)})` } : undefined}>{jointLeg(hp[1]!, l2, -1, "l2")}</g>, <g key="top-leg" class={m.shadeUnder ? "lifted" : undefined}>{jointLeg(hp[0]!, l1, 1, "l1")}</g>]
@@ -1856,27 +1888,22 @@ function sideBend(): Move {
 // --- hips ---
 
 /**
- * On the back, the near ankle crossed over the far knee, the near knee falling out toward us (so that thigh
- * looks short); hands behind the far thigh draw it to the chest.
+ * Seen from above, lying on the back: one ankle crossed over the other knee, that knee out to the side, so
+ * the legs make a "4". Both hands reach behind the lower thigh and draw it toward the chest.
  */
 function figureFour(): Move {
-  const hip: Pt = [136, G - 9];
-  const pose = (thigh: number, ankle: Pt, knee: Pt, hands: Pt, foot: number, foot2: number): Pose => {
-    const farKnee = step(hip, thigh, L.thigh);
-    // the near ankle rests just on top of the far knee
-    const cross: Pt = [farKnee[0] + 2, farKnee[1] - 6];
-    return {
-      hip, torso: 270, arm: to(hands[0], hands[1], 1), arm2: to(hands[0] + 2, hands[1] - 4, 1), leg: ang(thigh, 0), leg2: ang(thigh, 0),
-      legPts: [[hip, knee, cross], [hip, farKnee, ankle]], foot, foot2,
-    };
-  };
-  // start: the far foot flat on the mat; end: that thigh past upright, its shin level
-  const flat = ik(hip, [180, G - 1], L.thigh, L.shin, "up");
-  const up = step(step(hip, 208, L.thigh), 90, L.shin);
+  const hip: Pt = [130, G - 84];
+  const at = (x: number, y: number): Pt => off(hip, x, y);
+  // knee and foot of the top leg (image right), then of the leg underneath, then the two hands
+  const pose = (knee: Pt, ankle: Pt, underKnee: Pt, underAnkle: Pt, hand: Pt, hand2: Pt): Pose => ({
+    hip, torso: 180, arm: to(...at(...hand), -1), arm2: to(...at(...hand2), 1), leg: ang(0, 0),
+    legPts: [[at(8, 0), at(...knee), at(...ankle)], [at(-8, 0), at(...underKnee), at(...underAnkle)]],
+  });
+  const start = pose([42, 31], [-19, 35], [-21, 48], [-19, 70], [40, 4], [-40, 4]);
+  const end = pose([43, 16], [-20, 21], [-23, 35], [-20, 53], [-7, 13], [-23, 12]);
   return {
-    view: "side", seat: true, mat: [60, 158], feel: [{ at: "hip", off: [3, -2] }],
-    start: pose(dirOf(hip, flat.mid), flat.end, [171, G - 17], [147, G - 3], 205, 90),
-    end: { ...pose(208, up, [151, G - 27], [128, G - 23], 200, 150), reach: 0.84 },
+    view: "front", lie: true, crossedAbove: true, noShoes: true, rug: [67, G - 160, 126, 164], feel: [{ at: "hip", off: [8, 1] }],
+    start, mid: pose([43, 24], [-20, 28], [-22, 42], [-20, 62], [24, 2], [-38, 8]), end,
   };
 }
 
@@ -2099,28 +2126,41 @@ export function StretchFigure({ id, mirror, hold }: { id: string; mirror?: boole
     return () => io.disconnect();
   }, [id]);
   const { t, still } = useStretchPhase(id, !!m && seen, hold);
-  const box = useMemo(() => (m ? tightBox(m) : ""), [m]);
+  const frame = useMemo(() => (m ? stretchFrame(m) : { box: "" }), [m]);
   if (!m) return null;
+  const { box, turn } = frame;
   const [x0, , w] = box.split(" ").map(Number) as [number, number, number];
   return (
     <svg ref={ref} class="move stretch" viewBox={box} role="img" aria-label={tr("How the stretch looks")}>
       <g transform={mirror ? `translate(${2 * x0 + w} 0) scale(-1 1)` : undefined}>
-        <Scene m={m}>
-          {still && <PersonBody m={m} p={m.start} ghost />}
-          <PersonBody m={m} p={still ? m.end : poseAt(m, t)} depth={still ? 1 : t} />
-        </Scene>
+        <g transform={turn}>
+          <Scene m={m}>
+            {still && <PersonBody m={m} p={m.start} ghost />}
+            <PersonBody m={m} p={still ? m.end : poseAt(m, t)} depth={still ? 1 : t} />
+          </Scene>
+        </g>
       </g>
     </svg>
   );
+}
+
+/** The viewBox for a stretch, and the transform that lays a top-down figure across the frame. */
+function stretchFrame(m: Move): { box: string; turn?: string } {
+  if (!m.lie || !m.rug) return { box: tightBox(m) };
+  // frame the mat itself after a quarter turn anticlockwise: (px, py) -> (py, -px)
+  const [x, y, w, h] = m.rug;
+  const pad = 4;
+  return { box: `${y - pad} ${-(x + w) - pad} ${h + 2 * pad} ${w + 2 * pad}`, turn: "rotate(-90)" };
 }
 
 /** One frame of a stretch at t, for checking poses. */
 export function StretchFrame({ id, t }: { id: string; t: number }) {
   const m = STRETCH_FIGS[id];
   if (!m) return null;
+  const { box, turn } = stretchFrame(m);
   return (
-    <svg class="move stretch" viewBox={tightBox(m)}>
-      <Scene m={m}><PersonBody m={m} p={poseAt(m, t)} depth={t} /></Scene>
+    <svg class="move stretch" viewBox={box}>
+      <g transform={turn}><Scene m={m}><PersonBody m={m} p={poseAt(m, t)} depth={t} /></Scene></g>
     </svg>
   );
 }
