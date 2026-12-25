@@ -22,6 +22,8 @@
 
 - Redrawn again after a second phone check (2026-12-25): thread the needle (hips stay high over visible thighs, the threading arm lies straight on the floor, the supporting elbow points out, no box-shaped hips) and knees to chest (thighs pulled onto the chest, heels near the thighs, hands round the shins, glow along the lower back).
 
+- Thread the needle is now a side view (2026-12-25): from the head end the sloping torso looked upright with the head dropped to the floor. Side view: table-top start; at full stretch the hips stay high over the knees, the torso slopes down, the head rests on the mat, and the threading arm lies along the mat under the chest. The views list above is out of date for this one.
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch
