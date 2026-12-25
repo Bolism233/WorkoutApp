@@ -1029,6 +1029,145 @@ function Body({ m, p, ghost, depth, detail }: { m: Move; p: Pose; ghost?: boolea
   );
 }
 
+// --- illustrated person: the same skeleton drawn as a flat illustration, with skin, clothes, hair and shoes ---
+
+type W = [Pt, number];
+/** A limb or body part as one smooth tapered shape through the given points, each with its own width. */
+function Taper({ pts, cls, caps = [true, true] }: { pts: W[]; cls: string; caps?: [boolean, boolean] }) {
+  const left: Pt[] = [], right: Pt[] = [];
+  pts.forEach(([p, w], i) => {
+    const a = pts[Math.max(0, i - 1)]![0], b = pts[Math.min(pts.length - 1, i + 1)]![0];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    left.push([p[0] + (nx * w) / 2, p[1] + (ny * w) / 2]);
+    right.push([p[0] - (nx * w) / 2, p[1] - (ny * w) / 2]);
+  });
+  const poly = [...left, ...right.reverse()].map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+  const [p0, w0] = pts[0]!, [p1, w1] = pts[pts.length - 1]!;
+  return (
+    <g class={cls}>
+      {caps[0] && <circle cx={p0[0]} cy={p0[1]} r={w0 / 2} />}
+      {caps[1] && <circle cx={p1[0]} cy={p1[1]} r={w1 / 2} />}
+      <polygon points={poly} />
+    </g>
+  );
+}
+const along = (a: Pt, b: Pt, t: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+
+/** The head in its own frame: up is -y, the face looks toward +x. Side view shows a profile with a ponytail; front view a face. */
+function Head({ c, axis, front }: { c: Pt; axis: number; front: boolean }) {
+  const r = L.head;
+  return (
+    <g transform={`translate(${c[0].toFixed(1)} ${c[1].toFixed(1)}) rotate(${(180 - axis).toFixed(1)})`}>
+      {front ? (
+        <>
+          <circle class="skin" r={r} />
+          <path class="hair" d="M-10.6 0 C-11.6 -12 11.6 -12 10.6 0 C9.6 -5 5 -7.6 0 -7.6 C-5 -7.6 -9.6 -5 -10.6 0 Z" />
+          <circle class="eye" cx={-3.6} cy={0.6} r={1.2} />
+          <circle class="eye" cx={3.6} cy={0.6} r={1.2} />
+          <path class="mouth" d="M-2 5 Q0 6.2 2 5" />
+        </>
+      ) : (
+        <>
+          <ellipse class="hair" cx={-11.6} cy={-6.5} rx={3.4} ry={6.6} transform="rotate(38 -11.6 -6.5)" />
+          <circle class="tie" cx={-9} cy={-7.4} r={1.7} />
+          <circle class="skin" r={r} />
+          <path class="skin" d="M9.4 -2.5 L12.2 1.6 L9.2 2.8 Z" />
+          <path class="hair" d="M5 -9.4 C-1 -12.8 -11.6 -10.6 -10.8 -0.5 C-10.6 3 -9.4 5.4 -7.4 6.6 L-5.6 0.6 C-4.6 -3.6 0 -6.4 6.6 -6.6 Z" />
+          <ellipse class="ear" cx={-2.2} cy={1.2} rx={1.8} ry={2.6} />
+          <circle class="eye" cx={5.2} cy={-0.8} r={1.2} />
+          <path class="mouth" d="M8.6 5.4 Q7.6 6 6.6 5.6" />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** A shoe from the ankle along the foot, sole on the side away from the shin. */
+function Shoe({ ankle, dir, front, out }: { ankle: Pt; dir: number; front: boolean; out: 1 | -1 }) {
+  if (front) {
+    const c: Pt = [ankle[0] + out * 2.5, ankle[1] + 2];
+    return <g class="shoe"><ellipse cx={c[0]} cy={c[1]} rx={5.6} ry={3.6} /><rect class="sole" x={c[0] - 5.6} y={c[1] + 1.4} width={11.2} height={2.2} rx={1.1} /></g>;
+  }
+  const heel = step(ankle, dir + 180, 2.5), toe = step(ankle, dir, 12.5);
+  const sole = dir - 90;
+  return (
+    <g class="shoe">
+      <Taper pts={[[heel, 7.5], [toe, 6]]} cls="upper" />
+      <Taper pts={[[step(heel, sole, 3), 2.4], [step(toe, sole, 2.6), 2.4]]} cls="sole" />
+    </g>
+  );
+}
+
+function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; ghost?: boolean }) {
+  const k = skeleton(m, p);
+  const { front, top, headC, sh, hp, a1, a2, l1, l2 } = k;
+  const axis = p.torso + (p.neck ?? 0);
+  const neckBase = step(p.hip, p.torso, L.torso * (p.torsoScale ?? 1) - 1);
+
+  const leg = (h: Pt, l: { mid: Pt; end: Pt }, given: number | undefined, out: 1 | -1, scale: number, key: string) => {
+    const dir = given ?? dirOf(l.mid, l.end) + 90;
+    return (
+      <g key={key}>
+        {(front || scale >= 0.7) && <Shoe ankle={l.end} dir={dir} front={front} out={out} />}
+        <Taper pts={[[h, 13], [along(h, l.mid, 0.5), 11.5], [l.mid, 8.6]]} cls="legs" />
+        <Taper pts={[[l.mid, 8.6], [along(l.mid, l.end, 0.3), 9.4], [l.end, 5.6]]} cls="legs" />
+      </g>
+    );
+  };
+  const arm = (s0: Pt, a: { mid: Pt; end: Pt }, key: string) => {
+    const handC = step(a.end, dirOf(a.mid, a.end), 2.2);
+    return (
+      <g key={key}>
+        <Taper pts={[[s0, 8], [a.mid, 6.2]]} cls="skin" />
+        <Taper pts={[[a.mid, 6.2], [along(a.mid, a.end, 0.55), 5.6], [a.end, 4.4]]} cls="skin" />
+        <ellipse class="skin" cx={handC[0]} cy={handC[1]} rx={3.4} ry={4.6} transform={`rotate(${(180 - dirOf(a.mid, a.end)).toFixed(1)} ${handC[0].toFixed(1)} ${handC[1].toFixed(1)})`} />
+        <Taper pts={[[s0, 9.6], [along(s0, a.mid, 0.45), 8.4]]} cls="shirt" />
+      </g>
+    );
+  };
+  const tw = front ? [27, 23, 29, 30] : [18, 15, 17.5, 14];
+  const torso = (
+    <g key="torso">
+      <Taper pts={[[neckBase, 5.6], [headC, 5.6]]} cls="skin" />
+      {front && sh.map((q, i) => <circle key={`sh${i}`} class="shirt" cx={q[0]} cy={q[1] + 1} r={5.2} />)}
+      <Taper pts={[[p.hip, tw[0]!], [along(p.hip, top, 0.35), tw[1]!], [along(p.hip, top, 0.72), tw[2]!], [top, tw[3]!]]} cls="shirt" caps={[false, !front]} />
+      <Taper pts={[[p.hip, tw[0]!], [along(p.hip, top, 0.16), tw[0]! - 1.5]]} cls="legs" caps={[false, false]} />
+      <ellipse class="legs" cx={p.hip[0]} cy={p.hip[1]} rx={tw[0]! / 2} ry={front ? 6 : 7} transform={`rotate(${(180 - p.torso).toFixed(1)} ${p.hip[0].toFixed(1)} ${p.hip[1].toFixed(1)})`} />
+    </g>
+  );
+  const head = <Head key="head" c={headC} axis={axis} front={front} />;
+  const hideLegs = m.hideLegs;
+  const nearScale = p.shinScale ?? 1;
+  const parts = front
+    ? [
+        !hideLegs && l2 && leg(hp[1]!, l2, undefined, -1, 1, "l2"),
+        !hideLegs && leg(hp[0]!, l1, undefined, 1, 1, "l1"),
+        torso,
+        head,
+        arm(sh[0]!, a1, "a1"),
+        a2 && arm(sh[1]!, a2, "a2"),
+      ]
+    : [
+        !hideLegs && l2 && <g key="far-l" class="far">{leg(hp[1]!, l2, p.foot2, -1, 1, "l2")}</g>,
+        p.arm2 && a2 && <g key="far-a" class="far">{arm(sh[1]!, a2, "a2")}</g>,
+        torso,
+        head,
+        !hideLegs && leg(hp[0]!, l1, p.foot, 1, nearScale, "l1"),
+        arm(sh[0]!, a1, "a1"),
+      ];
+  return (
+    <g class={`person ${ghost ? "ghost" : ""}`}>
+      {parts}
+      {m.bandToFoot && !ghost && (() => {
+        const toe = step(l1.end, p.foot ?? 0, 8);
+        return <polyline class="band strap" fill="none" points={`${a1.end[0]},${a1.end[1]} ${toe[0]},${toe[1]} ${a1.end[0] + 2},${a1.end[1] + 3}`} />;
+      })()}
+      {m.feel && !ghost && depth !== undefined && m.feel.map((f, i) => feelMark(f, k, depth, i))}
+    </g>
+  );
+}
+
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Scene({ m, children }: { m: Move; children: preact.ComponentChildren }) {
@@ -1197,8 +1336,8 @@ export function StretchFigure({ id, mirror }: { id: string; mirror?: boolean }) 
     <svg class="move stretch" viewBox={box} role="img" aria-label="How the stretch looks">
       <g transform={mirror ? `translate(${2 * x0 + w} 0) scale(-1 1)` : undefined}>
         <Scene m={m}>
-          {still && <Body m={m} p={m.start} ghost detail />}
-          <Body m={m} p={still ? m.end : poseAt(m, t)} depth={still ? 1 : t} detail />
+          {still && <PersonBody m={m} p={m.start} ghost />}
+          <PersonBody m={m} p={still ? m.end : poseAt(m, t)} depth={still ? 1 : t} />
         </Scene>
       </g>
     </svg>
@@ -1211,7 +1350,7 @@ export function StretchFrame({ id, t }: { id: string; t: number }) {
   if (!m) return null;
   return (
     <svg class="move stretch" viewBox={tightBox(m)}>
-      <Scene m={m}><Body m={m} p={poseAt(m, t)} depth={t} detail /></Scene>
+      <Scene m={m}><PersonBody m={m} p={poseAt(m, t)} depth={t} /></Scene>
     </svg>
   );
 }

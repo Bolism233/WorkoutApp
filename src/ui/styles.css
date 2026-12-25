@@ -419,3 +419,15 @@ button.preset:active { transform: scale(.98); }
 .move .hand.far { fill: var(--t3); opacity: .7; }
 .move .eye { fill: var(--card); }
 .move .mat { fill: color-mix(in srgb, var(--acc) 22%, var(--card)); }
+.person .skin { fill: #d8a487; }
+.person .ear { fill: #c38a6d; }
+.person .hair { fill: #6a4a35; }
+.person .tie { fill: var(--acc); }
+.person .eye { fill: #2b211d; }
+.person .mouth { fill: none; stroke: #9c5f4c; stroke-width: 1; stroke-linecap: round; }
+.person .shirt { fill: #7092ad; }
+.person .legs { fill: #4a5563; }
+.person .shoe .upper, .person .shoe ellipse { fill: #e6e6e9; }
+.person .shoe .sole { fill: #9b9ba3; }
+.person .far { filter: brightness(.68); }
+.person.ghost { opacity: .3; }
