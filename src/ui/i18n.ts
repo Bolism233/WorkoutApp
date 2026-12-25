@@ -1,5 +1,6 @@
 import type { Exercise, Gear, LoadKind, Muscle, Routine, Settings } from "../engine/types";
 import { GEAR, MUSCLES } from "../engine/types";
+import type { Stretch, StretchArea } from "../engine/stretch";
 import { PRESETS, catalogExercises, starterExercises, starterRoutines } from "../engine/seed";
 
 /**
@@ -143,6 +144,12 @@ const ZH: Record<string, string> = {
   // how-to
   "Side": "侧面", "From above": "俯视", "View": "视角", "How the movement looks from above, start to finish": "俯视角度下动作从开始到结束的样子",
   "Watch a demo video": "观看示范视频", "No muscles set for this exercise yet. Add them in Routines by tapping the exercise.": "这个动作还没有设置肌肉。可以在训练计划里点这个动作添加。",
+  // stretching
+  Stretch: "拉伸", "Pick an area to loosen up.": "选一个想放松的部位。", "Full body": "全身",
+  "About {n} min": "约 {n} 分钟", "Hold each": "每个保持", "{n} s": "{n} 秒", "{n} s each side": "每侧 {n} 秒",
+  Start: "开始", "Stretch {a} of {b}": "第 {a}/{b} 个拉伸", "Left side": "左侧", "Right side": "右侧",
+  "Get ready": "准备", "Switch sides": "换另一侧", Pause: "暂停", Resume: "继续", End: "结束", Paused: "已暂停",
+  "All done": "全部完成", "{area} · {n} min": "{area} · {n} 分钟", "Back to stretches": "返回拉伸",
   Primary: "主要", "Also works": "辅助", Front: "正面", Back: "背面", "Body side": "身体正反面", Close: "关闭",
 };
 
@@ -272,6 +279,58 @@ export const kindName = (k: LoadKind) => (lang === "zh" ? KIND_ZH[k] : k);
 
 const GEAR_ZH: Record<Gear, string> = { cable: "龙门架", row: "划船机", bench: "训练凳", dumbbell: "哑铃", band: "弹力带", vest: "负重背心", bar: "单杠", barbell: "杠铃", rack: "深蹲架", legpress: "腿举机", legext: "腿屈伸机", legcurl: "腿弯举机" };
 export const gearName = (g: Gear) => (lang === "zh" ? GEAR_ZH[g] : GEAR[g]);
+
+// ---- stretches ----
+
+const STRETCH_ZH: Record<string, { name: string; cues: string[] }> = {
+  "neck-side-tilt": { name: "颈部侧面拉伸", cues: ["坐直或站直，肩膀放松下沉", "耳朵向肩膀靠，同侧手轻放在头上", "另一只手向地面伸，可以拉得更深"] },
+  "chin-to-chest": { name: "低头颈后拉伸", cues: ["坐直，下巴自然向胸口落", "双手在脑后交扣，靠手臂的重量轻轻带动", "不要用力拉，让头自然垂下"] },
+  "look-down-neck": { name: "看向腋下颈部拉伸", cues: ["把头转向一侧腋窝，眼睛向下看", "同侧手放在后脑，轻轻下拉", "另一侧肩膀保持下沉"] },
+  "cross-body-shoulder": { name: "胸前抱臂肩部拉伸", cues: ["一只手臂伸直横过胸前", "另一只前臂勾住手肘上方，把它拉近", "肩膀下沉，远离耳朵"] },
+  "sleeper": { name: "睡姿肩后侧拉伸", cues: ["侧卧，下方手臂在身前与肩同高，屈肘成直角", "用上方的手轻轻把下方前臂压向地面", "肩后侧有拉伸感就停，不要到疼痛"] },
+  "thread-the-needle": { name: "穿针式", cues: ["双手双膝着地跪好", "一只手掌心朝上从身体下方穿过，让肩膀和脸颊贴地", "呼气，每次呼吸再下沉一点"] },
+  "hand-clasp": { name: "背后扣手拉伸", cues: ["双手在背后交扣", "伸直手臂，向后抬离背部", "挺胸，肩膀下沉"] },
+  "doorway-chest": { name: "门框胸部拉伸", cues: ["前臂靠在门框上，手肘与肩同高", "同侧脚向前迈一步，直到胸部有拉伸感", "肩膀下沉，肋骨收住"] },
+  "lying-chest-opener": { name: "仰卧开胸", cues: ["仰卧，让卷起的毛巾或泡沫轴沿脊柱垫在背下", "手臂向两侧自然打开，掌心朝上", "放松，让重力帮你打开胸部"] },
+  "childs-pose": { name: "婴儿式", cues: ["跪坐在脚跟上，双臂贴地向前伸", "让胸口向地面下沉", "慢慢呼吸，把气吸到后背"] },
+  "side-reach-childs-pose": { name: "侧伸婴儿式", cues: ["从婴儿式开始，双手一起向一侧移动", "感受另一侧后背的拉伸", "臀部保持坐向脚跟"] },
+  "knees-to-chest": { name: "仰卧抱膝", cues: ["仰卧，双手把两膝抱向胸口", "让下背部放松贴向地面", "需要的话可以左右轻轻摇晃"] },
+  "lying-twist": { name: "仰卧扭转", cues: ["仰卧，双臂向两侧打开", "屈膝，让两膝一起倒向一侧", "双肩保持贴地"] },
+  "cobra": { name: "眼镜蛇式", cues: ["俯卧，双手放在肩膀下方", "轻轻撑起上身，髋部保持贴地", "撑到下背部觉得轻松的高度即可"] },
+  "standing-side-bend": { name: "站姿体侧屈", cues: ["站直，一只手臂向头顶伸", "身体向另一侧弯，像绕过一个大球", "双脚踩稳，髋部不动"] },
+  "figure-four": { name: "仰卧 4 字拉伸", cues: ["仰卧，一侧脚踝搭在另一侧膝盖上", "把下面那条腿的大腿拉向胸口", "头和肩膀放松贴地"] },
+  "pigeon": { name: "鸽子式", cues: ["从双手双膝着地开始，一侧膝盖向前放到手腕后方，小腿斜着放", "另一条腿向后伸直", "用手撑住上身，想拉得更深就降到前臂"] },
+  "butterfly": { name: "蝴蝶式", cues: ["坐下，脚掌相对，膝盖向两侧打开", "握住双脚，坐直", "从髋部向前倾，可以拉得更深"] },
+  "standing-quad": { name: "站姿股四头肌拉伸", cues: ["单腿站立，需要时扶墙", "把另一只脚跟拉向臀部", "两膝并拢，骨盆向下收"] },
+  "kneeling-hip-flexor": { name: "跪姿髋屈肌拉伸", cues: ["单膝跪地，另一只脚踩在身前", "夹紧跪地腿的臀部，把髋部向前移", "上身保持直立，不要塌腰"] },
+  "couch-stretch": { name: "沙发拉伸", cues: ["跪下，后脚背靠在沙发或墙上", "另一只脚向前踩，挺起胸", "如果太强烈，上身可以向前倾"] },
+  "standing-hamstring": { name: "站姿腘绳肌拉伸", cues: ["一只脚跟放在矮台阶上，腿伸直，脚尖朝上", "背部挺平，从髋部向前倾", "大腿后侧有拉伸感就停"] },
+  "lying-hamstring": { name: "仰卧腘绳肌拉伸", cues: ["仰卧，用弹力带或毛巾套住一只脚", "把伸直的腿抬起，直到有拉伸感", "另一条腿平放在地上"] },
+  "seated-forward-fold": { name: "坐姿体前屈", cues: ["坐下，双腿向前伸直", "从髋部向前倾，手伸向小腿或脚尖", "背部保持舒展，不要靠弓背去够"] },
+  "wall-calf": { name: "扶墙小腿拉伸", cues: ["双手扶墙，一只脚向后撤，脚跟踩地", "身体向前靠，后腿保持伸直", "后脚脚尖朝正前方"] },
+  "bent-knee-calf": { name: "屈膝小腿拉伸", cues: ["双手扶墙，一只脚向后撤，脚跟踩地", "弯曲后腿膝盖，髋部下沉", "拉伸感在更低处，靠近脚踝"] },
+  "step-calf": { name: "台阶小腿拉伸", cues: ["一只脚的前脚掌踩在台阶上", "让脚跟下沉到台阶以下", "扶住扶手或墙保持平衡"] },
+  "overhead-triceps": { name: "过头肱三头肌拉伸", cues: ["一只手臂举过头顶，屈肘，手放到背后", "另一只手轻轻把手肘向后推", "抬头，肋骨收住"] },
+  "biceps-wall": { name: "扶墙肱二头肌拉伸", cues: ["手掌贴在身后的墙上，与肩同高，手臂伸直", "身体慢慢向远离墙的方向转", "手臂前侧有拉伸感就停"] },
+  "wrist-flexor": { name: "手腕屈肌拉伸", cues: ["一只手臂向前伸直，掌心朝上", "另一只手轻轻把手指向下、向后拉", "手肘保持伸直"] },
+  "wrist-extensor": { name: "手腕伸肌拉伸", cues: ["一只手臂向前伸直，掌心朝下", "另一只手轻轻把手背向下压", "手肘保持伸直"] },
+};
+const AREA_ZH: Record<string, string> = {
+  "neck": "颈部",
+  "shoulders": "肩部",
+  "chest": "胸部",
+  "upper-back": "上背部",
+  "lower-back": "下背部与核心",
+  "hips": "髋部与臀部",
+  "quads": "股四头肌与髋屈肌",
+  "hamstrings": "腘绳肌",
+  "calves": "小腿",
+  "arms": "手臂与手腕",
+  "full-body": "全身",
+};
+export const stretchName = (s: Pick<Stretch, "id" | "name">) => (lang === "zh" ? STRETCH_ZH[s.id]?.name ?? s.name : s.name);
+export const stretchCues = (s: Pick<Stretch, "id" | "cues">) => (lang === "zh" ? STRETCH_ZH[s.id]?.cues ?? s.cues : s.cues);
+export const areaName = (a: Pick<StretchArea, "id" | "name">) => (lang === "zh" ? AREA_ZH[a.id] ?? a.name : a.name);
 
 // ---- warm-ups, routines, presets ----
 

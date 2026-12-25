@@ -297,6 +297,7 @@ export function Stepper({ label, value, onDown, onUp }: { label: string; value: 
 
 const paths: Record<string, string> = {
   today: "M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  stretch: "M12 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 4l4 6h6l4-6M12 10v5M8 21l4-6 4 6",
   history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
   routines: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   setup: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",

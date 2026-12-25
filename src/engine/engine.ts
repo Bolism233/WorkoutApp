@@ -2,6 +2,7 @@ import { DEFAULT_GEAR, DEFAULT_GYM_WEIGHTS, canDo, gearOf } from "./gear";
 import { DEFAULT_BARBELL, DEFAULT_MACHINES, ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
+import { stretchAreaFor, stretchAreas, stretchPlan, stretchSeconds, stretchSteps } from "./stretch";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
 import { GEAR, type Block, type Clock, type Equipment, type Exercise, type Gear, type GearNeed, type LoadKind, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
 
@@ -258,6 +259,13 @@ export function createEngine(store: Store, clock: Clock) {
   }
 
   return {
+    // stretching: fixed plans and their timed steps; nothing about a session is stored
+    stretchAreas,
+    stretchPlan,
+    stretchAreaFor,
+    stretchSteps,
+    stretchSeconds,
+
     home() {
       const w = current();
       const next = nextRoutine();

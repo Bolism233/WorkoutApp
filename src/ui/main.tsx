@@ -8,6 +8,7 @@ import { setLang, t as tr } from "./i18n";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
+import { Stretch } from "./stretch";
 import { applyTheme } from "./theme";
 import { SummaryScreen, WorkoutScreen } from "./workout";
 import "./styles.css";
@@ -45,6 +46,7 @@ const wake = createWakeLock();
 
 const TABS = [
   ["today", "Today"],
+  ["stretch", "Stretch"],
   ["history", "History"],
   ["routines", "Routines"],
   ["setup", "Setup"],
@@ -52,7 +54,7 @@ const TABS = [
 
 function readHash(): string {
   const h = location.hash.replace("#", "");
-  return ["today", "workout", "history", "routines", "setup"].includes(h) ? h : "today";
+  return ["today", "workout", "stretch", "history", "routines", "setup"].includes(h) ? h : "today";
 }
 
 function App() {
@@ -159,6 +161,7 @@ function App() {
   const r = route === "workout" && !inWorkout && !summary ? "today" : route;
   if (summary) page = <SummaryScreen s={summary} onDone={() => { setSummary(null); go("today"); }} />;
   else if (r === "workout") page = <WorkoutScreen engine={engine} run={run} rest={rest ? { left, total: rest.total, nudge, skip: closeRest } : null} onRest={startRest} onFinished={(s) => { setRest(null); setSummary(s); }} onCancel={() => go("today")} />;
+  else if (r === "stretch") page = <Stretch engine={engine} />;
   else if (r === "history") page = <History engine={engine} run={run} />;
   else if (r === "routines") page = <Routines engine={engine} run={run} />;
   else if (r === "setup") page = <Setup engine={engine} run={run} syncStatus={syncStatus} />;

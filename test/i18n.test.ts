@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalogExercises, defaultSettings, PRESETS, starterExercises, starterRoutines } from "../src/engine/seed";
-import { exCues, exName, exNameToSave, nameText, routineName, setLang, t, topHint, warmupStored, warmupText } from "../src/ui/i18n";
+import { areaName, exCues, exName, exNameToSave, nameText, routineName, setLang, stretchCues, stretchName, t, topHint, warmupStored, warmupText } from "../src/ui/i18n";
+import { setup } from "./helpers";
 
 const zh = () => setLang({ ...defaultSettings(), language: "zh" });
 const en = () => setLang({ ...defaultSettings(), language: "en" });
@@ -23,6 +24,21 @@ describe("Simplified Chinese", () => {
       expect(nameText(`${p.name} 2`)).toMatch(/ 2$/);
       for (const w of p.warmup) expect(warmupText(w)).not.toBe(w);
     }
+  });
+
+  it("translates every stretch, tip and area", () => {
+    zh();
+    // through the engine's own list, so a new stretch or area without Chinese fails here
+    for (const a of setup().engine.stretchAreas()) {
+      expect(areaName(a)).not.toBe(a.name);
+      for (const s of setup().engine.stretchPlan(a.id).stretches) {
+        expect(stretchName(s)).not.toBe(s.name);
+        const cues = stretchCues(s);
+        expect(cues.length).toBe(s.cues.length);
+        cues.forEach((c, i) => expect(c).not.toBe(s.cues[i]));
+      }
+    }
+    en();
   });
 
   it("has Chinese for every t(\"...\") string in the UI", () => {
