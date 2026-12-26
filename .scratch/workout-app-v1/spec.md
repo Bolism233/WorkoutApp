@@ -28,7 +28,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Plate helper**: shows which cable plates make a load (e.g. 65 = 25 + 25 + 15).
 - **Ramp-up sets**: warm-up sets suggested before the first heavy exercise of a workout (about 50% × 8, then about 75% × 4, rounded onto the load ladder).
 - **Warm-up checklist**: a short, unlogged general warm-up shown at the start of a workout, specific to the routine.
-- **Theme preset**: a named set of 4 color roles (background neutral, raised surface, text, accent) plus a muted "target hit" green.
+- **Palette**: one of six named colour sets (Warm, Monochrome, Muted, Sage, Harbor, Rosewood), each with a light and a dark version that follows the phone's setting. One accent per palette. Kept on the phone only. Replaced the three dark theme presets and the custom accent (ticket 27).
 - **Gear**: a piece of equipment a place can have: cable, row machine, bench, dumbbells, bands, vest, pull-up bar, barbell, rack, leg press, leg extension, leg curl. A sturdy box or step counts as a bench. An exercise needs all of its gear, or any one of it.
 - **Stretch plan**: three or four stretches for one body area (or the full-body set), each held for the chosen time (20–60 s, 30 by default), on each side where it has sides, with a 5 s get ready before each hold. Not logged.
 - **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one. Every workout records where it was done (none recorded means Home). Cable and machine targets count only workouts at the same place; dumbbell and barbell targets too, carrying on from the other place when there are none here; bands, vest and bodyweight count every workout.
@@ -88,9 +88,9 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 42. As the lifter, I want a progress chart per exercise (best working load or reps over time, warm-ups excluded), so that I can see I'm getting stronger.
 
 ### Look, feel and settings
-43. As the lifter, I want a dark, low-saturation look with big numbers and one muted accent, so that the app is calm and readable, and doesn't look AI-generated.
-44. As the lifter, I want 3 theme presets (graphite + orange, warm charcoal + clay, slate + sage), so that I can pick a look I like.
-45. As the lifter, I want to change only the accent color of any preset, so that I can personalize it without breaking readability.
+43. As the lifter, I want a low-saturation look with big numbers and one muted accent, so that the app is calm and readable, and doesn't look AI-generated.
+44. As the lifter, I want 6 palettes, each in light and dark following my phone, so that I can pick a look I like (ticket 27; replaced the 3 dark presets).
+45. ~~As the lifter, I want to change only the accent color of any preset.~~ Dropped in ticket 27: a self-picked accent can't be kept readable in both light and dark.
 46. As the lifter, I want press feedback the instant I touch a button, so that the app feels native, not like a website.
 47. As the lifter, I want to add the app to my home screen and open it full screen, so that it feels installed.
 48. As the lifter, I want all weights in pounds, so that they match my plates, bars and bands.
@@ -115,18 +115,18 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Ramp-up sets** apply only to the first exercise in a workout with a load kind other than bodyweight: about 50% × 8 and about 75% × 4 of the target, each rounded down onto the load ladder, collapsing duplicates.
 - **Workout lifecycle:** `planned → in-progress → finished`, or `in-progress → incomplete` when the last activity is more than 12 h old. That check runs when the app opens. Only one workout can be in progress at a time.
 - **Storage is local-first.** Every command writes to on-device storage immediately, then syncs to the artifact's database in the background. If the database is unavailable (signed out, offline), the app keeps working locally and syncs later. Conflict policy for a single user: last write wins, per record.
-- **Online database:** the artifact's `db` capability, under an owner-only path (read and write: owner), so the data stays private while Claude, acting for the owner, can read it in later chats. Records: equipment profile, exercises, routines + rotation order, workouts with their sets, settings (theme, accent, warm-up toggles, rest defaults). The database starts empty; the app seeds the starter rotation and equipment profile on first run if it finds none.
+- **Online database:** the artifact's `db` capability, under an owner-only path (read and write: owner), so the data stays private while Claude, acting for the owner, can read it in later chats. Records: equipment profile, exercises, routines + rotation order, workouts with their sets, settings (theme and accent, no longer used since ticket 27 but kept as stored; warm-up toggles, rest defaults). The database starts empty; the app seeds the starter rotation and equipment profile on first run if it finds none.
 - **Rest defaults:** 90 s for compound exercises, 60 s for accessories, 45 s for carries and holds; editable per exercise. Vibration uses the browser's vibration feature (supported on Android Chrome). Screen-awake uses the browser's wake-lock feature during an in-progress workout.
 
 ### Stack and delivery
 - TypeScript, with a light component UI library (Preact) for the screens. One self-contained HTML file is built with esbuild and published as a private Claude artifact.
 - The source lives in `S:\CodingProject\WorkoutApp`. Node 26 and npm 12 run from the project's own `.tools` folder; nothing is installed on C:.
-- PWA-style: manifest and icons so "Add to Home screen" opens full screen; `theme-color` matches the background of the active preset.
+- PWA-style: manifest and icons so "Add to Home screen" opens full screen; `theme-color` matches the paper colour of the active palette in the current light or dark mode.
 
 ### Design
-- Before any screen is built, run the Unslop direction step (product, character, world, moments, signature) and get the user's approval, along with the 3 preset palettes.
+- Before any screen is built, run the Unslop direction step (product, character, world, moments, signature) and get the user's approval, along with the 3 preset palettes (since replaced by six light/dark palettes, ticket 27).
 - Apply the design skills in `design-skills/`: the **mobile-native** baseline (viewport-fit, safe areas, 16 px inputs, no tap highlight, `:active` press feedback, `100dvh` shell, gated hover), **animate** and **emil-design-eng** for motion (press scale about 0.97 at 100–160 ms ease-out, rest-ring motion, no animation on high-frequency actions, reduced-motion respected), and **unslop** to audit each screen after it's built.
-- Color: 4 roles per preset plus a muted success green. Low saturation with soft surface contrast, while body text and key numbers stay at WCAG AA contrast or better. No gradients, glows or emoji labels.
+- Color: see ticket 27 for the palette roles and where each is used. One accent per palette, used sparingly; everything else is ink on paper. Body text, links and danger stay at WCAG AA (4.5:1) on paper. No gradients, glass effects, glows or emoji labels.
 
 ### Screens
 - **Home:** the next workout card (routine name, exercise preview, Start), a Resume banner when a workout is in progress, and entry points to history and routines.
@@ -135,7 +135,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **History:** a list of past workouts → workout detail with editable sets; a per-exercise progress chart.
 - **Routines:** rotation order, a routine editor (exercises, supersets, per-exercise settings), and the exercise library.
 - **Stretch:** pick an area (body diagram or list, plus Full body) → its plan (stretches, tips, demo links, hold length) → the guided timer. Nothing is saved to History. See ticket 25.
-- **Settings:** theme preset + accent, warm-up toggles, rest defaults, equipment profile.
+- **Settings:** palette (on this phone only), warm-up toggles, rest defaults, equipment profile.
 
 ## Testing Decisions
 
@@ -163,7 +163,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - The app generating or proposing plans (the future "app proposes → user adjusts → app tracks" flow)
 - Personal-record badges, streaks and weekly targets
 - Bodyweight logging and total-load maths
-- Fully custom themes, light mode and high-contrast presets
+- Fully custom themes and high-contrast presets (light mode arrived with ticket 27)
 - Kilograms
 - Cardio distance tracking
 - Native app (Expo), app-store release and lock-screen notifications
