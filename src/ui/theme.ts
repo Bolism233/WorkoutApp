@@ -1,5 +1,5 @@
-/** Colour palettes. Each has a light and a dark version that follows the phone's system setting.
- *  The choice is kept on this device only (localStorage), not in the synced settings or backups. */
+/** Colour palettes. Each has a light and a dark version; the mode (Light, Dark, or follow the phone) is chosen separately.
+ *  Both choices are kept on this device only (localStorage), not in the synced settings or backups. */
 
 export type Role =
   | "paper" | "paperDeep" | "card" | "ink" | "inkSoft" | "inkFaint" | "rule"
@@ -7,6 +7,8 @@ export type Role =
 export type Roles = Record<Role, string>;
 export type PaletteId = "warm" | "mono" | "muted" | "sage" | "harbor" | "rosewood";
 export type Palette = { name: string; light: Roles; dark: Roles };
+export type Mode = "light" | "dark" | "system";
+export const MODES: Mode[] = ["light", "dark", "system"];
 
 const ORDER: Role[] = ["paper", "paperDeep", "card", "ink", "inkSoft", "inkFaint", "rule", "manna", "mannaSoft", "olive", "calendarSome", "calendarAll", "sky", "danger", "success"];
 /** Builds a role table from the values in ORDER. */
@@ -48,6 +50,7 @@ export const PALETTES: Record<PaletteId, Palette> = {
 export const PALETTE_IDS = Object.keys(PALETTES) as PaletteId[];
 export const DEFAULT_PALETTE: PaletteId = "warm";
 const KEY = "wk.palette.v1";
+const MODE_KEY = "wk.mode.v1";
 
 function rgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
@@ -81,9 +84,10 @@ function vars(c: Roles): string {
   ].join(";");
 }
 
-/** A stylesheet with the palette's light colours, and its dark ones when the phone is in dark mode. */
-export function paletteCss(id: PaletteId): string {
+/** A stylesheet with the palette's colours: light only, dark only, or (system) light with dark ones when the phone is in dark mode. */
+export function paletteCss(id: PaletteId, mode: Mode = "system"): string {
   const p = PALETTES[id];
+  if (mode !== "system") return `:root{${vars(p[mode])}}`;
   return `:root{${vars(p.light)}}@media (prefers-color-scheme: dark){:root{${vars(p.dark)}}}`;
 }
 
@@ -99,26 +103,44 @@ export function savePalette(id: PaletteId) {
   try { localStorage.setItem(KEY, id); } catch { /* storage blocked: still applies for this visit */ }
 }
 
-const dark = () => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-/** The palette's colours for the phone's current mode (light or dark). */
-export function currentRoles(id: PaletteId): Roles {
-  return dark() ? PALETTES[id].dark : PALETTES[id].light;
+export function loadMode(): Mode {
+  try {
+    const v = localStorage.getItem(MODE_KEY);
+    if (MODES.includes(v as Mode)) return v as Mode;
+  } catch { /* storage blocked: follow the phone */ }
+  return "system";
 }
 
+export function saveMode(m: Mode) {
+  try { localStorage.setItem(MODE_KEY, m); } catch { /* storage blocked: still applies for this visit */ }
+}
+
+const dark = () => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 let applied: PaletteId = DEFAULT_PALETTE;
+let appliedMode: Mode = "system";
 let watching = false;
+
+/** The palette's colours for the given mode; system means whatever the phone is set to now. */
+export function currentRoles(id: PaletteId, mode: Mode = appliedMode): Roles {
+  return PALETTES[id][mode === "system" ? (dark() ? "dark" : "light") : mode];
+}
+
 /** Puts the palette's colours on the page and keeps the status bar colour in step with light/dark mode. */
-export function applyPalette(id: PaletteId) {
+export function applyPalette(id: PaletteId, mode: Mode = appliedMode) {
   applied = id;
+  appliedMode = mode;
   let el = document.getElementById("palette") as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement("style");
     el.id = "palette";
     document.head.appendChild(el);
   }
-  el.textContent = paletteCss(id);
-  document.documentElement.dataset.palette = id;
-  const bar = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", currentRoles(applied).paper);
+  el.textContent = paletteCss(id, mode);
+  const root = document.documentElement;
+  root.dataset.palette = id;
+  root.dataset.mode = mode;
+  root.style.colorScheme = mode === "system" ? "light dark" : mode;
+  const bar = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", currentRoles(applied, appliedMode).paper);
   bar();
   if (!watching && typeof matchMedia === "function") {
     watching = true;

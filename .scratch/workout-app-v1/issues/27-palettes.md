@@ -1,6 +1,6 @@
 # 27: Six palettes, light and dark
 
-**What to build:** A palette picker in Setup with six palettes (Warm, Monochrome, Muted, Sage, Harbor, Rosewood), modelled on the user's other app. Each palette has a light and a dark version that follows the phone's system setting. It replaces the three dark-only theme presets and the custom accent colour.
+**What to build:** A palette picker in Setup with six palettes (Warm, Monochrome, Muted, Sage, Harbor, Rosewood), modelled on the user's other app. Each palette has a light and a dark version; a Light / Dark / System switch picks which, and System follows the phone's setting. It replaces the three dark-only theme presets and the custom accent colour.
 
 **Blocked by:** none
 
@@ -8,7 +8,8 @@
 
 ## Decisions (agreed with the user 2026-12-26)
 
-- **Follows the phone.** No Light/Dark/System switch: the app had none, so each palette follows the system setting and changes the moment the phone does. The status bar colour follows too.
+- **Follows the phone.** At first there was no Light/Dark/System switch: the app had none, so each palette followed the system setting and changed the moment the phone did. The status bar colour follows too.
+- **Light / Dark / System switch added (2026-12-26, the user asked).** In the Palette card, above the palettes. Default System. Kept on the phone only, in localStorage `wk.mode.v1`. Light or Dark fixes the colours whatever the phone says; the previews show the chosen mode.
 - **Saved on the phone only**, in localStorage `wk.palette.v1` (default `warm`). Not synced, not in backups. The old `settings.theme` and `settings.accent` stay in stored data untouched and are no longer read, so stored data and backups keep their shape.
 - **Custom accent colour dropped**: a self-picked colour can't be kept readable in both modes and would undo the one-accent rule.
 - **Warm light keeps paper-coloured text on its amber button** (2.6:1), the one known exception the user accepted. The amber is also 2.6:1 against light paper, so the timer ring and progress dots are a little faint there.
@@ -46,16 +47,18 @@ The illustrated man on stretch figures keeps his own skin and clothes colours in
 
 - Setup, where the Theme card was. Label "Palette". Three per row at phone width.
 - Each palette is shown as a tiny preview in its own colours for the current mode: paper ground, an ink line, a softer line, an accent pill, a secondary dot; the name underneath. The selected card has a border in the current accent.
-- A note under it: "Follows your phone's light or dark setting."
+- Above the palettes, an "Appearance" switch: Light, Dark, System.
+- A note under the palettes: "System follows your phone's light or dark setting."
 
 ### Code
 
-- `src/ui/theme.ts`: `PALETTES` (the role tables), `paletteCss()`, `applyPalette()`, `loadPalette()`, `savePalette()`, `contrast()`, `hue()`.
+- `src/ui/theme.ts`: `PALETTES` (the role tables), `paletteCss()`, `applyPalette()`, `loadPalette()`, `savePalette()`, `loadMode()`, `saveMode()`, `contrast()`, `hue()`.
 - `src/ui/styles.css`: Warm light as the fallback before the script runs; `color-scheme: light dark`; the old preset blocks and `backdrop-filter` blur are gone.
 
 ## Acceptance criteria
 
 - [x] Six palettes, light and dark, follow the phone's setting
+- [x] Light / Dark / System switch, remembered on the phone
 - [x] Picker in Setup with previews in each palette's own colours, three per row, selected card outlined in the current accent
 - [x] Choice kept on the phone across reloads; stored data and backups unchanged
 - [x] Contrast and danger-is-red rules checked by tests

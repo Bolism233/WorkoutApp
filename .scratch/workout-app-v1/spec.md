@@ -28,7 +28,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 - **Plate helper**: shows which cable plates make a load (e.g. 65 = 25 + 25 + 15).
 - **Ramp-up sets**: warm-up sets suggested before the first heavy exercise of a workout (about 50% × 8, then about 75% × 4, rounded onto the load ladder).
 - **Warm-up checklist**: a short, unlogged general warm-up shown at the start of a workout, specific to the routine.
-- **Palette**: one of six named colour sets (Warm, Monochrome, Muted, Sage, Harbor, Rosewood), each with a light and a dark version that follows the phone's setting. One accent per palette. Kept on the phone only. Replaced the three dark theme presets and the custom accent (ticket 27).
+- **Palette**: one of six named colour sets (Warm, Monochrome, Muted, Sage, Harbor, Rosewood), each with a light and a dark version, chosen by a Light / Dark / System switch (System follows the phone). One accent per palette. Both choices kept on the phone only. Replaced the three dark theme presets and the custom accent (ticket 27).
 - **Gear**: a piece of equipment a place can have: cable, row machine, bench, dumbbells, bands, vest, pull-up bar, barbell, rack, leg press, leg extension, leg curl. A sturdy box or step counts as a bench. An exercise needs all of its gear, or any one of it.
 - **Stretch plan**: three or four stretches for one body area (or the full-body set), each held for the chosen time (20–60 s, 30 by default), on each side where it has sides, with a 5 s get ready before each hold. Not logged.
 - **Place**: where you are training, Home or Gym. Each place has its own list of gear; exercises you can do at the current place are listed first when picking one. Every workout records where it was done (none recorded means Home). Cable and machine targets count only workouts at the same place; dumbbell and barbell targets too, carrying on from the other place when there are none here; bands, vest and bodyweight count every workout.
@@ -89,7 +89,7 @@ A private, phone-first web app I open on my OnePlus 13 during workouts. I keep m
 
 ### Look, feel and settings
 43. As the lifter, I want a low-saturation look with big numbers and one muted accent, so that the app is calm and readable, and doesn't look AI-generated.
-44. As the lifter, I want 6 palettes, each in light and dark following my phone, so that I can pick a look I like (ticket 27; replaced the 3 dark presets).
+44. As the lifter, I want 6 palettes, each in light and dark (my choice, or following my phone), so that I can pick a look I like (ticket 27; replaced the 3 dark presets).
 45. ~~As the lifter, I want to change only the accent color of any preset.~~ Dropped in ticket 27: a self-picked accent can't be kept readable in both light and dark.
 46. As the lifter, I want press feedback the instant I touch a button, so that the app feels native, not like a website.
 47. As the lifter, I want to add the app to my home screen and open it full screen, so that it feels installed.

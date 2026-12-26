@@ -14,7 +14,7 @@ import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText, showToast } from "./parts";
-import { PALETTES, PALETTE_IDS, applyPalette, currentRoles, loadPalette, savePalette, type PaletteId } from "./theme";
+import { MODES, PALETTES, PALETTE_IDS, applyPalette, currentRoles, loadMode, loadPalette, saveMode, savePalette, type Mode, type PaletteId } from "./theme";
 import { buildLabel } from "./platform";
 import { bandName, exName, exNameToSave, gearName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
@@ -809,28 +809,41 @@ function WeightsCard({ engine, run, place }: { engine: Engine; run: Run; place: 
   );
 }
 
-/** Six palettes, each previewed in its own colours for the phone's current light or dark mode. Kept on this device only. */
+/** Light, Dark or System, then six palettes previewed in their own colours for that mode. Kept on this device only. */
 function PalettePicker() {
   const [id, setId] = useState(loadPalette());
+  const [mode, setMode] = useState(loadMode());
   const [, setModeChanges] = useState(0);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
-    const mode = matchMedia("(prefers-color-scheme: dark)");
+    const phone = matchMedia("(prefers-color-scheme: dark)");
     const redraw = () => setModeChanges((n) => n + 1);
-    mode.addEventListener("change", redraw);
-    return () => mode.removeEventListener("change", redraw);
+    phone.addEventListener("change", redraw);
+    return () => phone.removeEventListener("change", redraw);
   }, []);
   const pick = (k: PaletteId) => {
     savePalette(k);
-    applyPalette(k);
+    applyPalette(k, mode);
     setId(k);
   };
+  const pickMode = (m: Mode) => {
+    saveMode(m);
+    applyPalette(id, m);
+    setMode(m);
+  };
+  const modeName: Record<Mode, string> = { light: t("Light"), dark: t("Dark"), system: t("System") };
   return (
     <div class="card stack">
-      <span class="label">{t("Palette")}</span>
+      <span class="label">{t("Appearance")}</span>
+      <div class="seg three" role="radiogroup" aria-label={t("Appearance")}>
+        {MODES.map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} class={`seg-opt ${mode === m ? "on" : ""}`} onClick={() => pickMode(m)}>{modeName[m]}</button>
+        ))}
+      </div>
+      <span class="label pal-label">{t("Palette")}</span>
       <div class="pal-grid" role="radiogroup" aria-label={t("Palette")}>
         {PALETTE_IDS.map((k) => {
-          const c = currentRoles(k);
+          const c = currentRoles(k, mode);
           return (
             <button key={k} type="button" role="radio" aria-checked={id === k} class="pal" onClick={() => pick(k)}>
               <svg viewBox="0 0 96 64" aria-hidden="true">
@@ -845,7 +858,7 @@ function PalettePicker() {
           );
         })}
       </div>
-      <p class="muted">{t("Follows your phone's light or dark setting.")}</p>
+      <p class="muted">{t("System follows your phone's light or dark setting.")}</p>
     </div>
   );
 }
