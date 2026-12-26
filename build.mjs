@@ -22,8 +22,8 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#141415">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#FBF8F3">
+<meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Workout App</title>
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(icon)}">

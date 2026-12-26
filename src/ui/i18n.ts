@@ -116,7 +116,7 @@ const ZH: Record<string, string> = {
   "{a} × {b}–{c}{u} · rest {r} s": "{a} × {b}–{c}{u} · 休息 {r} 秒",
   Cable: "龙门架", Dumbbell: "哑铃", Band: "弹力带", Vest: "负重背心", Bodyweight: "自重",
   // setup
-  Theme: "主题", "Accent color": "强调色", "Use preset": "使用预设", "Lightened a little so button text and the progress line stay readable.": "已稍微调亮，以保证按钮文字和进度线清晰可读。",
+  Palette: "配色", Warm: "暖色", Monochrome: "黑白", Muted: "柔和", Sage: "鼠尾草绿", Harbor: "港湾蓝", Rosewood: "玫瑰木", "Follows your phone's light or dark setting.": "跟随手机的浅色或深色设置。",
   "Warm-ups": "热身", "Ramp-up sets before the first heavy lift": "第一个大重量动作前的热身组",
   "Default rest for new exercises": "新动作的默认休息时间", "Holds and carries": "静力与负重行走",
   "Dumbbells up to": "哑铃最大重量", "Dumbbell steps": "哑铃每档重量", "Vest bars ({n} lb each)": "背心配重条（每根 {n} 磅）", bars: "根",
@@ -124,7 +124,7 @@ const ZH: Record<string, string> = {
   "Saved online": "已在线保存", "Connecting…": "连接中…", "Offline · saved on this phone, will sync later": "离线 · 已保存在手机上，稍后同步",
   "Saved on this phone only (open in Claude while signed in to sync)": "只保存在这部手机上（登录 Claude 后打开即可同步）",
   "Weights in pounds. Add this page to your home screen from the browser menu.": "重量单位为磅。可以通过浏览器菜单把这个页面添加到主屏幕。",
-  Language: "语言", "Graphite + orange": "石墨 + 橙", "Warm charcoal + clay": "暖炭 + 陶土", "Slate + sage": "石板 + 鼠尾草",
+  Language: "语言",
   // places and equipment
   "Where you train": "训练地点", Home: "家", Gym: "健身房",
   "Tap what you have here. A sturdy box or step counts as a bench.": "点选这里有的器械。稳固的箱子或台阶也算训练凳。",

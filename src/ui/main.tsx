@@ -9,7 +9,7 @@ import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
 import { Stretch } from "./stretch";
-import { applyTheme } from "./theme";
+import { applyPalette, loadPalette } from "./theme";
 import { SummaryScreen, WorkoutScreen } from "./workout";
 import "./styles.css";
 
@@ -110,7 +110,6 @@ function App() {
     return () => removeEventListener("hashchange", onHash);
   }, []);
 
-  applyTheme(engine.settings());
   setLang(engine.settings());
 
   const inWorkout = !!engine.workoutView();
@@ -214,4 +213,5 @@ function App() {
   );
 }
 
+applyPalette(loadPalette());
 render(<App />, document.getElementById("app")!);

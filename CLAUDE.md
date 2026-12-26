@@ -2,12 +2,12 @@
 
 Personal phone-first workout tracker (OnePlus 13, Android). Home training: plate-loaded cable, adjustable dumbbells, weighted vest, bands, bodyweight. Focus: back and functional training. Pounds only.
 
-## Start here (updated 2026-12-25)
+## Start here (updated 2026-12-26)
 
 The app is built and in daily use. Everything below is the current state.
 
 - **Live app:** a public Claude artifact, "Workout App" (https://claude.ai/artifact/UT6oPZuoUynhxGG9VRqDHd). Slug `de4ba7f6-3923-4f9b-a8ad-3ec7cccafc74`, shared `public`, single file `index.html`; its data lives in the artifact's owner-only database, which a republish keeps. Claude Code (desktop app) publishes it directly with the claude-artifacts tools: `publish_files` with `dist/index.html` as `index.html`, `shared_live: "public"`, `artifact_title: "Workout App"`. Publishing updates the live app: follow the release rule under "Rules from the user". Before publishing, check with `get_artifact` that the live version is still the one last published, so nobody else's publish is overwritten.
-- **State of `main` (2026-12-25):** last change "Figure four seen from above". All 234 tests pass. Published to the live app.
+- **State of `main` (2026-12-26):** last change "Six colour palettes, light and dark". All tests pass. Published to the live app.
 - **Added 2026-12-03 (tickets 15–17):** add sets to a past workout and log a past workout (History); backup and restore (Setup); delete a workout (History).
 - **Backup format:** `WKBK2:<length>:<base64 of deflate-raw JSON>:<checksum>`, codec in `src/engine/backup.ts`. Restore still accepts WKBK1 and raw JSON. The Claude Android app cut off long copies from the "Copy backup" button; WKBK2 shrinks the text about 3×. Whether it now fits is unconfirmed: if a paste is still cut off, the error says "Only X of Y characters", which gives the limit.
 - **Workflow the user follows:** talk → grill-me → to-spec → to-tickets → implement → retro. The **retro has not been done yet** for v1.
@@ -19,7 +19,8 @@ The app is built and in daily use. Everything below is the current state.
 - **Added 2026-12-22 (ticket 24):** three arm presets (Arms, Quick arms, Arms and shoulders) in New routine.
 - **Added 2026-12-25 (ticket 25):** a Stretch tab (second tab): pick an area on the body diagram or from a list, or Full body, and run its plan as a guided timer. Nothing is saved to History or backups; only the hold length is kept, in localStorage `wk.stretch.hold.v1`. Data in `src/engine/stretch.ts`, screen in `src/ui/stretch.tsx`. The body diagram labels each muscle group anatomy-chart style (name, leader line, dot); tapping a label opens that area (added 2026-12-25 at the user's request).
 - **Added 2026-12-25 (ticket 26):** every stretch shows a moving illustrated figure of a man (on each plan card and large in the timer, flipped for the right side, glowing where it should be felt). Drawn by code in `src/ui/figure.tsx` (`PersonBody`, `STRETCH_FIGS`, `StretchFigure`) from the same skeleton as the exercise figures, which keep their plain style. The user asked for a human-looking figure, not a stick figure, after comparing samples.
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26. Ticket 01's design was approved 2026-12-02.
+- **Added 2026-12-26 (ticket 27):** six colour palettes (Warm, Monochrome, Muted, Sage, Harbor, Rosewood) in Setup, each with a light and a dark version that follows the phone's setting. This is the app's first light mode. Replaced the three dark presets and the custom accent colour. The choice is kept on the phone only, in localStorage `wk.palette.v1`; the old `settings.theme`/`accent` stay stored but unread. Palettes, role-to-variable mapping and contrast helpers in `src/ui/theme.ts`; rules tested in `test/palettes.test.ts`. One accent (`--acc`) used sparingly; `--t3` is the faint grey (2.4:1 on light paper), so text people need to read uses `--t2`.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
@@ -65,14 +66,14 @@ The app is built and in daily use. Everything below is the current state.
 - Stack: TypeScript, Preact, Vitest, esbuild (`build.mjs`).
 - `src/engine/` is pure logic behind one seam, `createEngine(store, clock)`. Tests in `test/` drive the engine with an in-memory store. Test behavior through the engine, not internals.
   - `types.ts` domain types and the muscle list; `seed.ts` starter exercises, catalog, routine presets, A/B/C routines; `ladder.ts` load steps per equipment (cable plate sums, bands, vest bars, dumbbells); `progression.ts` double progression; `gear.ts` what each exercise needs and each place's default equipment; `stretch.ts` stretch areas, plans and timed steps; `sync.ts` local-first storage merged last-write-wins with the artifact database.
-- `src/ui/`: `main.tsx` (app shell, hash routes today/workout/stretch/history/routines/setup, rest timer), `stretch.tsx` (Stretch tab: area picker, plan, guided timer), `workout.tsx` (stage-by-stage flow: warm-up → each exercise or superset → finish, full-screen rest), `screens.tsx` (Home, History + progress chart, Routines + editor + presets, Setup), `gear.tsx` (equipment labels, Home/Gym switch), `figure.tsx` (movement figures with IK: plain figures for exercises, an illustrated man for stretches), `musclemap.tsx`, `howto.tsx`, `motion.ts` (WAAPI motion, reduced-motion fallbacks), `theme.ts`, `i18n.ts` (English / Simplified Chinese).
+- `src/ui/`: `main.tsx` (app shell, hash routes today/workout/stretch/history/routines/setup, rest timer), `stretch.tsx` (Stretch tab: area picker, plan, guided timer), `workout.tsx` (stage-by-stage flow: warm-up → each exercise or superset → finish, full-screen rest), `screens.tsx` (Home, History + progress chart, Routines + editor + presets, Setup), `gear.tsx` (equipment labels, Home/Gym switch), `figure.tsx` (movement figures with IK: plain figures for exercises, an illustrated man for stretches), `musclemap.tsx`, `howto.tsx`, `motion.ts` (WAAPI motion, reduced-motion fallbacks), `theme.ts` (six light/dark palettes, saved per device), `i18n.ts` (English / Simplified Chinese).
 - **i18n rule:** UI text is written in English and wrapped in `t("...")`; add the Chinese in the `ZH` table in `i18n.ts`. Built-in exercise/routine/preset/warm-up names translate only while unchanged; anything the user typed shows as typed. Stored data stays in English keys.
 
 ## Agent skills
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–26 in `.scratch/workout-app-v1/issues/`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–27 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 

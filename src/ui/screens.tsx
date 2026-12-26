@@ -14,7 +14,7 @@ import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { Icon, Sheet, SheetAction, Stepper, dateLabel, setText, showToast } from "./parts";
-import { PRESETS, safeAccent } from "./theme";
+import { PALETTES, PALETTE_IDS, applyPalette, currentRoles, loadPalette, savePalette, type PaletteId } from "./theme";
 import { buildLabel } from "./platform";
 import { bandName, exName, exNameToSave, gearName, getLang, kindName, loadLabel, locale, muscleName, nameText, presetText, t, warmupStored, warmupText } from "./i18n";
 
@@ -274,7 +274,7 @@ function LogPastSheet({ engine, run, onClose, onLogged }: { engine: Engine; run:
       <p class="sub">{t("For a workout you did but didn't log. You can add the sets next.")}</p>
       <div class="stack">
         {routines.map((r) => (
-          <button class="pick" key={r.id} aria-pressed={r.id === routineId} style={r.id === routineId ? { borderColor: "var(--acc)" } : undefined} onClick={() => setRoutineId(r.id)}>
+          <button class="pick" key={r.id} aria-pressed={r.id === routineId} style={r.id === routineId ? { background: "var(--acc-soft)", borderColor: "var(--line2)" } : undefined} onClick={() => setRoutineId(r.id)}>
             {nameText(r.name)}{r.id === nextId && <small>{t("Next")}</small>}
           </button>
         ))}
@@ -809,13 +809,52 @@ function WeightsCard({ engine, run, place }: { engine: Engine; run: Run; place: 
   );
 }
 
+/** Six palettes, each previewed in its own colours for the phone's current light or dark mode. Kept on this device only. */
+function PalettePicker() {
+  const [id, setId] = useState(loadPalette());
+  const [, setModeChanges] = useState(0);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const mode = matchMedia("(prefers-color-scheme: dark)");
+    const redraw = () => setModeChanges((n) => n + 1);
+    mode.addEventListener("change", redraw);
+    return () => mode.removeEventListener("change", redraw);
+  }, []);
+  const pick = (k: PaletteId) => {
+    savePalette(k);
+    applyPalette(k);
+    setId(k);
+  };
+  return (
+    <div class="card stack">
+      <span class="label">{t("Palette")}</span>
+      <div class="pal-grid" role="radiogroup" aria-label={t("Palette")}>
+        {PALETTE_IDS.map((k) => {
+          const c = currentRoles(k);
+          return (
+            <button key={k} type="button" role="radio" aria-checked={id === k} class="pal" onClick={() => pick(k)}>
+              <svg viewBox="0 0 96 64" aria-hidden="true">
+                <rect x="0.5" y="0.5" width="95" height="63" rx="8" fill={c.paper} stroke={c.rule} />
+                <rect x="10" y="14" width="52" height="6" rx="3" fill={c.ink} />
+                <rect x="10" y="26" width="36" height="5" rx="2.5" fill={c.inkSoft} />
+                <rect x="10" y="42" width="34" height="12" rx="6" fill={c.manna} />
+                <circle cx="80" cy="48" r="6" fill={c.olive} />
+              </svg>
+              <span>{t(PALETTES[k].name)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p class="muted">{t("Follows your phone's light or dark setting.")}</p>
+    </div>
+  );
+}
+
 export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; syncStatus: string }) {
   const s = engine.settings();
   const set = (p: Partial<Settings>) => run(() => engine.updateSettings(p));
   const place = engine.place();
   const have = engine.gearAt(place);
-  const card = PRESETS[s.theme].card;
-  const shownAccent = s.accent ? safeAccent(s.accent, card) : PRESETS[s.theme].acc;
   const syncText: Record<string, string> = { synced: t("Saved online"), pending: t("Connecting…"), offline: t("Offline · saved on this phone, will sync later"), local: t("Saved on this phone only (open in Claude while signed in to sync)") };
   return (
     <>
@@ -843,23 +882,7 @@ export function Setup({ engine, run, syncStatus }: { engine: Engine; run: Run; s
 
       <WeightsCard engine={engine} run={run} place={place} />
 
-      <div class="card stack">
-        <span class="label">{t("Theme")}</span>
-        {(Object.keys(PRESETS) as Settings["theme"][]).map((k) => (
-          <label class="toggle theme-opt" key={k}>
-            <span class="row"><span class="sw"><i style={{ background: PRESETS[k].bg }} /><i style={{ background: PRESETS[k].acc }} /></span>{t(PRESETS[k].name)}</span>
-            <input type="radio" name="theme" checked={s.theme === k} onChange={() => set({ theme: k })} />
-          </label>
-        ))}
-        <div class="row between">
-          <label class="row" style={{ gap: "12px" }}>
-            <input type="color" value={shownAccent} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} style={{ width: "44px", height: "44px", border: 0, background: "none", padding: 0 }} />
-            <span>{t("Accent color")}</span>
-          </label>
-          {s.accent && <button class="btn sm" onClick={() => set({ accent: null })}>{t("Use preset")}</button>}
-        </div>
-        {s.accent && s.accent.toLowerCase() !== shownAccent.toLowerCase() && <p class="muted">{t("Lightened a little so button text and the progress line stay readable.")}</p>}
-      </div>
+      <PalettePicker />
 
       <div class="card stack">
         <span class="label">{t("Warm-ups")}</span>
