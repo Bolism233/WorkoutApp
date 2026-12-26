@@ -116,7 +116,7 @@ const ZH: Record<string, string> = {
   "{a} × {b}–{c}{u} · rest {r} s": "{a} × {b}–{c}{u} · 休息 {r} 秒",
   Cable: "龙门架", Dumbbell: "哑铃", Band: "弹力带", Vest: "负重背心", Bodyweight: "自重",
   // setup
-  Palette: "配色", Warm: "暖色", Monochrome: "黑白", Muted: "柔和", Sage: "鼠尾草绿", Harbor: "港湾蓝", Rosewood: "玫瑰木", "Follows your phone's light or dark setting.": "跟随手机的浅色或深色设置。",
+  Palette: "配色", Warm: "暖色", Monochrome: "黑白", Muted: "柔和", Sage: "鼠尾草绿", Harbor: "港湾蓝", Rosewood: "玫瑰木", Appearance: "外观", Light: "浅色", Dark: "深色", System: "跟随系统", "System follows your phone's light or dark setting.": "选择“跟随系统”时，会随手机的浅色或深色设置切换。",
   "Warm-ups": "热身", "Ramp-up sets before the first heavy lift": "第一个大重量动作前的热身组",
   "Default rest for new exercises": "新动作的默认休息时间", "Holds and carries": "静力与负重行走",
   "Dumbbells up to": "哑铃最大重量", "Dumbbell steps": "哑铃每档重量", "Vest bars ({n} lb each)": "背心配重条（每根 {n} 磅）", bars: "根",

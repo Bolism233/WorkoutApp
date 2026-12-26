@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, hue, PALETTE_IDS, PALETTES, paletteCss } from "../src/ui/theme";
+import { contrast, hue, loadMode, PALETTE_IDS, PALETTES, paletteCss } from "../src/ui/theme";
 
 const modes = PALETTE_IDS.flatMap((id) => (["light", "dark"] as const).map((m) => ({ id, m, c: PALETTES[id][m] })));
 
@@ -47,5 +47,20 @@ describe("Palettes", () => {
     const css = paletteCss("sage");
     expect(css).toContain(`--acc:${PALETTES.sage.light.manna}`);
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\)\{:root\{[^}]*--acc:#9DBB92/);
+  });
+
+  it("writes only one mode's colours when Light or Dark is chosen", () => {
+    const light = paletteCss("sage", "light");
+    expect(light).toContain("--acc:#4D6B47");
+    expect(light).not.toContain("@media");
+    const dark = paletteCss("sage", "dark");
+    expect(dark).toContain("--acc:#9DBB92");
+    expect(dark).not.toContain("@media");
+  });
+
+  it("follows the phone by default", () => {
+    expect(paletteCss("sage")).toBe(paletteCss("sage", "system"));
+    expect(paletteCss("sage", "system")).toContain("@media");
+    expect(loadMode()).toBe("system");
   });
 });

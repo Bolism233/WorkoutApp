@@ -9,7 +9,7 @@ import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
 import { Stretch } from "./stretch";
-import { applyPalette, loadPalette } from "./theme";
+import { applyPalette, loadMode, loadPalette } from "./theme";
 import { SummaryScreen, WorkoutScreen } from "./workout";
 import "./styles.css";
 
@@ -213,5 +213,5 @@ function App() {
   );
 }
 
-applyPalette(loadPalette());
+applyPalette(loadPalette(), loadMode());
 render(<App />, document.getElementById("app")!);
