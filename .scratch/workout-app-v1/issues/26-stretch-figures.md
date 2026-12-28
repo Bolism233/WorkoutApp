@@ -32,6 +32,8 @@
 
 - Figure four is now seen from above, lying across the frame on a mat (head to the left), because from the side the crossed knee points at the viewer and the "4" never shows (2026-12-25, still unclear on the phone). The crossed leg is on top in normal skin, the leg pulled to the chest is underneath in the darker shade. Top-down figures can set `lie` to be turned a quarter turn and framed by their mat.
 
+- Figure four rebuilt from two reference photos the user sent (2026-12-28): a body-tracking tool marked the joints, which were turned into a view from above. The crossed knee sits level with the waist, out to the side; the leg underneath has its thigh pointing up and its shin reaching long toward the feet; both hands hold that leg below the knee, one arm under the crossed thigh. Arms rest along the sides at the start.
+
 ## Acceptance criteria
 
 - [x] All 31 stretches have a figure, each checked by eye at start, halfway and full stretch

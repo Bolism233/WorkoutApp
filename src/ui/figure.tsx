@@ -1458,21 +1458,14 @@ function PersonBody({ m, p, depth, ghost }: { m: Move; p: Pose; depth?: number; 
   // reaches through the gap of the "4", over its thigh and under its shin; fingers show round both sides.
   const crossed = () => {
     if (!l2 || !a2) return null;
-    const grip = Math.max(0, (depth ?? 0) * 4 - 3).toFixed(2);
-    const fingers = ([[a1, 1], [a2, -1]] as const).map(([a, sd]) => {
-      const c = along(hp[1]!, l2.mid, (a.end[1] - hp[1]![1]) / (l2.mid[1] - hp[1]![1] || 1));
-      return [-3, 0, 3].map((dy) => <ellipse key={`${sd}${dy}`} cx={c[0] + sd * 7} cy={a.end[1] + dy} rx={3} ry={1.35} />);
-    });
+    // as in the reference photos: both hands hold the leg underneath, one arm through the gap under the crossed thigh
     return [
       torso,
       head,
-      arm(sh[1]!, a2, -1, "a2"),
-      arm(sh[0]!, a1, 1, "a1h", undefined, "hand"),
       <g key="under" class="far">{jointLeg(hp[1]!, l2, -1, "l2")}</g>,
+      arm(sh[1]!, a2, -1, "a2"),
+      arm(sh[0]!, a1, 1, "a1"),
       <g key="top-thigh" class="lifted">{jointLeg(hp[0]!, { mid: l1.mid, end: l1.mid }, 1, "l1")}</g>,
-      arm(sh[0]!, a1, 1, "a1u", undefined, "upper"),
-      arm(sh[0]!, a1, 1, "a1l", undefined, "lower"),
-      <g key="fingers" class="skin lifted" opacity={grip}>{fingers}</g>,
       <g key="top-shin" class="lifted">
         <Part a={l1.mid} b={l1.end} prof={P.shin} front={dirOf(l1.mid, l1.end) + 90} cls="skin" />
         <Dot c={l1.mid} r={6} cls="skin" />
@@ -1895,15 +1888,16 @@ function figureFour(): Move {
   const hip: Pt = [130, G - 84];
   const at = (x: number, y: number): Pt => off(hip, x, y);
   // knee and foot of the top leg (image right), then of the leg underneath, then the two hands
-  const pose = (knee: Pt, ankle: Pt, underKnee: Pt, underAnkle: Pt, hand: Pt, hand2: Pt): Pose => ({
-    hip, torso: 180, arm: to(...at(...hand), -1), arm2: to(...at(...hand2), 1), leg: ang(0, 0),
+  const pose = (knee: Pt, ankle: Pt, underKnee: Pt, underAnkle: Pt, hand: Pt, hand2: Pt, elbowsOut: 1 | -1 = 1): Pose => ({
+    hip, torso: 180, arm: to(...at(...hand), elbowsOut), arm2: to(...at(...hand2), elbowsOut === 1 ? -1 : 1), leg: ang(0, 0),
     legPts: [[at(8, 0), at(...knee), at(...ankle)], [at(-8, 0), at(...underKnee), at(...underAnkle)]],
   });
-  const start = pose([42, 31], [-19, 35], [-21, 48], [-19, 70], [40, 4], [-40, 4]);
-  const end = pose([43, 16], [-20, 21], [-23, 35], [-20, 53], [-7, 13], [-23, 12]);
+  // joint positions taken from a tracked reference photo (end) and worked back to the foot on the floor (start)
+  const start = pose([34, 14], [-2, 18], [-5, 22], [-6, 40], [17, 12], [-17, 12]);
+  const end = pose([34, -8], [-12, 9], [4, -8], [0, 28], [6, 0], [-3, 1]);
   return {
     view: "front", lie: true, crossedAbove: true, noShoes: true, rug: [67, G - 160, 126, 164], feel: [{ at: "hip", off: [8, 1] }],
-    start, mid: pose([43, 24], [-20, 28], [-22, 42], [-20, 62], [24, 2], [-38, 8]), end,
+    start, mid: pose([34, 3], [-7, 13], [0, 7], [-3, 34], [22, 4], [-24, 4]), end,
   };
 }
 
