@@ -157,3 +157,16 @@ def test_youtube_shorts_reach_gemini_as_a_watch_link(env):
     agent = FakeAgent()
     env.run(agent=agent)
     assert agent.calls[0][0] == "https://www.youtube.com/watch?v=MadeUp12345"
+
+
+def test_instagram_share_link_is_resolved_before_download(env):
+    env.service.start_import("https://www.instagram.com/share/MadeUpShare")
+    seen = []
+
+    def download(url, workdir):
+        seen.append(url)
+        return fake_download(url, workdir)
+
+    got = env.run(download=download, resolve_share=lambda url: "https://www.instagram.com/reel/MadeUp9/")
+    assert seen == ["https://www.instagram.com/reel/MadeUp9/"]
+    assert got["status"] == "done" and got["url"] == "https://www.instagram.com/share/MadeUpShare"

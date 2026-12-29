@@ -8,14 +8,14 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 
 **Status:** in-progress
 
-- [ ] Google Cloud SDK on the PC's S: drive; nothing installed on C:
-- [ ] Project in `us-central1` with billing, the needed APIs, the bucket with a 7-day delete rule, the Gemini key and connector secret in Secret Manager
-- [ ] Container image with ffmpeg and current yt-dlp; Cloud Run service and Cloud Run job deployed; the service starts the job per analysis
-- [ ] Budget alert at 5 US dollars a month
-- [ ] Calls without the secret are refused (checked from outside)
+- [x] Google Cloud SDK on the PC's S: drive; nothing installed on C:
+- [x] Project in `us-central1` with billing, the needed APIs, the bucket with a 7-day delete rule, the Gemini key and connector secret in Secret Manager
+- [x] Container image with ffmpeg and current yt-dlp; Cloud Run service and Cloud Run job deployed; the service starts the job per analysis
+- [x] Budget alert at 5 US dollars a month
+- [x] Calls without the secret are refused (checked from outside)
 - [ ] Connector "Video import" added by the user; from a Claude chat the Instagram test link gives four exercises and a screenshot can be fetched
-- [ ] A YouTube link gives a result without screenshots; a Douyin link is refused at once
-- [ ] Redeploy is one documented command run from the PC
+- [x] A YouTube link gives a result without screenshots; a Douyin link is refused at once
+- [x] Redeploy is one documented command run from the PC
 - [ ] CLAUDE.md "Start here" records: the connector name, the service URL's whereabouts (not the secret), how to redeploy, where the secrets live, the budget alert
 
 ## Notes from ticket 02 (2026-12-29)
@@ -33,3 +33,14 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 - **Bucket rule:** delete objects under `analyses/`, `raw/` and `images/` 8 days after creation (a day past the app's 7-day cut-off, which the code applies itself); `daily/` after 2 days; `names.json` kept.
 - **Secrets channel:** the Gemini key goes from the PC's environment variable straight into Secret Manager without being printed. The connector secret is generated on the PC and written to `server\data\connector-secret.txt` (ignored by git) for the user to copy into claude.ai, then delete. It never appears in the chat or the repository.
 - **Budget:** 5 US dollars a month on the billing account, email alerts at 50%, 90% and 100%.
+
+## Notes (2026-12-29)
+
+- Set up from the PC with the user's go-ahead: project `video-import-482917` ("Video import") on the user's billing account (free trial credit), APIs switched on, bucket `gs://video-import-482917-data` with the delete rules, Artifact Registry repository, service account with the permissions above, secrets `gemini-api-key` (from the PC's environment variable, never printed) and `connector-secret` (copy for the user in `server\data\connector-secret.txt`), budget "Video import 5 USD" on the billing account limited to this project (alerts at 50%, 90%, 100%). The auto-mode safety check stopped the project creation and billing link until the user said yes.
+- First `deploy.ps1` run: Cloud Build image built (ffmpeg installed fine), job and service deployed. The service URL is shown by `deploy.ps1` at the end (or `gcloud run services describe video-import --region us-central1`); it isn't secret, but it's kept out of this public repo anyway.
+- Checked from the PC: a request with no `Authorization` header or a wrong secret gets 401 (a body is needed, or Google's front end answers 411 first).
+- Real runs through the cloud server (MCP client on the PC, the right secret):
+  - `https://www.instagram.com/reel/DhMIL9VBPTn/`: done in about 70 s (about 50 s of it waiting for the job to start), 4 exercises, 4 screenshots of about 35 000 characters; same link again reused.
+  - `https://www.instagram.com/share/GKdMvECTQ`: `download_failed`. From Google's machines Instagram redirects the share link to its login page, which yt-dlp can't use. The login page's `next` parameter still holds the reel's address, so the job now finds the reel itself before downloading (`instagram_post_from_redirect` in `core.py`, `resolve_instagram_share` in `media.py`). Needs a redeploy and a retest.
+  - `https://www.youtube.com/watch?v=FP4X1C3a_qI` (13 min): done in about 2 minutes, 8 exercises, no screenshots, `hasScreenshots: false`.
+  - A Douyin link: `douyin_unsupported` in 0.2 s; `https://example.com/video`: `unsupported_link`.

@@ -69,7 +69,8 @@ class Env:
         """跑最后一个启动的任务。"""
         agent = agent or FakeAgent()
         fakes = {"make_agent": lambda _name: agent, "download": fake_download, "probe": lambda _v: 40.0,
-                 "grab": fake_grab, "thumbnail": lambda _f: b"\xff\xd8tiny\xff\xd9"}
+                 "grab": fake_grab, "thumbnail": lambda _f: b"\xff\xd8tiny\xff\xd9",
+                 "resolve_share": lambda url: url}
         fakes.update(deps)
         run_job(self.launched[-1], self.storage, self.clock, Deps(**fakes))
         return self.service.get_import(self.launched[-1])

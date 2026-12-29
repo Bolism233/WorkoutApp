@@ -96,6 +96,7 @@ Never write a key's value into a file, a command shown to the user, or a reply.
 - 2026-12-29: the same Instagram link run from `S:\CodingProject\WorkoutApp\server` (the package in the repo, ticket 01): 4 of 4 exercises, same names, 4 correct screenshots, 138 KB import code.
 - Open (2026-12-29): the YouTube test video crashed once on an empty Gemini answer (now retried), then a rerun went past 10 minutes with no output and was stopped. Not yet known whether the prompt changes caused it.
 - Talk-style videos (podcasts, lectures) give poor results: few real demonstrations and no sets. Follow-along videos work best.
+- 2026-12-29, Google Cloud (ticket 03): the Instagram reel link and the YouTube test video both worked through the cloud server; the Instagram share link was sent to Instagram's login page, hence the share-link step in the job.
 - A GitHub cloud machine could download the Instagram test video but YouTube refused it ("Sign in to confirm you're not a bot"), 2026-12-29.
 
 ## Still to decide

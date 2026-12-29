@@ -105,3 +105,35 @@ def shrink_video(video: Path, max_mb: float = 30) -> Path:
     )
     print(f"[video] 压缩到 {small.stat().st_size // 1024} KB 再发送", file=sys.stderr)
     return small
+
+
+def resolve_instagram_share(url: str, hops: int = 5) -> str:
+    """把 instagram.com/share/... 换成它跳转到的 /reel/<id>/(不跟到登录页)。认不出就原样返回。"""
+    import urllib.error
+    import urllib.request
+    from urllib.parse import urljoin
+
+    from .core import instagram_post_from_redirect
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect)
+    current = url
+    for _ in range(hops):
+        req = urllib.request.Request(current, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with opener.open(req, timeout=20):
+                return url  # 没有跳转
+        except urllib.error.HTTPError as e:
+            location = e.headers.get("Location")
+            if e.code not in (301, 302, 303, 307, 308) or not location:
+                return url
+        except OSError:
+            return url
+        current = urljoin(current, location)
+        post = instagram_post_from_redirect(current)
+        if post:
+            return post
+    return url
