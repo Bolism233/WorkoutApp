@@ -1,0 +1,80 @@
+"""MCP 服务器(Streamable HTTP,路径 /mcp):python -m v2r.serve。需要 Python 3.10+ 和 requirements-server.txt。
+每个请求都必须带 Authorization: Bearer <V2R_SECRET>。"""
+from __future__ import annotations
+
+import hmac
+import os
+from typing import Any
+
+import uvicorn
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+
+from .launch import local_launcher
+from .service import Service, utc_now
+from .storage import storage_from_env
+
+
+class BearerAuth:
+    """没带对密钥的请求一律 401。"""
+
+    def __init__(self, app, secret: str) -> None:
+        self.app = app
+        self.expected = f"Bearer {secret}".encode("utf-8")
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "lifespan":
+            given = [v for k, v in scope.get("headers", []) if k == b"authorization"]
+            if len(given) != 1 or not hmac.compare_digest(given[0], self.expected):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"www-authenticate", b"Bearer"), (b"content-length", b"0")]})
+                await send({"type": "http.response.body", "body": b""})
+                return
+        await self.app(scope, receive, send)
+
+
+def create_app(service: Service, secret: str):
+    """ASGI 应用。"""
+    if not secret:
+        raise ValueError("a secret is required")
+    mcp = FastMCP(
+        "Video import", stateless_http=True, json_response=True, streamable_http_path="/mcp",
+        # 保护靠密钥;Cloud Run 的主机名事先不知道,所以关掉 SDK 的 Host 检查
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+
+    @mcp.tool()
+    def start_import(url: str, again: bool = False) -> dict[str, Any]:
+        """Analyse a workout video link (Instagram, YouTube or TikTok). Returns at once with an id;
+        the analysis runs in the background. The same link within 7 days is reused unless again is true."""
+        return service.start_import(url, again)
+
+    @mcp.tool()
+    def get_import(id: str) -> dict[str, Any]:
+        """One analysis: its status (queued, running, done, failed) and, when done, the result."""
+        return service.get_import(id)
+
+    @mcp.tool()
+    def list_imports() -> dict[str, Any]:
+        """The analyses of the last 7 days, newest first, without results."""
+        return service.list_imports()
+
+    @mcp.tool()
+    def get_image(id: str, key: str) -> dict[str, Any]:
+        """The screenshot of one exercise (by its key in the result) as a JPEG data URL."""
+        return service.get_image(id, key)
+
+    app = mcp.streamable_http_app()
+    app.add_middleware(BearerAuth, secret=secret)
+    return app
+
+
+def main() -> None:
+    secret = os.environ.get("V2R_SECRET", "").strip()
+    if not secret:
+        raise SystemExit("V2R_SECRET is not set; the server won't start without it")
+    service = Service(storage_from_env(), utc_now, local_launcher)
+    uvicorn.run(create_app(service, secret), host="0.0.0.0", port=int(os.environ.get("PORT") or 8080))
+
+
+if __name__ == "__main__":
+    main()

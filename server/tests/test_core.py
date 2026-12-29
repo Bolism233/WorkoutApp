@@ -105,3 +105,15 @@ def test_known_names_do_not_repeat_by_case():
         {"name": "plank"}, {"name": "Dead bug", "name_zh": "死虫"}, {"name": "DEAD BUG"}, {"name": ""},
     ]})
     assert out == {"Plank": "平板", "Dead bug": "死虫"}
+
+
+@pytest.mark.parametrize("url, key", [
+    ("https://www.youtube.com/watch?v=AbC_1-x&t=30s", "youtube.com/watch?v=AbC_1-x"),
+    ("https://youtu.be/AbC_1-x?si=zz", "youtube.com/watch?v=AbC_1-x"),
+    ("https://m.youtube.com/shorts/AbC_1-x/", "youtube.com/watch?v=AbC_1-x"),
+    ("HTTP://WWW.Instagram.com/reel/AbC/?igsh=1#x", "instagram.com/reel/AbC"),
+    ("https://instagram.com/reel/AbC", "instagram.com/reel/AbC"),
+    ("https://m.tiktok.com/@a/video/12/?lang=en", "tiktok.com/@a/video/12"),
+])
+def test_normalize_link(url, key):
+    assert core.normalize_link(url) == key

@@ -2,7 +2,7 @@
 
 Turns a workout video link (YouTube, Douyin, Instagram, TikTok) into a routine for the Workout App: the exercises, sets, reps, rest, coach's cues, common mistakes, a screenshot of each move, and an import code the app reads (Routines → New routine → Import from video, ticket 28).
 
-Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 2026-12-29 (ticket 01 of `.scratch/link-import/`). The same code will run on the cloud server (tickets 02–03).
+Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 2026-12-29 (ticket 01 of `.scratch/link-import/`). The same code is the analysis server behind the "Video import" connector: it runs locally (ticket 02) and will run on the cloud (ticket 03).
 
 ## Files
 
@@ -11,10 +11,17 @@ Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 
   - `core.py`: pure logic (link → platform, timestamps, prompt and naming rules, previous names, sets rule, import code, app shape). No subprocess, network or file writes.
   - `media.py`: the yt-dlp, ffprobe and ffmpeg wrappers.
   - `agents.py`: Gemini, Doubao and Muse.
-  - `pipeline.py`: `run_analysis()`, the download → analyse → fix-up → screenshots sequence, with downloader, ffmpeg and model passed in (the server will use it too).
+  - `pipeline.py`: `run_analysis()`, the download → analyse → fix-up → screenshots sequence, with downloader, ffmpeg and model passed in (the command line and the server's job both use it).
   - `cli.py`: the options and the result files.
-- `tests/`: run with `python -m pytest server` from the repo root (needs `pytest`, see `requirements-dev.txt`; the full-run test needs ffmpeg and is skipped without it). GitHub's check workflow runs them on Python 3.9 and 3.12. No network and no real Gemini. After changing the import code's format, update `tests/fixtures/tiny_import.txt` (made-up data), which `test/script-import-code.test.ts` reads with the app's decoder.
+  - `storage.py`: where the server keeps things: a local folder, or a Cloud Storage bucket (`V2R_STORAGE`: a folder path or `gs://<bucket>`; default `data` in this folder).
+  - `service.py`: the four tools (`start_import`, `get_import`, `list_imports`, `get_image`), the same-link reuse, the 20-a-day limit and the 7-day cut-off. No MCP.
+  - `job.py`: runs one analysis (`python -m v2r.job <id>`), with the 20-minute limit and the error codes.
+  - `launch.py`: starts the job as a separate process (the Cloud Run one comes in ticket 03).
+  - `serve.py`: the MCP server (`python -m v2r.serve`), which refuses requests without the secret. The only file that needs Python 3.10+.
+- `tests/`: run with `python -m pytest server` from the repo root (needs `pytest`, see `requirements-dev.txt`; the full-run test needs ffmpeg and is skipped without it). GitHub's check workflow runs them on Python 3.9 and 3.12 (the HTTP test is skipped on 3.9). No network and no real Gemini. After changing the import code's format, update `tests/fixtures/tiny_import.txt` (made-up data), which `test/script-import-code.test.ts` reads with the app's decoder.
 - `requirements.txt`: what the script needs (google-genai, yt-dlp).
+- `requirements-server.txt`: the above plus what the server needs (mcp, uvicorn, google-cloud-storage).
+- `data/` (not in git, in this folder): the local server's analyses, screenshots, daily count and its own name list (not shared with `names.json`).
 - `names.json` (not in git, in this folder): every exercise name the script has produced, reused for consistency (see How it works, step 5).
 - `setup.ps1`: one-time install on Windows (google-genai, yt-dlp, ffmpeg).
 - `out/<platform>-<video id>/` (not in git, in this folder): one folder per video:
@@ -22,7 +29,24 @@ Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 
   - `routine.json`: the app's exercise and routine shape (for reference).
   - `frames/*.jpg`: one screenshot per exercise.
   - `import.txt`: the code to paste into the app (`WKIM1:` …, 90–140 KB with screenshots).
-- **The repository is public.** Never commit `out/`, `names.json`, a real import code, a video screenshot or any key.
+- **The repository is public.** Never commit `out/`, `data/`, `names.json`, a real import code, a video screenshot or any key.
+
+## Running the server locally
+
+On the PC, from `S:\CodingProject\WorkoutApp\server` in PowerShell. Once:
+
+```
+S:\Minconda\python.exe -m venv .venv
+.venv\Scripts\python -m pip install --no-cache-dir -r requirements-server.txt
+```
+
+Then, with `V2R_SECRET` set to any long random text (`GEMINI_API_KEY` is already set on the PC):
+
+```
+.venv\Scripts\python -m v2r.serve
+```
+
+It answers at `http://localhost:8080/mcp` (`PORT` changes the port); every request needs `Authorization: Bearer <V2R_SECRET>`. Data goes to `server\data`.
 
 ## How it works
 

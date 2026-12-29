@@ -8,7 +8,7 @@ import re
 import sys
 import zlib
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 Log = Callable[[str], None]
 
@@ -37,6 +37,28 @@ def detect_platform(url: str) -> str:
         if any(host == d or host.endswith("." + d) for d in domains):
             return name
     raise UnsupportedLink(url)
+
+
+def normalize_link(url: str) -> str:
+    """服务器用来判断"是不是同一个链接":主机名小写并去掉 www./m.,去掉协议、参数(YouTube 的 v 除外)、
+    片段和末尾斜杠;youtu.be/<id>、shorts/<id>、watch?v=<id> 归成同一个。"""
+    u = urlparse(url.strip())
+    host = (u.hostname or "").lower()
+    for prefix in ("www.", "m."):
+        if host.startswith(prefix):
+            host = host[len(prefix):]
+            break
+    path = u.path.rstrip("/")
+    parts = [p for p in path.split("/") if p]
+    if host in ("youtube.com", "youtu.be"):
+        vid = (parse_qs(u.query).get("v") or [""])[0]
+        if host == "youtu.be" and parts:
+            vid = parts[0]
+        elif len(parts) >= 2 and parts[0] == "shorts":
+            vid = parts[1]
+        if vid:
+            return f"youtube.com/watch?v={vid}"
+    return host + path
 
 
 def video_key(url: str, platform: str) -> str:

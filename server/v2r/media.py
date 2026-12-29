@@ -66,8 +66,8 @@ def grab_frame(video: Path, t_sec: float, dest: Path) -> bool:
     return r.returncode == 0 and dest.exists() and dest.stat().st_size > 0
 
 
-def thumbnail_data_url(frame: Path, width: int = 360) -> str | None:
-    """把截图缩成小图(约 15KB),返回 data URL,打包进导入码。"""
+def thumbnail_jpeg(frame: Path, width: int = 360) -> bytes | None:
+    """把截图缩成小图(约 15KB),返回 JPEG 字节。"""
     tmp = frame.with_suffix(".thumb.jpg")
     r = subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", str(frame),
@@ -77,9 +77,19 @@ def thumbnail_data_url(frame: Path, width: int = 360) -> str | None:
     )
     if r.returncode != 0 or not tmp.exists():
         return None
-    data = base64.b64encode(tmp.read_bytes()).decode("ascii")
+    data = tmp.read_bytes()
     tmp.unlink(missing_ok=True)
-    return "data:image/jpeg;base64," + data
+    return data
+
+
+def jpeg_data_url(data: bytes) -> str:
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+
+
+def thumbnail_data_url(frame: Path, width: int = 360) -> str | None:
+    """thumbnail_jpeg 的 data URL 版本,打包进导入码。"""
+    data = thumbnail_jpeg(frame, width)
+    return None if data is None else jpeg_data_url(data)
 
 
 def shrink_video(video: Path, max_mb: float = 30) -> Path:
