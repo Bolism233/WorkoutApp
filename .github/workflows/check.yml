@@ -1,6 +1,6 @@
 name: Check
 
-# Runs `npm run check` (type check, tests, build) on every pull request.
+# Runs `npm run check` (type check, tests, build) and the Python tests of server/ on every pull request.
 on:
   pull_request:
   workflow_dispatch:
@@ -22,3 +22,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  python:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # 3.9 is the PC's Python, 3.12 the server container's
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r server/requirements-dev.txt
+      - run: python -m pytest server -q

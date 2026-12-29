@@ -6,10 +6,18 @@ Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 
 
 ## Files
 
-- `video2routine.py`: the command line. Run on the PC from this folder: `python video2routine.py "<link>"`. Options: `--agent gemini|doubao|muse` (force one), `--model <gemini model>`, `--out <folder>`, `--keep-video`, `--fresh` (don't reuse this video's last names).
-- `names.json` (not in git): every exercise name the script has produced, reused for consistency (see How it works, step 5).
+- `video2routine.py`: the command line's entry point. Run on the PC from this folder: `python video2routine.py "<link>"`. Options: `--agent gemini|doubao|muse` (force one), `--model <gemini model>`, `--out <folder>` (default: `out` in this folder, wherever you run it from), `--keep-video`, `--fresh` (don't reuse this video's last names).
+- `v2r/`: the package behind it.
+  - `core.py`: pure logic (link → platform, timestamps, prompt and naming rules, previous names, sets rule, import code, app shape). No subprocess, network or file writes.
+  - `media.py`: the yt-dlp, ffprobe and ffmpeg wrappers.
+  - `agents.py`: Gemini, Doubao and Muse.
+  - `pipeline.py`: `run_analysis()`, the download → analyse → fix-up → screenshots sequence, with downloader, ffmpeg and model passed in (the server will use it too).
+  - `cli.py`: the options and the result files.
+- `tests/`: run with `python -m pytest server` from the repo root (needs `pytest`, see `requirements-dev.txt`; the full-run test needs ffmpeg and is skipped without it). GitHub's check workflow runs them on Python 3.9 and 3.12. No network and no real Gemini. After changing the import code's format, update `tests/fixtures/tiny_import.txt` (made-up data), which `test/script-import-code.test.ts` reads with the app's decoder.
+- `requirements.txt`: what the script needs (google-genai, yt-dlp).
+- `names.json` (not in git, in this folder): every exercise name the script has produced, reused for consistency (see How it works, step 5).
 - `setup.ps1`: one-time install on Windows (google-genai, yt-dlp, ffmpeg).
-- `out/<platform>-<video id>/` (not in git): one folder per video:
+- `out/<platform>-<video id>/` (not in git, in this folder): one folder per video:
   - `raw_analysis.json`: what the model returned, timestamps in seconds; `analyzed_by` says which agent.
   - `routine.json`: the app's exercise and routine shape (for reference).
   - `frames/*.jpg`: one screenshot per exercise.

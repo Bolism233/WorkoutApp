@@ -6,13 +6,13 @@ Source of truth for the behaviour: the script and its CLAUDE.md in the PC folder
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
-- [ ] Core has no storage and no command-line code; downloader, Gemini and clock are passed in
-- [ ] The command line behaves as the PC script does today, including all options and the Muse/Doubao agents
-- [ ] Runs on Python 3.9 (the PC) and 3.12 (the server's container)
-- [ ] pytest covers: link → platform, the sets rule, the previous-name lock, timestamp fixes, the import code decodes with the app's rules (same layout as WKBK2), and one full command-line run on a fake downloader and fake Gemini
-- [ ] GitHub's check workflow runs the Python tests as their own job; red blocks merging
-- [ ] No keys, real import codes or real video screenshots in the repository; output folders are ignored by git
+- [x] Core has no storage and no command-line code; downloader, Gemini and clock are passed in
+- [x] The command line behaves as the PC script does today, including all options and the Muse/Doubao agents
+- [x] Runs on Python 3.9 (the PC) and 3.12 (the server's container)
+- [x] pytest covers: link → platform, the sets rule, the previous-name lock, timestamp fixes, the import code decodes with the app's rules (same layout as WKBK2), and one full command-line run on a fake downloader and fake Gemini
+- [x] GitHub's check workflow runs the Python tests as their own job; red blocks merging
+- [x] No keys, real import codes or real video screenshots in the repository; output folders are ignored by git
 - [ ] On the PC, one real run from S: on `https://www.instagram.com/share/GKdMvECTQ` gives four exercises with screenshots (the user's or Claude's check, recorded in the ticket)
-- [ ] CLAUDE.md "Start here" says where the script now lives and how to run it on the PC
+- [x] CLAUDE.md "Start here" says where the script now lives and how to run it on the PC
