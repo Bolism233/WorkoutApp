@@ -29,4 +29,5 @@ def test_the_code_decodes_like_the_app_does():
 
 
 def test_fixture_matches_the_encoder():
-    assert FIXTURE.read_text(encoding="ascii").strip() == encode_import(payload())
+    # 比较解码后的内容,不比较压缩后的字节:不同 Python 的 zlib(例如 zlib-ng)压出来的字节可能不同
+    assert decode_import(FIXTURE.read_text(encoding="ascii").strip()) == payload()

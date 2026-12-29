@@ -16,3 +16,9 @@ Source of truth for the behaviour: the script and its CLAUDE.md in the PC folder
 - [x] No keys, real import codes or real video screenshots in the repository; output folders are ignored by git
 - [ ] On the PC, one real run from S: on `https://www.instagram.com/share/GKdMvECTQ` gives four exercises with screenshots (the user's or Claude's check, recorded in the ticket)
 - [x] CLAUDE.md "Start here" says where the script now lives and how to run it on the PC
+
+## Notes (2026-12-29)
+
+- Done in the cloud session: the PC script was copied byte for byte (same SHA-256) in commit "Copy the video2routine script into the repo as is", then split into the `v2r` package. pytest passes on Python 3.9 and 3.13 locally; 3.12 runs in the GitHub check.
+- Behaviour changes from the PC script, all on purpose: `--out` defaults to `server/out` (not the current folder); `names.json` sits at `server/names.json` (still next to the script); an unknown link raises `UnsupportedLink` inside the code but prints the same message; `--keep-video` moves the file with `shutil.move`, because on the PC the temp folder is on C: and the output is on S:, where a plain rename fails.
+- Still open, needs the PC: before the first real run from `S:\CodingProject\WorkoutApp\server`, copy `names.json` (and, if wanted, the `out` folder) from `C:\Users\sjjay\PycharmProjects\video2routine` into `S:\CodingProject\WorkoutApp\server`, so earlier exercise names are reused and imports don't make duplicates. Then run the Instagram test link and record the result here.
