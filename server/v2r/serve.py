@@ -10,7 +10,7 @@ import uvicorn
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
-from .launch import local_launcher
+from .launch import launcher_from_env
 from .service import Service, utc_now
 from .storage import storage_from_env
 
@@ -72,7 +72,7 @@ def main() -> None:
     secret = os.environ.get("V2R_SECRET", "").strip()
     if not secret:
         raise SystemExit("V2R_SECRET is not set; the server won't start without it")
-    service = Service(storage_from_env(), utc_now, local_launcher)
+    service = Service(storage_from_env(), utc_now, launcher_from_env())
     uvicorn.run(create_app(service, secret), host="0.0.0.0", port=int(os.environ.get("PORT") or 8080))
 
 

@@ -2,7 +2,7 @@
 
 Turns a workout video link (YouTube, Douyin, Instagram, TikTok) into a routine for the Workout App: the exercises, sets, reps, rest, coach's cues, common mistakes, a screenshot of each move, and an import code the app reads (Routines → New routine → Import from video, ticket 28).
 
-Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 2026-12-29 (ticket 01 of `.scratch/link-import/`). The same code is the analysis server behind the "Video import" connector: it runs locally (ticket 02) and will run on the cloud (ticket 03).
+Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 2026-12-29 (ticket 01 of `.scratch/link-import/`). The same code is the analysis server behind the "Video import" connector: it runs locally (ticket 02) and runs on Google Cloud (ticket 03).
 
 ## Files
 
@@ -16,13 +16,16 @@ Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 
   - `storage.py`: where the server keeps things: a local folder, or a Cloud Storage bucket (`V2R_STORAGE`: a folder path or `gs://<bucket>`; default `data` in this folder).
   - `service.py`: the four tools (`start_import`, `get_import`, `list_imports`, `get_image`), the same-link reuse, the 20-a-day limit and the 7-day cut-off. No MCP.
   - `job.py`: runs one analysis (`python -m v2r.job <id>`), with the 20-minute limit and the error codes.
-  - `launch.py`: starts the job as a separate process (the Cloud Run one comes in ticket 03).
+  - `launch.py`: starts the job: a separate process locally, or a Cloud Run job execution (`V2R_LAUNCHER=cloudrun`, `V2R_JOB=<job resource name>`).
   - `serve.py`: the MCP server (`python -m v2r.serve`), which refuses requests without the secret. The only file that needs Python 3.10+.
 - `tests/`: run with `python -m pytest server` from the repo root (needs `pytest`, see `requirements-dev.txt`; the full-run test needs ffmpeg and is skipped without it). GitHub's check workflow runs them on Python 3.9 and 3.12 (the HTTP test is skipped on 3.9). No network and no real Gemini. After changing the import code's format, update `tests/fixtures/tiny_import.txt` (made-up data), which `test/script-import-code.test.ts` reads with the app's decoder.
 - `requirements.txt`: what the script needs (google-genai, yt-dlp).
 - `requirements-server.txt`: the above plus what the server needs (mcp, uvicorn, google-cloud-storage).
 - `data/` (not in git, in this folder): the local server's analyses, screenshots, daily count and its own name list (not shared with `names.json`).
 - `names.json` (not in git, in this folder): every exercise name the script has produced, reused for consistency (see How it works, step 5).
+- `Dockerfile`: the cloud image (Python 3.12, ffmpeg, the server requirements, newest yt-dlp), used by both the service and the job.
+- `.gcloudignore`, `.dockerignore`: keep tests, local data and names out of the upload and the image.
+- `deploy.ps1`: rebuilds the image and redeploys the job and the service (see Cloud). ASCII only.
 - `setup.ps1`: one-time install on Windows (google-genai, yt-dlp, ffmpeg).
 - `out/<platform>-<video id>/` (not in git, in this folder): one folder per video:
   - `raw_analysis.json`: what the model returned, timestamps in seconds; `analyzed_by` says which agent.
@@ -47,6 +50,18 @@ Then, with `V2R_SECRET` set to any long random text (`GEMINI_API_KEY` is already
 ```
 
 It answers at `http://localhost:8080/mcp` (`PORT` changes the port); every request needs `Authorization: Bearer <V2R_SECRET>`. Data goes to `server\data`.
+
+## Cloud (ticket 03)
+
+Google Cloud project `video-import-<6 digits>`, region `us-central1`: Cloud Run service `video-import` and job `video-import-job` (same image, `us-central1-docker.pkg.dev/<project>/video-import/server`), bucket `<project>-data`, Artifact Registry repository `video-import`, secrets `gemini-api-key` and `connector-secret`, service account `video-import@<project>.iam.gserviceaccount.com`.
+
+Redeploy (also picks up the newest yt-dlp), from `server\` on the PC:
+
+```
+powershell -ExecutionPolicy Bypass -File deploy.ps1
+```
+
+The one-time setup steps (SDK on S:, project, permissions, bucket rule, secrets, budget) are recorded in `.scratch/link-import/issues/03-cloud-and-connector.md`.
 
 ## How it works
 

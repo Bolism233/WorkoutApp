@@ -6,7 +6,7 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 
 **Blocked by:** 02 (Analysis server running locally)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] Google Cloud SDK on the PC's S: drive; nothing installed on C:
 - [ ] Project in `us-central1` with billing, the needed APIs, the bucket with a 7-day delete rule, the Gemini key and connector secret in Secret Manager
@@ -21,3 +21,15 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 ## Notes from ticket 02 (2026-12-29)
 
 - Deploy the service with at most one instance (`--max-instances 1`): the daily count and the same-link check are only safe within one process.
+
+## Implementation details (settled 2026-12-29)
+
+- **Google Cloud SDK** unpacked (no installer) into `S:\CodingProject\WorkoutApp\.tools\google-cloud-sdk` (ignored by git), its settings and sign-in kept in `.tools\gcloud-config` through `CLOUDSDK_CONFIG`, so nothing lands on C:. Every gcloud command sets `CLOUDSDK_CONFIG` first.
+- **Names:** project id `video-import-<6 digits>` (picked at creation, must be unique worldwide), region `us-central1`; service `video-import`; job `video-import-job`; bucket `<project id>-data`; Artifact Registry repository `video-import`, image `us-central1-docker.pkg.dev/<project>/video-import/server`; secrets `gemini-api-key` and `connector-secret`; one service account `video-import@<project>.iam.gserviceaccount.com` used by both the service and the job.
+- **Permissions of that account:** object admin on the bucket only, secret accessor on the two secrets only, Cloud Run developer on the job and service-account user on itself (so the service can run the job with its own arguments). Nothing project-wide.
+- **Service:** `--allow-unauthenticated` at the Cloud Run level (the claude.ai connector can't sign Google requests; our `Authorization: Bearer` check is the lock), `--max-instances 1`, 512 MiB; environment `V2R_STORAGE=gs://<bucket>`, `V2R_LAUNCHER=cloudrun`, `V2R_JOB=projects/<project>/locations/us-central1/jobs/video-import-job`; `V2R_SECRET` from `connector-secret`.
+- **Job:** same image, command `python`, 2 GiB, 1 CPU, task timeout 30 minutes, no retries; `GEMINI_API_KEY` from `gemini-api-key`, `V2R_STORAGE` as above. The service starts one execution per analysis through the Cloud Run Admin API (`POST https://run.googleapis.com/v2/<job>:run`), overriding the container's arguments with `-m v2r.job <id>`.
+- **Code:** `server/Dockerfile` (Python 3.12 slim, ffmpeg from the system packages, the server requirements, then the newest yt-dlp), `server/.gcloudignore` and `.dockerignore` (no tests, `out`, `data`, `.venv`, `names.json`); `launch.py` gains `cloudrun_launcher` and `launcher_from_env()` (Google's default credentials through `google-auth`, already pulled in by `google-cloud-storage`); `serve.py` uses `launcher_from_env()`. `server/deploy.ps1` (ASCII only) rebuilds the image with Cloud Build and redeploys the service and the job: the one redeploy command.
+- **Bucket rule:** delete objects under `analyses/`, `raw/` and `images/` 8 days after creation (a day past the app's 7-day cut-off, which the code applies itself); `daily/` after 2 days; `names.json` kept.
+- **Secrets channel:** the Gemini key goes from the PC's environment variable straight into Secret Manager without being printed. The connector secret is generated on the PC and written to `server\data\connector-secret.txt` (ignored by git) for the user to copy into claude.ai, then delete. It never appears in the chat or the repository.
+- **Budget:** 5 US dollars a month on the billing account, email alerts at 50%, 90% and 100%.

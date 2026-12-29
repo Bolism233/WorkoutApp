@@ -1,0 +1,9 @@
+# Read by gcloud from the upload root (server/). Listed explicitly, no includes.
+tests/
+out/
+data/
+.venv/
+names.json
+__pycache__/
+*.pyc
+.pytest_cache/
