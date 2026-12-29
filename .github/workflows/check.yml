@@ -1,6 +1,6 @@
 name: Check
 
-# Runs `npm run check` (type check, tests, build) on every pull request.
+# Runs `npm run check` (type check, tests, build) and the Python tests of server/ on every pull request.
 on:
   pull_request:
   workflow_dispatch:
@@ -22,3 +22,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  python:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # 3.9 is the PC's Python, 3.12 the server container's.
+        # uv installs them: setup-python has no 3.9 for the newest Ubuntu runners.
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: uv run --no-project --python ${{ matrix.python-version }} --with-requirements server/requirements-dev.txt python -m pytest server -q
