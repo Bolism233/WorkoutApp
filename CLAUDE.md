@@ -76,7 +76,7 @@ The app is built and in daily use. Everything below is the current state.
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–28 in `.scratch/workout-app-v1/issues/`. Next feature, paste a link to import from a video (cloud server behind a claude.ai connector, agreed 2026-12-29): `.scratch/link-import/spec.md`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–28 in `.scratch/workout-app-v1/issues/`. Next feature, paste a link to import from a video (cloud server behind a claude.ai connector, agreed 2026-12-29): `.scratch/link-import/spec.md`; **start with `.scratch/link-import/HANDOFF.md`** (where it stands, next steps).
 
 ### Domain docs
 

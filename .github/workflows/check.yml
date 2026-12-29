@@ -29,13 +29,11 @@ jobs:
       contents: read
     strategy:
       matrix:
-        # 3.9 is the PC's Python, 3.12 the server container's
+        # 3.9 is the PC's Python, 3.12 the server container's.
+        # uv installs them: setup-python has no 3.9 for the newest Ubuntu runners.
         python-version: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v7
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install -r server/requirements-dev.txt
-      - run: python -m pytest server -q
+      - run: uv run --no-project --python ${{ matrix.python-version }} --with-requirements server/requirements-dev.txt python -m pytest server -q
