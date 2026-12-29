@@ -17,3 +17,7 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 - [ ] A YouTube link gives a result without screenshots; a Douyin link is refused at once
 - [ ] Redeploy is one documented command run from the PC
 - [ ] CLAUDE.md "Start here" records: the connector name, the service URL's whereabouts (not the secret), how to redeploy, where the secrets live, the budget alert
+
+## Notes from ticket 02 (2026-12-29)
+
+- Deploy the service with at most one instance (`--max-instances 1`): the daily count and the same-link check are only safe within one process.

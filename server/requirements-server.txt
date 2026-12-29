@@ -1,0 +1,4 @@
+-r requirements.txt
+mcp>=1.10,<2
+uvicorn
+google-cloud-storage

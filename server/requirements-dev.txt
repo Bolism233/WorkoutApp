@@ -1,1 +1,3 @@
 pytest
+mcp>=1.10,<2; python_version >= "3.10"
+httpx; python_version >= "3.10"

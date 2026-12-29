@@ -8,3 +8,5 @@ server/out/
 server/names.json
 __pycache__/
 .pytest_cache/
+server/data/
+server/.venv/
