@@ -54,6 +54,7 @@ Never write a key's value into a file, a command shown to the user, or a reply.
 
 - 2026-12-28: YouTube `https://www.youtube.com/watch?v=FP4X1C3a_qI` (13 min) gave 8 of 8 exercises, correct screenshots, sets and reps matching the on-screen captions.
 - 2026-12-29: Instagram `https://www.instagram.com/share/GKdMvECTQ` (32 s reel) downloaded without a login. Gemini gave 4 of 4 exercises, 4 correct screenshots, reps and holds matching the captions, sets null (the video gives none). Two runs in a row gave the same four names.
+- 2026-12-29: the same Instagram link run from `S:\CodingProject\WorkoutApp\server` (the package in the repo, ticket 01): 4 of 4 exercises, same names, 4 correct screenshots, 138 KB import code.
 - Open (2026-12-29): the YouTube test video crashed once on an empty Gemini answer (now retried), then a rerun went past 10 minutes with no output and was stopped. Not yet known whether the prompt changes caused it.
 - Talk-style videos (podcasts, lectures) give poor results: few real demonstrations and no sets. Follow-along videos work best.
 - A GitHub cloud machine could download the Instagram test video but YouTube refused it ("Sign in to confirm you're not a bot"), 2026-12-29.
