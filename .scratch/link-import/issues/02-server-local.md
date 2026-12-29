@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Move the video2routine script into the repository)
 
-**Status:** in-progress
+**Status:** done
 
 - [x] The four tools return exactly the shapes in the spec; `get_import`'s result holds no images; `get_image` returns a JPEG data URL under 200 000 characters
 - [x] Storage is behind one interface with a local-folder implementation; a Cloud Storage implementation exists but is only exercised in ticket 03
@@ -13,7 +13,7 @@
 - [x] Douyin and unknown links are refused before any analysis is created
 - [x] A request without the right `Authorization: Bearer` secret gets 401
 - [x] pytest drives the tools and the job with local storage, a fake downloader, a fake Gemini and a fixed clock, covering every rule above
-- [ ] The server runs locally from one documented command, and a real local run on the Instagram test link (real Gemini) finishes with four exercises and four screenshots
+- [x] The server runs locally from one documented command, and a real local run on the Instagram test link (real Gemini) finishes with four exercises and four screenshots
 
 ## Implementation details (settled 2026-12-29)
 
@@ -46,3 +46,5 @@ Choices the spec leaves open, made before handing over. They don't change any ag
 - Built by a subagent, reviewed; tests pass on Python 3.12 (73) and 3.9 (66, the HTTP test skipped: `mcp` needs 3.10+). `mcp` is pinned to `>=1.10,<2`. Links not starting with `http://` or `https://` are refused as `unsupported_link`. Surrounding spaces in `V2R_SECRET` are trimmed.
 - For ticket 03: the daily count and the same-link check are safe only within one server process, so the Cloud Run service must run with at most one instance.
 - Known limits, accepted: "Analyse again" locks names only from the run just before (if that one failed, only the name list keeps names steady); a downloaded video whose length can't be read goes ahead.
+- Real local run 2026-12-29 on the PC (venv `server\.venv` with the Miniconda Python 3.12, `python -m v2r.serve` on port 8765 with a throwaway secret, an MCP client calling the tools): `start_import` on `https://www.instagram.com/share/GKdMvECTQ` answered `queued` at once; the job ran as its own process and was `done` after about 40 s with 4 exercises (Isometric hold, Knee raises, Glute bridge hold, Leg raises), sets null, 4 screenshots of 32 000–36 000 characters each from `get_image`, no `image` in the result; `list_imports` showed it; the same link again came back `reused: true`. The 73 tests also pass on the PC.
+- The server named one move "Glute bridge hold" where the PC script says "Glute bridge": its name list started empty and isn't shared with the PC's `names.json` (as the spec says). Importing both would make two exercises; accepted for now.
