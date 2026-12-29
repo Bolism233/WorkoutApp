@@ -1,6 +1,10 @@
 import type { Remote, RemoteData, Config } from "../engine/sync";
 import type { State, Store, Workout } from "../engine/types";
 import { locale } from "./i18n";
+import type { MediaRemote } from "./media";
+
+/** localStorage key of the imported videos' screenshots; see media.ts. */
+export const MEDIA_KEY = "wk.media.v1";
 
 function lsStore<T>(key: string) {
   return {
@@ -16,7 +20,13 @@ function lsStore<T>(key: string) {
       try {
         localStorage.setItem(key, JSON.stringify(v));
       } catch {
-        /* storage full or unavailable: the online copy still has it */
+        try {
+          // screenshots can be fetched or imported again; workout data comes first
+          localStorage.removeItem(MEDIA_KEY);
+          localStorage.setItem(key, JSON.stringify(v));
+        } catch {
+          /* storage full or unavailable: the online copy still has it */
+        }
       }
     },
   };
@@ -44,7 +54,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The artifact's private online database, or null when this view has none (signed out, opened outside Claude). */
-export async function connectRemote(): Promise<Remote | null> {
+export async function connectRemote(): Promise<(Remote & MediaRemote) | null> {
   try {
     if (!window.claude?.use) return null;
     const db = (await withTimeout(window.claude.use("db"), 10_000)) as Db | null;
@@ -62,6 +72,13 @@ export async function connectRemote(): Promise<Remote | null> {
       },
       async putWorkout(w) {
         await withTimeout(db.doc(`workouts/${w.id}`).set(JSON.parse(JSON.stringify(w))), 10_000);
+      },
+      async getImages() {
+        const all = await withTimeout(db.collection("media").get(), 20_000);
+        return all.docs.filter((d) => d.exists).map((d) => d.data() as unknown as { exerciseId: string; dataUrl: string });
+      },
+      async putImage(exerciseId, dataUrl) {
+        await withTimeout(db.doc(`media/${exerciseId}`).set({ exerciseId, dataUrl, updatedAt: Date.now() }), 10_000);
       },
     };
   } catch {

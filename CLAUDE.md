@@ -20,7 +20,8 @@ The app is built and in daily use. Everything below is the current state.
 - **Added 2026-12-25 (ticket 25):** a Stretch tab (second tab): pick an area on the body diagram or from a list, or Full body, and run its plan as a guided timer. Nothing is saved to History or backups; only the hold length is kept, in localStorage `wk.stretch.hold.v1`. Data in `src/engine/stretch.ts`, screen in `src/ui/stretch.tsx`. The body diagram labels each muscle group anatomy-chart style (name, leader line, dot); tapping a label opens that area (added 2026-12-25 at the user's request).
 - **Added 2026-12-25 (ticket 26):** every stretch shows a moving illustrated figure of a man (on each plan card and large in the timer, flipped for the right side, glowing where it should be felt). Drawn by code in `src/ui/figure.tsx` (`PersonBody`, `STRETCH_FIGS`, `StretchFigure`) from the same skeleton as the exercise figures, which keep their plain style. The user asked for a human-looking figure, not a stick figure, after comparing samples.
 - **Added 2026-12-26 (ticket 27):** six colour palettes (Warm, Monochrome, Muted, Sage, Harbor, Rosewood) in Setup, each with a light and a dark version, picked by a Light / Dark / System switch in the same card (System, the default, follows the phone; kept in localStorage `wk.mode.v1`). This is the app's first light mode. Replaced the three dark presets and the custom accent colour. The choice is kept on the phone only, in localStorage `wk.palette.v1`; the old `settings.theme`/`accent` stay stored but unread. Palettes, role-to-variable mapping and contrast helpers in `src/ui/theme.ts`; rules tested in `test/palettes.test.ts`. One accent (`--acc`) used sparingly; `--t3` is the faint grey (2.4:1 on light paper), so text people need to read uses `--t2`.
-- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27. Ticket 01's design was approved 2026-12-02.
+- **Added 2026-12-28 (ticket 28):** "Import from video" in New routine: paste a `WKIM1:` code made by the user's `video2routine` script, check the preview, add it as a routine. Exercises you already have are matched and keep their numbers; their How to sheet gains "From the video" (screenshot, cues, mistakes). Checks and matching in `src/engine/videoImport.ts`; screenshots in `src/ui/media.ts` (localStorage `wk.media.v1` and online `media/<exerciseId>`), **not in backups**. The repo is public: never commit a real import code or video screenshot.
+- **Waiting on the user's phone check:** tickets 05, 11, 12, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 28. Ticket 01's design was approved 2026-12-02.
 
 ## Rules from the user
 
@@ -73,7 +74,7 @@ The app is built and in daily use. Everything below is the current state.
 
 ### Issue tracker
 
-Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–27 in `.scratch/workout-app-v1/issues/`.
+Local markdown under `.scratch/`. See `docs/agents/issue-tracker.md`. Spec: `.scratch/workout-app-v1/spec.md`; tickets 01–28 in `.scratch/workout-app-v1/issues/`.
 
 ### Domain docs
 
