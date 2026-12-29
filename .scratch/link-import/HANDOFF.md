@@ -12,7 +12,7 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 
 ## Next steps, in order
 
-1. Check the GitHub check run for the branch (started by hand with workflow_dispatch). Both jobs must be green, including Python 3.12.
+1. Done: the GitHub check run on the branch (started by hand) is green: app check, Python 3.9 and 3.12.
 2. Finish ticket 01 on the PC: attach JayPC (see "The user's PC" below), `git pull` the branch in `S:\CodingProject\WorkoutApp` (ask the user first: it's their working copy), copy `names.json` from the old folder into `server\`, run `python video2routine.py "https://www.instagram.com/share/GKdMvECTQ"` from `server\`, expect 4 exercises with 4 screenshots, record it in the ticket, set it to done.
 3. Release ticket 01 under the release rule in CLAUDE.md (pull request with the template, squash merge). No app publish needed: `dist/index.html` doesn't change. Phone checklist: nothing to check on the phone.
 4. Ticket 02 (server running locally). Settle the details, then hand a precise brief to a Sonnet subagent (project rule).
