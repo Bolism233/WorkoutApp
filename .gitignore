@@ -1,3 +1,10 @@
 .tools/
 node_modules/
 dist/
+
+# video2routine output and name memory: user data, never commit (public repo)
+out/
+server/out/
+server/names.json
+__pycache__/
+.pytest_cache/
