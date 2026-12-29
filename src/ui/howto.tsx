@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import { MuscleMap } from "./musclemap";
 import { Sheet } from "./parts";
 import { exCues, exName, getLang, t } from "./i18n";
+import { mediaImage } from "./media";
 
 let lastView: "side" | "top" = "top";
 
@@ -13,6 +14,9 @@ export function HowTo({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const demo = `https://www.youtube.com/results?search_query=${encodeURIComponent(getLang() === "zh" ? `${exName(ex)} 动作要领` : `${ex.name} exercise form`)}`;
   const [view, setView] = useState(lastView);
   const pick = (v: "side" | "top") => { lastView = v; setView(v); };
+  const image = mediaImage(ex.id);
+  const videoCues = ex.videoCues ?? [];
+  const mistakes = ex.mistakes ?? [];
   return (
     <Sheet title={exName(ex)} onClose={onClose}>
       {TOP[ex.id] && (
@@ -31,6 +35,24 @@ export function HowTo({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
       )}
       {exCues(ex).length > 0 && (
         <ol class="cues">{exCues(ex).map((c) => <li key={c}>{c}</li>)}</ol>
+      )}
+      {(image || videoCues.length > 0 || mistakes.length > 0) && (
+        <div class="card stack from-video">
+          <h3>{t("From the video")}</h3>
+          {image && <img class="shot" src={image} alt={exName(ex)} loading="lazy" />}
+          {videoCues.length > 0 && (
+            <>
+              <span class="label">{t("Coach's cues")}</span>
+              <ol class="cues">{videoCues.map((c, i) => <li key={i}>{c}</li>)}</ol>
+            </>
+          )}
+          {mistakes.length > 0 && (
+            <>
+              <span class="label">{t("Common mistakes")}</span>
+              <ul class="cues">{mistakes.map((c, i) => <li key={i}>{c}</li>)}</ul>
+            </>
+          )}
+        </div>
       )}
       {ex.muscles && (ex.muscles.primary.length > 0 || ex.muscles.secondary.length > 0) ? (
         <MuscleMap primary={ex.muscles.primary} secondary={ex.muscles.secondary} />

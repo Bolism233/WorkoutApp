@@ -5,6 +5,7 @@ import { createSyncedStore } from "../engine/sync";
 import { guardLeave } from "./leave";
 import { Icon, Toaster } from "./parts";
 import { setLang, t as tr } from "./i18n";
+import { connectMedia, pullMedia } from "./media";
 import { EASE, reducedMotion, useEnter } from "./motion";
 import { buzz, connectRemote, createWakeLock, localMetaStore, localStateStore } from "./platform";
 import { History, Home, Routines, Setup } from "./screens";
@@ -42,6 +43,7 @@ const synced = createSyncedStore({
   clock,
 });
 const engine = createEngine(synced.store, clock);
+connectMedia(lazyRemote.ready);
 const wake = createWakeLock();
 
 const TABS = [
@@ -105,7 +107,8 @@ function App() {
         noRemote = true;
         return setSyncStatus("local");
       }
-      void synced.pull(engine).then(refresh);
+      // screenshots come after the workout data, so they never hold it up
+      void synced.pull(engine).then(refresh).then(pullMedia).then(refresh);
     });
     return () => removeEventListener("hashchange", onHash);
   }, []);

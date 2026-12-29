@@ -93,6 +93,11 @@ export interface Exercise {
   cues?: string[];
   /** unset follows the built-in table or the load kind; see gearOf */
   gear?: GearNeed;
+  /** the coach's cues and common mistakes from an imported video, shown as typed */
+  videoCues?: string[];
+  mistakes?: string[];
+  /** the video it was imported from; tStart is seconds into it */
+  source?: { url: string; title?: string; platform?: string; tStart?: number };
 }
 
 /** One block of a routine: a single exercise, or a superset of 2–3. */

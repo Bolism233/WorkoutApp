@@ -10,6 +10,7 @@ import { GEAR, LEG_MACHINES, MUSCLES, type LegMachine, type Exercise, type Gear,
 import { ExercisePicker } from "./picker";
 import { GearTags, PlaceSwitch } from "./gear";
 import { HowTo } from "./howto";
+import { ImportSheet } from "./videoImport";
 import { NextMap } from "./homemap";
 import { guardLeave, registerLeaveGuard } from "./leave";
 import { EASE, reducedMotion, useEnter } from "./motion";
@@ -387,6 +388,7 @@ function ProgressView({ engine, exerciseId, onBack }: { engine: Engine; exercise
 export function Routines({ engine, run }: { engine: Engine; run: Run }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [name, setName] = useState("");
   if (open && engine.routines().some((r) => r.id === open)) return <RoutineEditor engine={engine} run={run} id={open} onBack={() => setOpen(null)} />;
   const rs = engine.routines();
@@ -419,8 +421,13 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
             <input class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder={t("Routine name")} enterkeyhint="done" />
             <SheetAction class="btn" disabled={!name.trim()} act={() => run(() => { const id = engine.addRoutine(name.trim()); setName(""); setOpen(id); })}>{t("Create blank")}</SheetAction>
           </div>
+          <SheetAction class="preset" act={() => setImporting(true)}>
+            <span class="preset-top"><b>{t("Import from video")}</b></span>
+            <span class="preset-about">{t("Paste the code the video2routine script made.")}</span>
+          </SheetAction>
         </Sheet>
       )}
+      {importing && <ImportSheet engine={engine} run={run} onClose={() => setImporting(false)} onAdded={setOpen} />}
     </>
   );
 }
@@ -693,6 +700,7 @@ function BackupCard({ engine, run }: { engine: Engine; run: Run }) {
     <div class="card stack">
       <span class="label">{t("Backup")}</span>
       <p class="sub">{t("Copy a backup and keep it somewhere safe, like a note or an email to yourself.")}</p>
+      <p class="muted">{t("Screenshots from imported videos aren't included.")}</p>
       <button class="btn" onClick={copy}>{t("Copy backup")}</button>
       {shown !== null && (
         <>

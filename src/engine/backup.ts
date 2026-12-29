@@ -1,4 +1,5 @@
 // Backup text codec: turns the backup object into text the user can copy, and back.
+// Also reads the import codes made by the video2routine script, which share the layout.
 // Pure, no engine knowledge. Format: WKBK2:<length of base64 part>:<base64 of deflate-raw JSON>:<8-hex FNV-1a of base64 part>
 // Older WKBK1 (plain base64, no compression) and raw JSON text are still read.
 
@@ -56,30 +57,42 @@ function notABackup(text: string): BackupError {
   return new BackupError("That doesn't look like a backup. It starts with: {start}", { start: t.length > 30 ? t.slice(0, 30) + "…" : t });
 }
 
+/** The wording a packed code fails with; the layout and checks are the same for every prefix. */
+interface PackedErrors {
+  partial: string;
+  wrong: (text: string) => BackupError;
+}
+
+const squeeze = (text: string) => text.replace(/[\s\u00a0\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, "");
+
+/** Read `<prefix><length>:<base64 of deflate-raw JSON>:<checksum>`, starting at `at` in the squeezed text. */
+async function decodePacked(squeezed: string, at: number, prefix: string, text: string, err: PackedErrors): Promise<unknown> {
+  const from = at + prefix.length;
+  const m = /^(\d+):([^:]*)/.exec(squeezed.slice(from));
+  if (!m || !/^[A-Za-z0-9+/=]*$/.test(m[2] ?? "")) throw new BackupError(err.partial);
+  const total = Number(m[1]);
+  const body = m[2] ?? "";
+  if (body.length < total) throw new BackupError("Only {got} of {total} characters were pasted. Copy it again, or select all the text in the box and copy it by hand.", { got: body.length, total });
+  const sum = /^:([0-9a-f]{8})/.exec(squeezed.slice(from + m[0].length));
+  if (body.length !== total || !sum || fnv1a(body) !== sum[1]) throw new BackupError(err.partial);
+  let json: string;
+  try {
+    json = utf8(await pipe(base64ToBytes(body), new DecompressionStream("deflate-raw")));
+  } catch {
+    throw new BackupError(err.partial);
+  }
+  try {
+    return JSON.parse(json);
+  } catch {
+    throw err.wrong(text);
+  }
+}
+
 export async function decodeBackup(text: string): Promise<unknown> {
   if (!text.trim()) throw new BackupError("Nothing was pasted.");
-  const squeezed = text.replace(/[\s\u00a0\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, "");
+  const squeezed = squeeze(text);
   const found = /WKBK([12]):/.exec(squeezed);
-  if (found?.[1] === "2") {
-    const m = /^(\d+):([^:]*)/.exec(squeezed.slice(found.index + 6));
-    if (!m || !/^[A-Za-z0-9+/=]*$/.test(m[2] ?? "")) throw new BackupError(PARTIAL);
-    const total = Number(m[1]);
-    const body = m[2] ?? "";
-    if (body.length < total) throw new BackupError("Only {got} of {total} characters were pasted. Copy it again, or select all the text in the box and copy it by hand.", { got: body.length, total });
-    const sum = /^:([0-9a-f]{8})/.exec(squeezed.slice(found.index + 6 + m[0].length));
-    if (body.length !== total || !sum || fnv1a(body) !== sum[1]) throw new BackupError(PARTIAL);
-    let json: string;
-    try {
-      json = utf8(await pipe(base64ToBytes(body), new DecompressionStream("deflate-raw")));
-    } catch {
-      throw new BackupError(PARTIAL);
-    }
-    try {
-      return JSON.parse(json);
-    } catch {
-      throw notABackup(text);
-    }
-  }
+  if (found?.[1] === "2") return decodePacked(squeezed, found.index, found[0], text, { partial: PARTIAL, wrong: notABackup });
   if (found) {
     const m = /^([A-Za-z0-9+/=]*):([0-9a-f]{8})/.exec(squeezed.slice(found.index + 6));
     const body = m?.[1] ?? "";
@@ -104,4 +117,20 @@ export async function decodeBackup(text: string): Promise<unknown> {
       throw notABackup(text);
     }
   }
+}
+
+const IMPORT_PARTIAL = "Only part of the import code was pasted. Copy it again and paste the whole text.";
+
+function notAnImportCode(text: string): BackupError {
+  const t = text.trim();
+  return new BackupError("That doesn't look like an import code. It starts with: {start}", { start: t.length > 30 ? t.slice(0, 30) + "…" : t });
+}
+
+/** An import code from the video2routine script: the WKBK2 layout with the prefix WKIM1. */
+export async function decodeImport(text: string): Promise<unknown> {
+  if (!text.trim()) throw new BackupError("Nothing was pasted.");
+  const squeezed = squeeze(text);
+  const found = /WKIM1:/.exec(squeezed);
+  if (!found) throw notAnImportCode(text);
+  return decodePacked(squeezed, found.index, found[0], text, { partial: IMPORT_PARTIAL, wrong: notAnImportCode });
 }

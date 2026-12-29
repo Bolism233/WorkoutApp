@@ -2,6 +2,7 @@ import { DEFAULT_GEAR, DEFAULT_GYM_WEIGHTS, canDo, gearOf } from "./gear";
 import { DEFAULT_BARBELL, DEFAULT_MACHINES, ladderFor } from "./ladder";
 import { labelFor, lastTime, rampUpFor, targetFor, workingSets, type LastTime, type Target } from "./progression";
 import * as edit from "./routineEdit";
+import { draftNumbers, matchExercises, parseImport, type ImportChoices, type ImportPreview, type ImportResult } from "./videoImport";
 import { stretchAreaFor, stretchAreas, stretchPlan, stretchSeconds, stretchSteps } from "./stretch";
 import { PRESETS, STARTER_INFO, catalogExercises, seedState, starterExercises, type Preset } from "./seed";
 import { GEAR, type Block, type Clock, type Equipment, type Exercise, type Gear, type GearNeed, type LoadKind, type LoadValue, type Muscle, type Place, type Routine, type SetLog, type Settings, type State, type Store, type Workout } from "./types";
@@ -254,6 +255,23 @@ export function createEngine(store: Store, clock: Clock) {
     return [...Object.values(state.exercises), ...extra];
   }
 
+  /** Bring a built-in exercise into the library without saving. Already there: false. */
+  function bringIn(id: string): boolean {
+    if (state.exercises[id]) return false;
+    const def = catalogExercises().find((e) => e.id === id);
+    if (!def) throw new Error(`No exercise ${id}`);
+    state.exercises[id] = { ...def, restSec: state.settings.restDefaults[def.role] };
+    return true;
+  }
+
+  /** "Name", or "Name 2", "Name 3"… when a routine already has it. */
+  function freeRoutineName(base: string): string {
+    const taken = new Set(state.routines.map((r) => r.name));
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+    return name;
+  }
+
   function minutes(w: Workout): number {
     return Math.round(((w.endedAt ?? w.lastActivityAt) - w.startedAt) / 60000);
   }
@@ -343,11 +361,7 @@ export function createEngine(store: Store, clock: Clock) {
 
     /** Bring a built-in exercise into the library so a routine or a swap can use it. Already there: no change. */
     ensureExercise(id: string) {
-      if (state.exercises[id]) return;
-      const def = catalogExercises().find((e) => e.id === id);
-      if (!def) throw new Error(`No exercise ${id}`);
-      state.exercises[id] = { ...def, restSec: state.settings.restDefaults[def.role] };
-      save();
+      if (bringIn(id)) save();
     },
 
     equipment,
@@ -623,13 +637,68 @@ export function createEngine(store: Store, clock: Clock) {
           state.exercises[id] = { ...def, restSec: state.settings.restDefaults[def.role] };
         }
       }
-      const taken = new Set(state.routines.map((r) => r.name));
-      let name = p.name;
-      for (let n = 2; taken.has(name); n++) name = `${p.name} ${n}`;
+      const name = freeRoutineName(p.name);
       const id = newId(clock.now());
       state.routines.push({ id, name, blocks: p.blocks.map((b) => ({ exerciseIds: [...b] })), warmup: [...p.warmup] });
       save();
       return id;
+    },
+
+    /** What an import code would add, matched against your exercises. Changes nothing. */
+    previewImport(data: unknown): ImportPreview {
+      const imp = parseImport(data);
+      const matches = matchExercises(imp.exercises, exerciseChoices());
+      return {
+        routineName: imp.routineName,
+        warmup: imp.warmup,
+        items: imp.exercises.map((e, i) => {
+          const m = matches[i];
+          return {
+            key: e.key,
+            name: e.name,
+            match: m ? { id: m.id, name: m.name } : null,
+            draft: { loadKind: e.loadKind, measure: e.measure, role: e.role, ...draftNumbers(e, state.settings.restDefaults[e.role]) },
+            needsReview: e.needsReview,
+            hasImage: !!e.image,
+          };
+        }),
+      };
+    },
+
+    /**
+     * Add an imported video as a routine, in one save. A matched exercise keeps its numbers and history and only
+     * gains the video's cues, mistakes and source. Screenshots are handed back for the UI to keep.
+     */
+    applyImport(data: unknown, choices: ImportChoices): ImportResult {
+      const imp = parseImport(data);
+      const matches = matchExercises(imp.exercises, exerciseChoices());
+      const images: ImportResult["images"] = [];
+      const ids = imp.exercises.map((e, i) => {
+        const choice = choices.items[i];
+        const match = choice?.asNew ? null : matches[i];
+        const video = {
+          ...(e.cues.length && { videoCues: e.cues }),
+          ...(e.mistakes.length && { mistakes: e.mistakes }),
+          ...(imp.source && { source: { ...imp.source, ...(e.tStart !== null && { tStart: e.tStart }) } }),
+        };
+        let id: string;
+        if (match) {
+          id = match.id;
+          bringIn(id);
+          state.exercises[id] = { ...exercise(id), ...video };
+        } else {
+          id = newId(clock.now());
+          const numbers = draftNumbers({ ...e, ...choice }, state.settings.restDefaults[e.role]);
+          state.exercises[id] = { id, name: e.name, loadKind: e.loadKind, measure: e.measure, ...numbers, role: e.role, muscles: e.muscles, startLoad: 0, cues: [], ...video };
+        }
+        if (e.image) images.push({ exerciseId: id, dataUrl: e.image });
+        return id;
+      });
+      const routineId = newId(clock.now());
+      const name = freeRoutineName(choices.routineName.trim() || imp.routineName);
+      state.routines.push({ id: routineId, name, blocks: ids.map((id) => ({ exerciseIds: [id] })), warmup: [...imp.warmup] });
+      save();
+      return { routineId, images };
     },
 
     renameRoutine(id: string, name: string) {
