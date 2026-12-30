@@ -34,7 +34,7 @@ def client(env):
         yield c
 
 
-@pytest.mark.parametrize("auth", [None, "Bearer wrong", SECRET, f"bearer {SECRET}", f"Bearer {SECRET}x"])
+@pytest.mark.parametrize("auth", [None, "Bearer wrong", "wrong", f"Bearer {SECRET}x", f"Basic {SECRET}"])
 def test_wrong_secret_is_401(client, auth):
     headers = {"Accept": HEADERS["Accept"]}
     if auth is not None:
@@ -69,3 +69,12 @@ def test_mcp_exchange(client, env):
 def test_no_secret_no_app(env):
     with pytest.raises(ValueError):
         create_app(env.service, "")
+
+
+@pytest.mark.parametrize("name, value", [
+    ("Authorization", f"Bearer {SECRET}"), ("Authorization", f"bearer {SECRET}"), ("Authorization", SECRET),
+    ("X-API-Key", SECRET), ("X-Auth-Token", f"Bearer {SECRET}"),
+])
+def test_secret_forms_claude_ai_can_send(client, name, value):
+    headers = {"Accept": "application/json, text/event-stream", name: value}
+    assert rpc(client, "initialize", INIT, headers).status_code == 200

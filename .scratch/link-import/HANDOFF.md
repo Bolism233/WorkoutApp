@@ -8,7 +8,7 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 - **Tickets:** `issues/01`–`05`. Order: 01 → 02 → 03 → 04; 05 after 03.
 - **Ticket 01: done** (2026-12-29). The PC script lives in `server/` as the `v2r` package with pytest tests and a `python` job in GitHub's check workflow. The real run on the PC from S: worked (recorded in the ticket).
 - **Branch:** ticket 01 and the link-import docs were merged into `main` with a pull request on 2026-12-29. The live app is unchanged (nothing under `src/` changed). Start ticket 02 on a fresh branch from `main`.
-- **Nothing exists on Google Cloud yet.** No project, no connector.
+- **Google Cloud:** project `video-import-482917`, service and job running, connector "Video import" added in the user's claude.ai (see ticket 03 and CLAUDE.md "Start here").
 - **The PC copy (S:)** is on branch `claude/practical-dirac-txee4g` at ticket 02's commit, with the server's virtual environment in `server\.venv`; its local `main` matches GitHub's after ticket 01. Local server data (one test analysis) is in `server\data`.
 
 ## Next steps, in order
@@ -17,7 +17,9 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 2. Done: ticket 01's real run on the PC (S: fast-forwarded to the branch with the user's OK; `names.json` and `out` copied into `server\`).
 3. Done: ticket 01 released (pull request, squash merge). No app publish was needed.
 4. Done: ticket 02 (server running locally), released 2026-12-29; real local run on the PC recorded in the ticket.
-5. Next: ticket 03 (Google Cloud and the connector). Needs the user: a one-time Google sign-in on the PC and a card on the Google account. Install the Google Cloud SDK on S: only.
+5. Done: ticket 03 (Google Cloud and the connector), 2026-12-30. Details and test runs in the ticket.
+6. Open decision for the user: Instagram blocks anonymous downloads from Google's machines (see ticket 03's notes). Ask before building anything for it.
+7. Next: ticket 04 (the app's link box), then 05. Ticket 04 declares the `mcp` capability for the "Video import" connector before publishing (spec, App).
 
 ## Facts learned that aren't obvious from the code
 

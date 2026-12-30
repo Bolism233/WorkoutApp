@@ -117,3 +117,17 @@ def test_known_names_do_not_repeat_by_case():
 ])
 def test_normalize_link(url, key):
     assert core.normalize_link(url) == key
+
+
+@pytest.mark.parametrize("location, expected", [
+    ("https://www.instagram.com/reel/DhMadeUp1/?hvrq=x", "https://www.instagram.com/reel/DhMadeUp1/"),
+    ("/reel/DhMadeUp1/", "https://www.instagram.com/reel/DhMadeUp1/"),
+    ("https://www.instagram.com/accounts/login/?next=https%3A%2F%2Fwww.instagram.com%2Freel%2FDhMadeUp1%2F%3Fhvrq%3Dx&is_from_rle",
+     "https://www.instagram.com/reel/DhMadeUp1/"),
+    ("https://www.instagram.com/accounts/login/?next=%2Fp%2FAbC_1-2%2F", "https://www.instagram.com/p/AbC_1-2/"),
+    ("https://www.instagram.com/accounts/login/", None),
+    ("https://example.com/reel/x/", None),
+])
+def test_instagram_post_from_redirect(location, expected):
+    from v2r.core import instagram_post_from_redirect
+    assert instagram_post_from_redirect(location) == expected

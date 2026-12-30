@@ -35,6 +35,7 @@ class Deps:
     probe: Callable = media.video_duration
     grab: Callable = media.grab_frame
     thumbnail: Callable = media.thumbnail_jpeg
+    resolve_share: Callable[[str], str] = media.resolve_instagram_share
 
 
 def _log(msg: str) -> None:
@@ -56,6 +57,10 @@ def _analyse(record: dict, storage: Storage, deps: Deps) -> dict:
     def download(url: str, workdir: Path):
         if platform == "youtube":  # 云服务器下不了 YouTube,直接让 Gemini 看链接
             return None
+        if platform == "instagram" and "/share/" in url:
+            # 云服务器上 yt-dlp 跟着 share 链接会被带到登录页;先自己找出真正的 reel 链接
+            url = deps.resolve_share(url)
+            _log(f"[download] share link -> {url}")
         try:
             video = deps.download(url, workdir)
         except Exception as e:

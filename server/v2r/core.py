@@ -61,6 +61,20 @@ def normalize_link(url: str) -> str:
     return host + path
 
 
+def instagram_post_from_redirect(location: str) -> str | None:
+    """Instagram 的 /share/ 链接会跳转:正常跳到 /reel/<id>/,云服务器上常跳到登录页,
+    但登录页的 next 参数里还是那个 reel。返回 reel/帖子的干净链接,认不出就返回 None。"""
+    u = urlparse(location)
+    host = (u.hostname or "www.instagram.com").lower()
+    if host != "instagram.com" and not host.endswith(".instagram.com"):
+        return None
+    if u.path.startswith("/accounts/login"):
+        nxt = (parse_qs(u.query).get("next") or [""])[0]
+        return instagram_post_from_redirect(nxt) if nxt and nxt != location else None
+    m = re.match(r"^/(reel|reels|p|tv)/([\w-]+)", u.path)
+    return f"https://www.instagram.com/{m.group(1)}/{m.group(2)}/" if m else None
+
+
 def video_key(url: str, platform: str) -> str:
     """每个视频一个输出文件夹名,避免互相覆盖。"""
     u = urlparse(url)
