@@ -46,7 +46,7 @@ Stop-IfFailed 'deploying the job'
 Write-Host 'Deploying the service'
 & $gcloud run deploy video-import --image $image --region $region `
     --service-account $account --allow-unauthenticated --max-instances 1 --memory 512Mi `
-    --set-env-vars "V2R_STORAGE=gs://$project-data,V2R_LAUNCHER=cloudrun,V2R_JOB=$job" `
+    --set-env-vars "V2R_STORAGE=gs://$project-data,V2R_LAUNCHER=cloudrun,V2R_JOB=$job,V2R_REFUSE=instagram" `
     --set-secrets "V2R_SECRET=connector-secret:latest"
 Stop-IfFailed 'deploying the service'
 

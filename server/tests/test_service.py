@@ -138,3 +138,15 @@ def test_stuck_analysis_counts_as_failed_and_can_run_again(env):
     assert env.service.list_imports()["imports"][0]["status"] == "failed"
     again = env.service.start_import(INSTAGRAM, again=True)
     assert again["reused"] is False and again["id"] != first["id"]
+
+
+def test_platforms_can_be_refused_at_once(tmp_path):
+    from server_helpers import Clock
+    from v2r.service import Service
+    from v2r.storage import LocalStorage
+    launched = []
+    service = Service(LocalStorage(tmp_path / "d"), Clock(), launched.append, refuse=("instagram",))
+    assert service.start_import(INSTAGRAM) == {"error": {"code": "instagram_unsupported"}}
+    assert service.start_import("https://v.douyin.com/abc/") == {"error": {"code": "douyin_unsupported"}}
+    assert service.start_import("https://youtu.be/MadeUp12345")["status"] == "queued"
+    assert len(launched) == 1

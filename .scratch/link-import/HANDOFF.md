@@ -18,7 +18,7 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 3. Done: ticket 01 released (pull request, squash merge). No app publish was needed.
 4. Done: ticket 02 (server running locally), released 2026-12-29; real local run on the PC recorded in the ticket.
 5. Done: ticket 03 (Google Cloud and the connector), 2026-12-30. Details and test runs in the ticket.
-6. Open decision for the user: Instagram blocks anonymous downloads from Google's machines (see ticket 03's notes). Ask before building anything for it.
+6. Decided 2026-12-30: Instagram goes through the PC script; the cloud server refuses Instagram links at once (spec, "Decision 2026-12-30").
 7. Next: ticket 04 (the app's link box), then 05. Ticket 04 declares the `mcp` capability for the "Video import" connector before publishing (spec, App).
 
 ## Facts learned that aren't obvious from the code

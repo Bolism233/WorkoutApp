@@ -55,8 +55,11 @@ def _refuse(code: str) -> dict:
 
 
 class Service:
-    def __init__(self, storage: Storage, clock: Clock, launch: Callable[[str], None]) -> None:
+    def __init__(self, storage: Storage, clock: Clock, launch: Callable[[str], None],
+                 refuse: tuple = ()) -> None:
+        """refuse:除抖音外,还要马上拒绝的平台(例如 "instagram",云上下载被封时)。"""
         self.storage, self.clock, self.launch = storage, clock, launch
+        self.refuse = {"douyin", *refuse}
         self._lock = threading.Lock()  # 同一个进程里:重复检查和每日计数不能交错
 
     def _fresh(self, record: dict) -> bool:
@@ -90,8 +93,8 @@ class Service:
             key = normalize_link(url)
         except (UnsupportedLink, ValueError):
             return _refuse("unsupported_link")
-        if platform == "douyin":
-            return _refuse("douyin_unsupported")
+        if platform in self.refuse:
+            return _refuse(f"{platform}_unsupported")
 
         with self._lock:
             old = next((r for r in self._recent() if r["key"] == key), None)

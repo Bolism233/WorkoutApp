@@ -94,7 +94,9 @@ def main() -> None:
     secret = os.environ.get("V2R_SECRET", "").strip()
     if not secret:
         raise SystemExit("V2R_SECRET is not set; the server won't start without it")
-    service = Service(storage_from_env(), utc_now, launcher_from_env())
+    # V2R_REFUSE:逗号分隔,要马上拒绝的平台(云上设为 instagram:Instagram 不让谷歌的机器下载)
+    refuse = tuple(p.strip() for p in os.environ.get("V2R_REFUSE", "").split(",") if p.strip())
+    service = Service(storage_from_env(), utc_now, launcher_from_env(), refuse)
     uvicorn.run(create_app(service, secret), host="0.0.0.0", port=int(os.environ.get("PORT") or 8080))
 
 

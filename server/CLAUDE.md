@@ -34,6 +34,10 @@ Moved here from the PC folder `C:\Users\sjjay\PycharmProjects\video2routine` on 
   - `import.txt`: the code to paste into the app (`WKIM1:` …, 90–140 KB with screenshots).
 - **The repository is public.** Never commit `out/`, `data/`, `names.json`, a real import code, a video screenshot or any key.
 
+## Instagram
+
+Instagram refuses anonymous downloads from Google's machines (2026-12-29/30), so the cloud server refuses Instagram links at once (`V2R_REFUSE=instagram`, set in `deploy.ps1`) and Instagram videos go through the command line on the PC, which downloads them fine. Drop `V2R_REFUSE` to try the cloud again.
+
 ## Running the server locally
 
 On the PC, from `S:\CodingProject\WorkoutApp\server` in PowerShell. Once:
