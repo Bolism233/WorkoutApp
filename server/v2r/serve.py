@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import sys
 from typing import Any
 
 import uvicorn
@@ -15,17 +16,38 @@ from .service import Service, utc_now
 from .storage import storage_from_env
 
 
+# claude.ai 的连接器设置能用这几个请求头发送密钥
+KEY_HEADERS = (b"authorization", b"x-api-key", b"x-auth-token")
+
+
+def _key_from(value: bytes) -> bytes:
+    """"Bearer <密钥>"(Bearer 不分大小写)或直接是密钥,两种都认。"""
+    value = value.strip()
+    if value[:7].lower() == b"bearer ":
+        value = value[7:].strip()
+    return value
+
+
 class BearerAuth:
     """没带对密钥的请求一律 401。"""
 
     def __init__(self, app, secret: str) -> None:
         self.app = app
-        self.expected = f"Bearer {secret}".encode("utf-8")
+        self.expected = secret.encode("utf-8")
+
+    def _allowed(self, headers) -> bool:
+        given = [v for k, v in headers if k in KEY_HEADERS]
+        return any(hmac.compare_digest(_key_from(v), self.expected) for v in given)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "lifespan":
-            given = [v for k, v in scope.get("headers", []) if k == b"authorization"]
-            if len(given) != 1 or not hmac.compare_digest(given[0], self.expected):
+            headers = scope.get("headers", [])
+            if not self._allowed(headers):
+                # 只记录形状(哪个请求头、有没有 Bearer、多长),不记录密钥本身
+                shape = [(k.decode(), v[:7].lower() == b"bearer ", len(_key_from(v)))
+                         for k, v in headers if k in KEY_HEADERS]
+                print(f"[auth] refused {scope.get('method')} {scope.get('path')}: {shape or 'no key header'}",
+                      file=sys.stderr, flush=True)
                 await send({"type": "http.response.start", "status": 401,
                             "headers": [(b"www-authenticate", b"Bearer"), (b"content-length", b"0")]})
                 await send({"type": "http.response.body", "body": b""})
