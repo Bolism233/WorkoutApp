@@ -3,7 +3,9 @@
 
 import { withTimeout } from "./platform";
 
-const SERVER = "Video import";
+// The connector's display name in claude.ai, which the artifact's mcp declaration must match exactly.
+// claude.ai named it after the server's address, not the name typed when adding it.
+const SERVER = "Video-import-lpk47huaaq-uc MCP";
 const TOOLS = ["start_import", "get_import", "list_imports", "get_image"] as const;
 
 type Mcp = {
