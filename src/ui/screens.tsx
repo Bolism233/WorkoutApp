@@ -423,7 +423,7 @@ export function Routines({ engine, run }: { engine: Engine; run: Run }) {
           </div>
           <SheetAction class="preset" act={() => setImporting(true)}>
             <span class="preset-top"><b>{t("Import from video")}</b></span>
-            <span class="preset-about">{t("Paste the code the video2routine script made.")}</span>
+            <span class="preset-about">{t("Paste a video link or an import code.")}</span>
           </SheetAction>
         </Sheet>
       )}

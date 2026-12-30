@@ -77,6 +77,24 @@ function count(v: unknown, top: number): number | null {
 export const isScreenshot = (v: unknown): v is string =>
   typeof v === "string" && v.length < MAX_IMAGE && /^data:image\/(jpeg|png);base64,/.test(v);
 
+/**
+ * The link route's data: the connector server's result with each exercise's screenshot filled in
+ * (null when there is none). Anything else is returned as is, so the preview reports it.
+ */
+export function fromServerResult(result: unknown, images: Record<string, string | null>): unknown {
+  const exercises = obj(result).exercises;
+  if (!Array.isArray(exercises)) return result;
+  return {
+    ...obj(result),
+    exercises: exercises.map((raw) => {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+      const key = text((raw as Obj).key);
+      const image = Object.hasOwn(images, key) ? images[key] : null;
+      return { ...raw, image: typeof image === "string" ? image : null };
+    }),
+  };
+}
+
 function parseExercise(raw: unknown): ImportedExercise | null {
   const e = obj(raw);
   const name = text(e.name);

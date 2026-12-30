@@ -476,6 +476,24 @@ button.preset:active { transform: scale(.98); }
 .imp-thumb { width: 96px; flex: none; border-radius: 8px; display: block; }
 .imp-name { font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .imp-link { appearance: none; border: 0; background: transparent; padding: 0; min-height: 44px; min-width: 44px; color: var(--link); font-weight: 500; font-size: 14px; text-align: left; cursor: pointer; }
+/* the link route: link box, recent analyses, then the code route under a divider */
+.link-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.input[disabled] { opacity: .45; }
+.an-row { display: grid; }
+.an-open { appearance: none; border: 0; background: transparent; padding: 0; min-height: 44px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; cursor: pointer; transition: transform 140ms var(--ease); }
+.an-open:active:not([disabled]) { transform: scale(.98); }
+.an-open[disabled] { cursor: default; }
+.an-open > span { display: grid; gap: 2px; }
+.an-open svg { flex: none; width: 18px; height: 18px; stroke: var(--t2); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.an-title { font-size: 15px; font-weight: 500; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.an-state { font-size: 13px; color: var(--t2); }
+.an-state.ok { color: var(--ok); }
+.an-state.bad { color: var(--bad); }
+.bad { color: var(--bad); }
+.imp-link[disabled] { opacity: .45; cursor: default; }
+.an-row .imp-link { justify-self: start; margin-bottom: -8px; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--t2); font-size: 13px; margin-top: 4px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
 /* stays in reach above the list; the shadow covers the sheet's bottom padding under it */
 .imp-foot { position: sticky; bottom: 0; background: var(--card); padding-top: 8px; box-shadow: 0 calc(20px + var(--safe-b)) 0 var(--card); }
 .from-video h3 { font-size: 16px; font-weight: 500; }
