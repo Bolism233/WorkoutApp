@@ -66,8 +66,10 @@ def create_app(service: Service, secret: str):
 
     @mcp.tool()
     def start_import(url: str, again: bool = False) -> dict[str, Any]:
-        """Analyse a workout video link (Instagram, YouTube or TikTok). Returns at once with an id;
-        the analysis runs in the background. The same link within 7 days is reused unless again is true."""
+        """Analyse a workout video link (YouTube or TikTok; Instagram only where the server allows it,
+        otherwise refused with instagram_unsupported: use the PC script). Returns at once with an id;
+        the analysis runs in the background (a few minutes): poll get_import. The same link within
+        7 days is reused unless again is true."""
         return service.start_import(url, again)
 
     @mcp.tool()

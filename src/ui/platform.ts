@@ -46,7 +46,7 @@ declare global {
   }
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error("timeout")), ms);
     p.then((v) => (clearTimeout(t), res(v)), (e) => (clearTimeout(t), rej(e)));

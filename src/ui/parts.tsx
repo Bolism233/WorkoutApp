@@ -305,6 +305,7 @@ const paths: Record<string, string> = {
   up: "m18 15-6-6-6 6",
   down: "m6 9 6 6 6-6",
   back: "m15 18-6-6 6-6",
+  next: "m9 18 6-6-6-6",
   plus: "M12 5v14M5 12h14",
   chart: "M3 3v18h18M7 15l4-4 3 3 5-6",
   undo: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
