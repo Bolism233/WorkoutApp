@@ -100,7 +100,7 @@ All take and return JSON. Errors come back as a code (English, stable) that the 
 - `list_imports({})` → the last 7 days' analyses, newest first, each without `result`.
 - `get_image({ id, key })` → `{ image }`: one screenshot as a `data:image/jpeg;base64,…` URL, 360 px wide, well under the app's 200 000-character limit.
 - Statuses: `queued`, `running`, `done`, `failed`.
-- Error codes: `unsupported_link`, `douyin_unsupported`, `daily_limit`, `too_long` (with `minutes`), `download_failed`, `analysis_failed`, `no_exercises`, `not_found`.
+- Error codes: `unsupported_link`, `douyin_unsupported`, `instagram_unsupported` (see the decision of 2026-12-30 below), `daily_limit`, `too_long` (with `minutes`), `download_failed`, `analysis_failed`, `no_exercises`, `not_found`.
 - Why screenshots are separate: a claude.ai tool result is capped at about 150 000 characters, and the Instagram test's full import code was already 138 000.
 - A claude.ai tool call times out after 240 seconds, which is why analysis is a background job and every tool answers in seconds.
 
@@ -136,6 +136,10 @@ All take and return JSON. Errors come back as a code (English, stable) that the 
   - **App**: the engine seam is unchanged and its tests (`test/video-import.test.ts`) must pass untouched. The link-to-`data` step (fill images, tolerate a failed one) is a small pure function tested with Vitest. The sheet is checked in a headless browser with a fake `mcp` connector: greyed-out state, start, list polling, ready → preview, failed → reason.
 - Python tests use pytest and run in GitHub's check workflow as their own job (Python 3.9 for the CLI-compatible code and 3.12), alongside `npm run check`. A red Python job blocks merging like the existing check.
 - Prior art: `test/video-import.test.ts` (engine import), `test/backup.test.ts` (codec), the script's manual runs recorded in its CLAUDE.md.
+
+## Decision 2026-12-30: Instagram goes through the PC script
+
+Instagram refuses anonymous downloads from Google's machines (ticket 03's notes). The user chose to analyse Instagram videos with the PC script and keep the server for YouTube and TikTok. The cloud server refuses Instagram links at once with `instagram_unsupported` (set by `V2R_REFUSE=instagram` in `deploy.ps1`; removing it switches Instagram back on without code changes). The app shows "Instagram isn't supported here; use the PC script" for that code, like Douyin. This replaces user story 2 for the server; the PC script and its import code keep working for Instagram as before.
 
 ## Out of Scope
 

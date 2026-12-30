@@ -17,3 +17,7 @@
 - [ ] Every new string in `t()` with Chinese in `ZH`; error codes translated
 - [ ] Checked in a headless browser with a fake connector (greyed out, start, polling, ready → preview, failed)
 - [ ] `npm run check` passes; capability declared, then published; user told it's live with a phone checklist; CLAUDE.md "Start here" updated
+
+## Note (2026-12-30)
+
+- The server can now answer `instagram_unsupported` (Instagram goes through the PC script; spec, "Decision 2026-12-30"). Map it to "Instagram isn't supported here; use the PC script" (translated), like `douyin_unsupported`.
