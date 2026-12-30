@@ -6,17 +6,17 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
 
 **Blocked by:** 02 (Analysis server running locally)
 
-**Status:** in-progress
+**Status:** done
 
 - [x] Google Cloud SDK on the PC's S: drive; nothing installed on C:
 - [x] Project in `us-central1` with billing, the needed APIs, the bucket with a 7-day delete rule, the Gemini key and connector secret in Secret Manager
 - [x] Container image with ffmpeg and current yt-dlp; Cloud Run service and Cloud Run job deployed; the service starts the job per analysis
 - [x] Budget alert at 5 US dollars a month
 - [x] Calls without the secret are refused (checked from outside)
-- [ ] Connector "Video import" added by the user; from a Claude chat the Instagram test link gives four exercises and a screenshot can be fetched
+- [x] Connector "Video import" added by the user; from a Claude chat the Instagram test link gives four exercises and a screenshot can be fetched
 - [x] A YouTube link gives a result without screenshots; a Douyin link is refused at once
 - [x] Redeploy is one documented command run from the PC
-- [ ] CLAUDE.md "Start here" records: the connector name, the service URL's whereabouts (not the secret), how to redeploy, where the secrets live, the budget alert
+- [x] CLAUDE.md "Start here" records: the connector name, the service URL's whereabouts (not the secret), how to redeploy, where the secrets live, the budget alert
 
 ## Notes from ticket 02 (2026-12-29)
 
@@ -46,3 +46,6 @@ Needs the user twice: signing in to Google once (on the PC, after Claude install
   - A Douyin link: `douyin_unsupported` in 0.2 s; `https://example.com/video`: `unsupported_link`.
 - Share link after the fix: the job found the reel (`share link -> .../reel/DhMIL9VBPTn/`), but Instagram then refused the anonymous download from Google's machines ("exceeded the rate-limit for accessing posts anonymously"), after several test runs in a short time. To retry later; if it keeps happening, it's the spec's "Instagram starts blocking cloud downloads" case and needs the user's decision.
 - Adding the connector: claude.ai's form has "API key" with a "send as" choice ("Authorization (no prefix)" and others) and extra headers. Every request it made got 401, so the server now accepts the secret with or without `Bearer ` (any case) in `Authorization`, `X-API-Key` or `X-Auth-Token`, and logs the shape of a refused key (which header, whether it had `Bearer`, its length; never the value).
+- The connector's first form attempts sent a 60-character key (the secret is 64): a copy that missed a few characters. Putting the secret straight on the PC's clipboard (`Get-Content -Raw ... | Set-Clipboard`, cleared afterwards) fixed it. The connector uses "API key" with the Bearer option.
+- 2026-12-30: from an ordinary Claude chat, "analyse this video with Video import" on the YouTube test link returned the 8 exercises (the 2026-12-29 analysis, reused). The Instagram checkbox is met by the reel link run above (4 exercises, screenshots fetched with `get_image`).
+- Still open, needs the user's decision (spec, Further Notes): Instagram blocks anonymous downloads from Google's machines ("exceeded the rate-limit for accessing posts anonymously"), still on 2026-12-30 about 18 hours after the last tries. The reel link worked once on 2026-12-29, then every Instagram try failed. Choices: give the server an Instagram login (cookies; risk to that account), use the PC script for Instagram, or wait and see. YouTube is unaffected.
