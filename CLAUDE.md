@@ -88,6 +88,7 @@ Single-context. The glossary lives in `.scratch/workout-app-v1/spec.md` (Glossar
 ### Skills
 
 - Design skills (read before UI work): `design-skills/README.md` → unslop, animate, emil-design-eng, mobile-native. Copied into `.claude/skills/` (done 2026-12-02).
+- `web-design-guidelines` in `.claude/skills/` (from vercel-labs/agent-skills `18e8440`, MIT; added 2026-12-31): reviews UI code against 100+ web interface rules (accessibility, focus, forms, motion, dark mode, touch). Rule 5 wins: skip advice to load fonts or anything else from outside.
 - TDD references: `docs/agents/skills/tdd`.
 - Workflow skills (grill-me, grilling, to-spec, to-tickets, implement, tdd, code-review) come from https://github.com/mattpocock/skills; they're installed as plugins. `retro` and `writing-for-agents` (which retro uses) are in `.claude/skills/` (added 2026-12-02); type `/retro` to run it.
 
