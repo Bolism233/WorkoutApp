@@ -20,7 +20,7 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 5. Done: ticket 03 (Google Cloud and the connector), 2026-12-30. Details and test runs in the ticket.
 6. Decided 2026-12-30: Instagram goes through the PC script; the cloud server refuses Instagram links at once (spec, "Decision 2026-12-30").
 7. Done: ticket 04 (the app's link box), 2026-12-30; waiting on the user's phone check.
-8. Next: ticket 05.
+8. Done: ticket 05 (old PC folder emptied, shared notes with Muse kept), 2026-12-31. All five tickets are done; the feature waits on the user's phone check of ticket 04.
 
 ## Facts learned that aren't obvious from the code
 
@@ -33,7 +33,7 @@ Written 2026-12-29 at the end of the session that designed this feature, for the
 
 ## The user's PC (JayPC)
 
-- Reached through Remote Control: `list_computer_folders`, then `request_computer_folder`. Folders offered: `video2routine` (old script folder) and `WorkoutApp` (S:). One folder per session.
+- Reached through Remote Control: `list_computer_folders`, then `request_computer_folder`. Folders offered: `video2routine` (old script folder, now only old results and the notes shared with Muse) and `WorkoutApp` (S:). One folder per session.
 - Blocked until 2026-12-29 because Windows User Account Control was off; the user turned it on and rebooted. If "elevated" comes back, that's why.
 - After a cloud worker restart, request the folder again.
 - Git on the PC refuses the S: repo ("dubious ownership": the folder belongs to the Administrators group). Without changing the user's settings, pass `-c safe.directory=S:/CodingProject/WorkoutApp` to each git command. The S: copy is on `main`; bring it up to date by fetching and fast-forwarding to a reviewed commit id, after asking the user.
